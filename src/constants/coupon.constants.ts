@@ -59,6 +59,8 @@ export const getCouponTheme = (type?: string | null): CouponTheme => {
 export interface CouponItem {
   id: number;
   code: string;
+  category?: "Promos" | "Vouchers" | string;
+  applicatedTo?: "Package Only" | "Entire Value" | string | null;
   type: CouponType | string;
   percentage: number | null;
   status: string;
@@ -67,4 +69,6 @@ export interface CouponItem {
   fixDiscount: string | number | null;
   startDate: string;
   endDate: string;
+  allowCount?: number;
+  usedCount?: number;
 }

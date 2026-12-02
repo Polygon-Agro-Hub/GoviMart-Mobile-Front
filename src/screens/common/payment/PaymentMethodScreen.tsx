@@ -497,8 +497,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   // ─── COUPON STATE ─────────────────────────────────────────────────────────
   const [couponModalVisible, setCouponModalVisible] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<{
+    couponId: number;
     code: string;
     type: string;
+    category?: string;
+    applicatedTo?: string | null;
     discount: number;
     isFreeDelivery: boolean;
   } | null>(null);
@@ -551,7 +554,9 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const isCashDisabled = isImmediateFinalize || isExceedCashLimit;
 
   const hasPackageInCart =
-    (cartPackages?.length || 0) > 0 || (orderContext?.packageTotal || 0) > 0;
+    (cartPackages?.length || 0) > 0 ||
+    (orderContext?.packages?.length || 0) > 0 ||
+    (orderContext?.packageTotal || 0) > 0;
 
   // isFinalizeImdt = 0 AND has package -> no EPSD check
   const isPackagePayToConfirm = !isImmediateFinalize && hasPackageInCart;
@@ -899,6 +904,45 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       return;
     }
 
+    // Re-validate applied coupon/voucher before charging card or creating order
+    if (appliedCoupon) {
+      try {
+        const couponCartTotal = Math.max(
+          0,
+          (orderContext?.packageTotal || 0) +
+            (orderContext?.productTotal || 0) -
+            (orderContext?.discount || 0),
+        );
+        const couponCheckRes = await orderService.checkCoupon({
+          coupon: appliedCoupon.code,
+          deliveryMethod: orderContext?.deliveryMethod || "home",
+          cartTotal: couponCartTotal,
+          packageTotal: orderContext?.packageTotal || 0,
+          hasPackages: hasPackageInCart,
+          cartId: orderContext?.cartId,
+        });
+        if (!couponCheckRes.data || !couponCheckRes.data.status) {
+          setIsConfirming(false);
+          setAppliedCoupon(null);
+          Alert.alert(
+            "Coupon Unavailable",
+            couponCheckRes.data?.message ||
+              "This coupon is no longer valid or has reached its usage limit.",
+          );
+          return;
+        }
+      } catch (couponErr: any) {
+        setIsConfirming(false);
+        setAppliedCoupon(null);
+        Alert.alert(
+          "Coupon Unavailable",
+          couponErr?.response?.data?.message ||
+            "This coupon is no longer valid or has reached its usage limit.",
+        );
+        return;
+      }
+    }
+
     const itemDiscount = orderContext?.discount || 0;
     const isFreeDelivery = Boolean(appliedCoupon?.isFreeDelivery);
     const couponVal = appliedCoupon
@@ -940,6 +984,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1043,6 +1088,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1073,6 +1119,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 moneyPaid: 0,
                 appliedCoupon,
                 isCoupon: Boolean(appliedCoupon),
+                couponId: appliedCoupon?.couponId ?? null,
                 couponValue: couponVal,
                 couponDiscount: couponVal,
                 couponType: appliedCoupon?.type || null,
@@ -1083,6 +1130,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                     deliveryMethod: orderContext?.deliveryMethod || "home",
                   }),
                   isCoupon: Boolean(appliedCoupon),
+                  couponId: appliedCoupon?.couponId ?? null,
                   couponValue: couponVal,
                   couponType: appliedCoupon?.type || null,
                   couponCode: appliedCoupon?.code || null,
@@ -1167,6 +1215,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             deliveryMethod: orderContext?.deliveryMethod || "home",
           }),
           isCoupon: Boolean(appliedCoupon),
+          couponId: appliedCoupon?.couponId ?? null,
           couponValue: couponVal,
           couponType: appliedCoupon?.type || null,
           couponCode: appliedCoupon?.code || null,
@@ -1199,6 +1248,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: paymentAmount,
             appliedCoupon,
             isCoupon: Boolean(appliedCoupon),
+            couponId: appliedCoupon?.couponId ?? null,
             couponValue: couponVal,
             couponDiscount: couponVal,
             couponType: appliedCoupon?.type || null,
@@ -1209,6 +1259,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1456,6 +1507,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             <AppliedCouponCard
               code={appliedCoupon.code}
               type={appliedCoupon.type}
+              category={appliedCoupon.category}
               discount={appliedCoupon.discount}
               isFreeDelivery={appliedCoupon.isFreeDelivery}
               deliveryCharge={initialDeliveryCharge}
@@ -1499,12 +1551,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: "700",
                     color: "#111111",
                   }}
                 >
-                  Apply Coupon
+                  Apply Promo Coupon or Voucher
                 </Text>
                 <Text
                   style={{
@@ -1918,6 +1970,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           (orderContext?.productTotal || 0) -
           (orderContext?.discount || 0),
         )}
+        packageTotal={orderContext?.packageTotal || 0}
+        hasPackages={hasPackageInCart}
         cartId={orderContext?.cartId}
       />
 

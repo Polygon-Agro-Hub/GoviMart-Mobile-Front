@@ -38,8 +38,10 @@ export interface CheckoutDetails {
   geoLongitude?: number;
   // Coupon
   isCoupon?: boolean;
+  couponId?: number | null;
   couponValue?: number;
   couponType?: string;
+  couponCode?: string | null;
 }
 
 export interface OrderContext {
@@ -59,6 +61,7 @@ export interface OrderContext {
   creditPaid?: number;
   moneyPaid?: number;
   isCoupon?: boolean;
+  couponId?: number | null;
   couponValue?: number;
   couponDiscount?: number;
   couponType?: string;
