@@ -6,6 +6,7 @@ import { getCouponTheme } from "@/constants/coupon.constants";
 interface AppliedCouponCardProps {
   code: string;
   type?: string;
+  category?: string;
   discount: number;
   isFreeDelivery?: boolean;
   deliveryCharge?: number;
@@ -16,6 +17,7 @@ interface AppliedCouponCardProps {
 export const AppliedCouponCard: React.FC<AppliedCouponCardProps> = ({
   code,
   type,
+  category,
   discount,
   isFreeDelivery,
   deliveryCharge = 0,
@@ -24,6 +26,7 @@ export const AppliedCouponCard: React.FC<AppliedCouponCardProps> = ({
 }) => {
   const theme = getCouponTheme(type);
   const savedAmount = isFreeDelivery ? deliveryCharge : discount;
+  const isVoucher = String(category || "").toLowerCase() === "vouchers";
 
   const formatAmount = (num: number) => {
     return (parseFloat(String(num)) || 0).toLocaleString("en-US", {
@@ -79,7 +82,7 @@ export const AppliedCouponCard: React.FC<AppliedCouponCardProps> = ({
           }}
           numberOfLines={1}
         >
-          {code}
+          {code} {isVoucher ? "Voucher Applied!" : "Coupon Applied!"}
         </Text>
         <Text
           style={{

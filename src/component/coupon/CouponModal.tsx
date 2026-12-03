@@ -18,13 +18,18 @@ interface CouponModalProps {
   visible: boolean;
   onClose: () => void;
   onApplyCoupon: (couponResult: {
+    couponId: number;
     code: string;
     type: string;
+    category?: string;
+    applicatedTo?: string | null;
     discount: number;
     isFreeDelivery: boolean;
   }) => void;
   deliveryMethod?: "home" | "pickup" | string;
   cartTotal?: number;
+  packageTotal?: number;
+  hasPackages?: boolean;
   cartId?: number;
 }
 
@@ -39,12 +44,19 @@ const isFreeDeliveryType = (type?: string | null) => {
   );
 };
 
+const isPromoCategory = (category?: string | null) => {
+  const c = String(category || "").trim().toLowerCase();
+  return c === "promos" || c === "promo";
+};
+
 const CouponModal: React.FC<CouponModalProps> = ({
   visible,
   onClose,
   onApplyCoupon,
   deliveryMethod = "home",
   cartTotal = 0,
+  packageTotal = 0,
+  hasPackages = false,
   cartId,
 }) => {
   const [inputCode, setInputCode] = useState("");
@@ -53,8 +65,11 @@ const CouponModal: React.FC<CouponModalProps> = ({
   const [applyingCode, setApplyingCode] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successModalData, setSuccessModalData] = useState<{
+    couponId: number;
     code: string;
     type: string;
+    category?: string;
+    applicatedTo?: string | null;
     discount: number;
     isFreeDelivery: boolean;
     message: string;
@@ -69,6 +84,17 @@ const CouponModal: React.FC<CouponModalProps> = ({
       fetchCoupons();
     }
   }, [visible]);
+
+  const MAX_USES_MESSAGE =
+    "The coupon has already reached its maximum number of uses.";
+
+  const isVoucherExhausted = (item?: CouponItem | null) => {
+    if (!item) return false;
+    if (String(item.category || "").toLowerCase() !== "vouchers") return false;
+    const allowCount = Number(item.allowCount) || 0;
+    const usedCount = Number(item.usedCount) || 0;
+    return allowCount > 0 && usedCount >= allowCount;
+  };
 
   const fetchCoupons = async () => {
     try {
@@ -110,47 +136,69 @@ const CouponModal: React.FC<CouponModalProps> = ({
       end.setHours(23, 59, 59, 999);
       if (now > end) return false;
     }
+
+    const isVoucher =
+      String(item.category || "").toLowerCase() === "vouchers";
+    if (isVoucher) {
+      const allowCount = Number(item.allowCount) || 0;
+      const usedCount = Number(item.usedCount) || 0;
+      if (allowCount <= 0 || usedCount >= allowCount) return false;
+    }
+
     return true;
   };
 
   const isPickup = deliveryMethod?.toLowerCase() === "pickup";
+  const hasAnyPackage = Boolean(hasPackages || Number(packageTotal) > 0);
 
   const displayedCoupons = React.useMemo(() => {
     return coupons.filter((item) => {
+      // Show promos only in the list (vouchers are hidden)
+      if (!isPromoCategory(item.category)) return false;
       if (!isValidCoupon(item)) return false;
       if (isPickup && isFreeDeliveryType(item.type)) {
         return false;
       }
+      if (
+        String(item.applicatedTo || "").trim().toLowerCase() ===
+          "package only" &&
+        !hasAnyPackage
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [coupons, deliveryMethod]);
+  }, [coupons, deliveryMethod, hasAnyPackage]);
 
-  const getCouponDescription = (item: CouponItem) => {
-    const isFreeDel = isFreeDeliveryType(item.type);
-    const hasLimit = item.checkLimit === 1 && item.priceLimit;
+ const getCouponDescription = (item: CouponItem) => {
+  const isFreeDel = isFreeDeliveryType(item.type);
+  const hasLimit = item.checkLimit === 1 && item.priceLimit;
+  const isPkgOnly =
+    String(item.applicatedTo || "").trim().toLowerCase() === "package only";
+  const minText = isPkgOnly ? "min. package value" : "min. order";
 
-    if (item.type === "Percentage") {
-      const pct = item.percentage || 0;
-      return hasLimit
-        ? `Get ${pct}% off for min. order Rs. ${formatPrice(item.priceLimit)}`
-        : `Get ${pct}% off for any order value.`;
-    }
+  if (item.type === "Percentage") {
+    const pct = item.percentage || 0;
+    return hasLimit
+      ? `Get ${pct}% off for ${minText} Rs. ${formatPrice(item.priceLimit)}`
+      : `Get ${pct}% off for any ${isPkgOnly ? "package value" : "order value"}.`;
+  }
 
-    if (item.type === "Fixed Amount") {
-      const fix = item.fixDiscount || 0;
-      return hasLimit
-        ? `Get Rs. ${formatPrice(fix)} off for min. order Rs. ${formatPrice(item.priceLimit)}`
-        : `Get Rs. ${formatPrice(fix)} off for any order value.`;
-    }
+  if (item.type === "Fixed Amount") {
+    const fix = item.fixDiscount || 0;
+    return hasLimit
+      ? `Get Rs. ${formatPrice(fix)} off for ${minText} Rs. ${formatPrice(item.priceLimit)}`
+      : `Get Rs. ${formatPrice(fix)} off for any ${isPkgOnly ? "package value" : "order value"}.`;
+  }
 
-    if (isFreeDel) {
-      return hasLimit
-        ? `Get free delivery for min. order Rs. ${formatPrice(item.priceLimit)}`
-        : `Get free delivery for any order value.`;
-    }
+  if (isFreeDel) {
+    return hasLimit
+      ? `Get free delivery for ${minText} Rs. ${formatPrice(item.priceLimit)}`
+      : `Get free delivery for any ${isPkgOnly ? "package value" : "order value"}.`;
+  }
 
-    return `Get discount on your order.`;
-  };
+  return `Get discount on your order.`;
+};
 
   const handleApply = async (codeToApply: string) => {
     const trimmed = codeToApply.trim();
@@ -159,17 +207,34 @@ const CouponModal: React.FC<CouponModalProps> = ({
       return;
     }
 
+    // Look up the typed code in the full coupons list (not just displayed promos)
+    const localMatch = coupons.find(
+      (c) => c.code?.toLowerCase() === trimmed.toLowerCase(),
+    );
+
     // Client-side guard: free delivery coupons can't be used for pickup orders
-    if (isPickup) {
-      const match = coupons.find(
-        (c) => c.code?.toLowerCase() === trimmed.toLowerCase(),
+    if (isPickup && localMatch && isFreeDeliveryType(localMatch.type)) {
+      setErrorMessage(
+        "Free delivery coupons are not applicable for pickup orders.",
       );
-      if (match && isFreeDeliveryType(match.type)) {
-        setErrorMessage(
-          "Free delivery coupons are not applicable for pickup orders.",
-        );
-        return;
-      }
+      return;
+    }
+
+    // Client-side guard: voucher has reached its maximum number of uses
+    if (isVoucherExhausted(localMatch)) {
+      setErrorMessage(MAX_USES_MESSAGE);
+      return;
+    }
+
+    // Client-side guard: Package Only coupon/voucher requires at least one package
+    if (
+      localMatch &&
+      String(localMatch.applicatedTo || "").trim().toLowerCase() ===
+        "package only" &&
+      !hasAnyPackage
+    ) {
+      setErrorMessage("Valid only for orders containing at least one package.");
+      return;
     }
 
     try {
@@ -179,6 +244,8 @@ const CouponModal: React.FC<CouponModalProps> = ({
         coupon: trimmed,
         deliveryMethod,
         cartTotal,
+        packageTotal,
+        hasPackages: hasAnyPackage,
         cartId,
       });
 
@@ -195,9 +262,21 @@ const CouponModal: React.FC<CouponModalProps> = ({
           return;
         }
 
+        const matchByCode = coupons.find(
+          (c) =>
+            c.code?.toLowerCase() ===
+            String(res.data.code || trimmed).toLowerCase(),
+        );
+        const resolvedCouponId = Number(
+          res.data.couponId ?? res.data.id ?? matchByCode?.id ?? 0,
+        );
+
         setSuccessModalData({
+          couponId: resolvedCouponId,
           code: res.data.code || trimmed,
           type: couponType,
+          category: res.data.category || matchByCode?.category,
+          applicatedTo: res.data.applicatedTo ?? matchByCode?.applicatedTo ?? null,
           discount: discountVal,
           isFreeDelivery,
           message: res.data.message || "Coupon is valid.",
@@ -209,8 +288,8 @@ const CouponModal: React.FC<CouponModalProps> = ({
       console.log("Error applying coupon:", error);
       setErrorMessage(
         error?.response?.data?.message ||
-          error?.message ||
-          "Failed to apply coupon. Please check the code and try again.",
+        error?.message ||
+        "Failed to apply coupon. Please check the code and try again.",
       );
     } finally {
       setApplyingCode(null);
@@ -220,8 +299,11 @@ const CouponModal: React.FC<CouponModalProps> = ({
   const handleConfirmSuccess = () => {
     if (successModalData) {
       onApplyCoupon({
+        couponId: successModalData.couponId,
         code: successModalData.code,
         type: successModalData.type,
+        category: successModalData.category,
+        applicatedTo: successModalData.applicatedTo,
         discount: successModalData.discount,
         isFreeDelivery: successModalData.isFreeDelivery,
       });
@@ -313,7 +395,9 @@ const CouponModal: React.FC<CouponModalProps> = ({
                   marginBottom: 4,
                 }}
               >
-                Coupon Applied!
+                {String(successModalData.category || "").toLowerCase() === "vouchers"
+                  ? "Voucher Applied!"
+                  : "Coupon Applied!"}
               </Text>
 
               <Text
@@ -330,6 +414,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
               <AppliedCouponCard
                 code={successModalData.code}
                 type={successModalData.type}
+                category={successModalData.category}
                 discount={successModalData.discount}
                 isFreeDelivery={successModalData.isFreeDelivery}
                 deliveryCharge={0}
@@ -397,7 +482,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
                     marginTop: 10,
                   }}
                 >
-                  Apply Coupon
+                  Apply Promo Coupon or Voucher
                 </Text>
 
                 <Text
@@ -549,7 +634,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
                 }}
               >
                 {applyingCode !== null &&
-                applyingCode === inputCode.trim() ? (
+                  applyingCode === inputCode.trim() ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
                   <Text

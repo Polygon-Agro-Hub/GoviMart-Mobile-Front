@@ -33,10 +33,10 @@ const Splash: React.FC = () => {
           const loginTime = parseInt(loginTimeStr, 10);
           const currentTime = Date.now();
           const elapsed = currentTime - loginTime;
-          const eightHours = 8 * 60 * 60 * 1000;
+          const sessionDurationMs = 30 * 24 * 60 * 60 * 1000; // 30 days (matches 30d access token)
 
-          // If within the 8-hour session window, automatically log in
-          if (elapsed < eightHours) {
+          // If within the 30-day session window, automatically log in
+          if (elapsed < sessionDurationMs) {
             const userProfile = JSON.parse(profileStr);
             // Preload to Redux store
             dispatch(loginSuccess({ token, userProfile, loginTime }));
@@ -69,11 +69,15 @@ const Splash: React.FC = () => {
                 const response = await authService.refreshToken(refreshToken);
                 if (response.data && response.data.success) {
                   const newToken = response.data.data.token;
+                  const newRefreshToken = response.data.data.refreshToken;
                   const newLoginTime = Date.now();
                   const userProfile = JSON.parse(profileStr);
 
-                  // Update storage with the new access token and time
+                  // Update storage with the new access token (and rotated refresh token if provided)
                   await tokenStorage.setToken(newToken);
+                  if (newRefreshToken) {
+                    await tokenStorage.setRefreshToken(newRefreshToken);
+                  }
                   await AsyncStorage.setItem("userLoginTime", newLoginTime.toString());
 
                   // Preload to Redux store and navigate to Home
@@ -113,7 +117,7 @@ const Splash: React.FC = () => {
               }
             }
           } else {
-            // Session expired (>= 8 hours) and Remember Me not enabled: clear session
+            // Session expired (>= 30 days) and Remember Me not enabled: clear session
             await tokenStorage.clearTokens().catch(() => {});
             await AsyncStorage.multiRemove([
               "userProfile",
