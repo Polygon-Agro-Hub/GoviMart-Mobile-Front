@@ -910,8 +910,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         const couponCartTotal = Math.max(
           0,
           (orderContext?.packageTotal || 0) +
-            (orderContext?.productTotal || 0) -
-            (orderContext?.discount || 0),
+          (orderContext?.productTotal || 0) -
+          (orderContext?.discount || 0),
         );
         const couponCheckRes = await orderService.checkCoupon({
           coupon: appliedCoupon.code,
@@ -927,7 +927,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           Alert.alert(
             "Coupon Unavailable",
             couponCheckRes.data?.message ||
-              "This coupon is no longer valid or has reached its usage limit.",
+            "This coupon is no longer valid or has reached its usage limit.",
           );
           return;
         }
@@ -937,7 +937,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         Alert.alert(
           "Coupon Unavailable",
           couponErr?.response?.data?.message ||
-            "This coupon is no longer valid or has reached its usage limit.",
+          "This coupon is no longer valid or has reached its usage limit.",
         );
         return;
       }
@@ -1805,6 +1805,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           {/* CARD */}
           <PaymentOptionCard
             title="Pay with Card"
+            titleImage={require("@/assets/images/payment/cards.webp")}
             description="Pay the full amount in using your card."
             total={paymentAmount}
             icon="credit-card"
