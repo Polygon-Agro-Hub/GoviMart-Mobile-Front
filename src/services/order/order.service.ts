@@ -69,6 +69,8 @@ class OrderService {
         coupon: string;
         deliveryMethod: string;
         cartTotal?: number;
+        packageTotal?: number;
+        hasPackages?: boolean;
         cartId?: number;
     }) {
         const headers = await getAuthHeader();

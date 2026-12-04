@@ -314,9 +314,13 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     if (item.type !== "product") return false;
     const normal = parseFloat(String(item.normalPrice)) || 0;
     const disc =
-      item.discountedPrice != null ? parseFloat(String(item.discountedPrice)) : null;
+      item.discountedPrice != null
+        ? parseFloat(String(item.discountedPrice))
+        : null;
     const hasDiscount = disc != null && disc > 0 && disc < normal;
-    const dt = String(item.displayType ?? "").trim().toUpperCase();
+    const dt = String(item.displayType ?? "")
+      .trim()
+      .toUpperCase();
     return hasDiscount && (dt === "AP&SP&D" || dt === "AP&SP" || dt === "");
   };
 
@@ -344,7 +348,9 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
       // Retail orders get 3-day gap (today 12 -> 15)
       const currentBuyerType = userProfileRef.current?.buyerType || buyerType;
       const isWholesale =
-        String(currentBuyerType || "").trim().toLowerCase() === "wholesale";
+        String(currentBuyerType || "")
+          .trim()
+          .toLowerCase() === "wholesale";
       const gapDays = isWholesale ? 2 : 3;
 
       const targetDate = new Date();
@@ -452,7 +458,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                 );
               }
             })
-            .catch(() => { });
+            .catch(() => {});
         }
       } else {
         // No token — clear any stale cart items from a previous session
@@ -706,11 +712,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                     }));
                   matchingProducts = [...matchingPkgs, ...matchingProducts];
                 }
-              } catch { }
+              } catch {}
             }
             setShopItems(matchingProducts);
           })
-          .catch(() => { });
+          .catch(() => {});
       } else {
         if (selectedCategoryId === "Packages" && isRetail) {
           fetchPackages();
@@ -780,7 +786,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                 );
               }
             })
-            .catch(() => { }),
+            .catch(() => {}),
         );
 
         // Also refresh the cart from backend
@@ -802,7 +808,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                 );
               }
             })
-            .catch(() => { }),
+            .catch(() => {}),
         );
       }
 
@@ -836,11 +842,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                       }));
                     matchingProducts = [...matchingPkgs, ...matchingProducts];
                   }
-                } catch { }
+                } catch {}
               }
               setShopItems(matchingProducts);
             })
-            .catch(() => { }),
+            .catch(() => {}),
         );
       } else {
         if (selectedCategoryId === "Packages" && isRetail) {
@@ -1050,8 +1056,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
       const rawChangeBy =
         product.changeby != null &&
-          String(product.changeby).trim() !== "" &&
-          parseFloat(String(product.changeby)) > 0
+        String(product.changeby).trim() !== "" &&
+        parseFloat(String(product.changeby)) > 0
           ? parseFloat(String(product.changeby))
           : rawStartValue;
 
@@ -1064,8 +1070,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
       const rawMaxQuantity =
         product.maxQuantity != null &&
-          String(product.maxQuantity).trim() !== "" &&
-          parseFloat(String(product.maxQuantity)) > 0
+        String(product.maxQuantity).trim() !== "" &&
+        parseFloat(String(product.maxQuantity)) > 0
           ? parseFloat(String(product.maxQuantity))
           : null;
 
@@ -1490,19 +1496,18 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                   key={rowIndex}
                   className="flex-row justify-between mb-4 items-stretch"
                 >
-
                   {row.map((product) => {
                     const isProduct = product.type === "product";
                     const isPackage = product.type === "package";
                     const cartItem = isProduct
                       ? cartProducts.find(
-                        (p: ProductCartItem) => p.id === product.id,
-                      )
+                          (p: ProductCartItem) => p.id === product.id,
+                        )
                       : null;
                     const cartPackage = isPackage
                       ? cartPackages.find(
-                        (p: PackageCartItem) => p.id === product.id,
-                      )
+                          (p: PackageCartItem) => p.id === product.id,
+                        )
                       : null;
 
                     const isExpanded = product.id === expandedItemId;
@@ -1544,7 +1549,9 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                     // Falls back to showing everything if displayType is unset/unknown,
                     // matching the previous behavior for existing items.
                     const displayType = isProduct
-                      ? ((product as any).displayType as DisplayType | undefined)
+                      ? ((product as any).displayType as
+                          | DisplayType
+                          | undefined)
                       : undefined;
 
                     const showDiscountBadge =
@@ -1555,15 +1562,15 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
                     const discountPercent =
                       isProduct &&
-                        (product as any).discount != null &&
-                        Number((product as any).discount) > 0
+                      (product as any).discount != null &&
+                      Number((product as any).discount) > 0
                         ? (product as any).discount
                         : hasDiscount && normalPerUnit > 0
                           ? Math.round(
-                            ((normalPerUnit - discountedPerUnit!) /
-                              normalPerUnit) *
-                            100,
-                          )
+                              ((normalPerUnit - discountedPerUnit!) /
+                                normalPerUnit) *
+                                100,
+                            )
                           : null;
 
                     const showStruckNormalPrice =
@@ -1675,48 +1682,51 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                             borderBottomRightRadius: 18,
                           }}
                         >
-                          {isProduct && showDiscountBadge && discountPercent != null && (() => {
-                            const label = `${discountPercent}%`;
-                            const SIZE = 38; // always a circle
+                          {isProduct &&
+                            showDiscountBadge &&
+                            discountPercent != null &&
+                            (() => {
+                              const label = `${discountPercent}%`;
+                              const SIZE = 38; // always a circle
 
-                            // Smaller font for longer text so it always fits inside the circle
-                            let fontSize = 11;          // "5%", "12%"
-                            if (label.length === 4) fontSize = 10;   // "4.5%"
-                            if (label.length >= 5) fontSize = 9;     // "4.55%"
+                              // Smaller font for longer text so it always fits inside the circle
+                              let fontSize = 11; // "5%", "12%"
+                              if (label.length === 4) fontSize = 10; // "4.5%"
+                              if (label.length >= 5) fontSize = 9; // "4.55%"
 
-                            return (
-                              <View
-                                style={{
-                                  position: "absolute",
-                                  top: 15,
-                                  left: 4,
-                                  width: SIZE,
-                                  height: SIZE,
-                                  borderRadius: SIZE / 2,
-                                  backgroundColor: "#F34261",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                  zIndex: 10,
-                                }}
-                              >
-                                <Text
-                                  numberOfLines={1}
-                                  adjustsFontSizeToFit
-                                  minimumFontScale={0.6}
-                                  allowFontScaling={false}
+                              return (
+                                <View
                                   style={{
-                                    fontSize,
-                                    fontWeight: "700",
-                                    color: "#FFF",
-                                    textAlign: "center",
-                                    includeFontPadding: false,
+                                    position: "absolute",
+                                    top: 15,
+                                    left: 4,
+                                    width: SIZE,
+                                    height: SIZE,
+                                    borderRadius: SIZE / 2,
+                                    backgroundColor: "#F34261",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    zIndex: 10,
                                   }}
                                 >
-                                  {label}
-                                </Text>
-                              </View>
-                            );
-                          })()}
+                                  <Text
+                                    numberOfLines={1}
+                                    adjustsFontSizeToFit
+                                    minimumFontScale={0.6}
+                                    allowFontScaling={false}
+                                    style={{
+                                      fontSize,
+                                      fontWeight: "700",
+                                      color: "#FFF",
+                                      textAlign: "center",
+                                      includeFontPadding: false,
+                                    }}
+                                  >
+                                    {label}
+                                  </Text>
+                                </View>
+                              );
+                            })()}
 
                           <View className="w-28 h-28 rounded-full bg-white items-center justify-center shadow-sm border border-gray-100">
                             <Image
@@ -1758,9 +1768,17 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                               </Text>
 
                               {rowHasStruck && (
-                                <View style={{ height: 16, justifyContent: "center", marginTop: 2 }}>
+                                <View
+                                  style={{
+                                    height: 16,
+                                    justifyContent: "center",
+                                    marginTop: 2,
+                                  }}
+                                >
                                   {showStruckNormalPrice && (
-                                    <StruckPrice text={`Rs. ${formatPrice(startNormalPrice)}`} />
+                                    <StruckPrice
+                                      text={`Rs. ${formatPrice(startNormalPrice)}`}
+                                    />
                                   )}
                                 </View>
                               )}
@@ -1928,8 +1946,9 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                     e.stopPropagation();
                                     handleIncrement(product.id);
                                   }}
-                                  className={`w-6 h-6 rounded-full items-center justify-center ${isItemAtMax ? "bg-gray-300" : "bg-black"
-                                    }`}
+                                  className={`w-6 h-6 rounded-full items-center justify-center ${
+                                    isItemAtMax ? "bg-gray-300" : "bg-black"
+                                  }`}
                                 >
                                   <Ionicons
                                     name="add"
@@ -1954,9 +1973,17 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                               </Text>
 
                               {rowHasStruck && (
-                                <View style={{ height: 16, justifyContent: "center", marginTop: 2 }}>
+                                <View
+                                  style={{
+                                    height: 16,
+                                    justifyContent: "center",
+                                    marginTop: 2,
+                                  }}
+                                >
                                   {showStruckNormalPrice && (
-                                    <StruckPrice text={`Rs. ${formatPrice(startNormalPrice)}`} />
+                                    <StruckPrice
+                                      text={`Rs. ${formatPrice(startNormalPrice)}`}
+                                    />
                                   )}
                                 </View>
                               )}
@@ -1981,7 +2008,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                   elevation: 5,
                                 }}
                               >
-                                <Ionicons name="add" size={22} color="#FFFFFF" />
+                                <Ionicons
+                                  name="add"
+                                  size={22}
+                                  color="#FFFFFF"
+                                />
                               </TouchableOpacity>
                             </>
                           )}
@@ -2088,10 +2119,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                           {isPackage && cartPackage && !isExpanded && (
                             <>
                               <Text className="text-black font-extrabold text-sm mt-0.5 text-center">
-                                Rs.{" "}
-                                {formatPrice(
-                                  snapshot?.price ?? calculatedPackagePrice,
-                                )}
+                                Rs. {formatPrice(snapshot?.price ?? basePrice)}
                               </Text>
 
                               {/* Re-expand Button — tap to re-expand this card */}
@@ -2110,7 +2138,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                   elevation: 5,
                                 }}
                               >
-                                <Ionicons name="add" size={20} color="#FFFFFF" />
+                                <Ionicons
+                                  name="add"
+                                  size={20}
+                                  color="#FFFFFF"
+                                />
                               </TouchableOpacity>
                             </>
                           )}

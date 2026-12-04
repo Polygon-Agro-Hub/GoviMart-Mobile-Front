@@ -77,12 +77,69 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
 
   const adapter = PaymentGatewayFactory.getGateway("payments_lk") as PaymentsLkAdapter;
 
+  const verifyCheckoutCouponBeforePayment = async (): Promise<boolean> => {
+    if (
+      flowType !== "checkout" ||
+      !payload?.checkoutDetails?.isCoupon ||
+      !payload?.checkoutDetails?.couponCode
+    ) {
+      return true;
+    }
+
+    try {
+      const couponCartTotal = Math.max(
+        0,
+        (orderContext?.packageTotal || 0) +
+          (orderContext?.productTotal || 0) -
+          (orderContext?.discount || 0)
+      );
+      const res = await orderService.checkCoupon({
+        coupon: payload.checkoutDetails.couponCode,
+        deliveryMethod:
+          payload.checkoutDetails.deliveryMethod ||
+          orderContext?.deliveryMethod ||
+          "home",
+        cartTotal: couponCartTotal,
+        packageTotal: orderContext?.packageTotal || 0,
+        hasPackages:
+          (orderContext?.packages?.length || 0) > 0 ||
+          (orderContext?.packageTotal || 0) > 0,
+        cartId: payload?.cartId || orderContext?.cartId,
+      });
+      if (!res.data || !res.data.status) {
+        Alert.alert(
+          "Coupon Unavailable",
+          res.data?.message ||
+            "The coupon has already reached its maximum number of uses.",
+          [{ text: "OK", onPress: () => navigation.goBack() }]
+        );
+        return false;
+      }
+      return true;
+    } catch (couponErr: any) {
+      Alert.alert(
+        "Coupon Unavailable",
+        couponErr?.response?.data?.message ||
+          "The coupon has already reached its maximum number of uses.",
+        [{ text: "OK", onPress: () => navigation.goBack() }]
+      );
+      return false;
+    }
+  };
+
   // ─── 1. USE SAVED DEBIT / CREDIT CARD (1-CLICK CHARGE) ───────────────────
   const handleUseSavedCard = async () => {
     if (submitting || isCreatingOrderRef.current) return;
     try {
       setSubmitting(true);
       setSubmittingType("saved");
+
+      const couponStillValid = await verifyCheckoutCouponBeforePayment();
+      if (!couponStillValid) {
+        setSubmitting(false);
+        setSubmittingType(null);
+        return;
+      }
 
       const description =
         flowType === "review_package"
@@ -243,6 +300,13 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
     try {
       setSubmitting(true);
       setSubmittingType("another");
+
+      const couponStillValid = await verifyCheckoutCouponBeforePayment();
+      if (!couponStillValid) {
+        setSubmitting(false);
+        setSubmittingType(null);
+        return;
+      }
 
       const description =
         flowType === "review_package"

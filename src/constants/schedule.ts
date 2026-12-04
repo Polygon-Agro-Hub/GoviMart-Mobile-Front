@@ -13,9 +13,12 @@ export const TIME_SLOT_OPTIONS = [
 ];
 
 export const WEEK_OPTIONS = [
-  { label: "02 Weeks", value: "02" },
-  { label: "03 Weeks", value: "03" },
-  { label: "04 Weeks", value: "04" },
+  { label: "2 Weeks", value: "02" },
+  { label: "3 Weeks", value: "03" },
+  { label: "4 Weeks", value: "04" },
+  { label: "12 Weeks", value: "12" },
+  // { label: "24 Weeks", value: "24" },
+  // { label: "52 Weeks", value: "52" },
 ];
 
 export const DAYS_OF_WEEK = [
