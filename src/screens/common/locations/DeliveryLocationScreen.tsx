@@ -57,7 +57,6 @@ const DeliveryLocation: React.FC<DeliveryLocationProps> = ({ navigation }) => {
 
   const isButtonDisabled = status === "unavailable";
 
-  // Fetch all cities on mount
   useEffect(() => {
     const loadCities = async () => {
       setIsLoading(true);

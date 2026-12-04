@@ -6,7 +6,7 @@ import {
     ScrollView,
     Alert,
 } from "react-native";
-import { FontAwesome6, Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RootStackParamList } from "@/types/types";
 import CustomHeader from "@/component/common/CustomHeader";
@@ -38,7 +38,6 @@ interface Address {
 
 const formatAddress = (item: any) => {
     const parts: string[] = [];
-    // Order: Building No, Building Name, Flat/Unit Number, Floor Number, House No, Street Name, City
     if (item.buildingNo && String(item.buildingNo).trim()) {
         parts.push(String(item.buildingNo).trim());
     }
@@ -176,7 +175,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                 navigation={navigation}
             />
 
-            {/* ================= CONTENT ================= */}
+            {/*  CONTENT  */}
 
             {loading ? (
                 <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
@@ -191,7 +190,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                         paddingBottom: 30,
                     }}
                 >
-                    {/* ================= ADD ADDRESS ================= */}
+                    {/*  ADD ADDRESS */}
 
                     <TouchableOpacity
                         activeOpacity={0.85}
@@ -274,7 +273,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                         />
                     </TouchableOpacity>
 
-                    {/* ================= TITLE ================= */}
+                    {/*  TITLE  */}
 
                     <Text
                         style={{
@@ -287,7 +286,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                         Saved Addresses ({addresses.length === 0 ? "0" : String(addresses.length).padStart(2, "0")})
                     </Text>
 
-                    {/* ================= ADDRESS LIST ================= */}
+                    {/* ADDRESS LIST */}
 
                     {addresses.length > 0 ? (
                         addresses.map((item) => (
@@ -412,7 +411,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                     </View>
                                 </View>
 
-                                {/* ================= ACTION BAR ================= */}
+                                {/*  ACTION BAR  */}
 
                                 <View
                                     style={{

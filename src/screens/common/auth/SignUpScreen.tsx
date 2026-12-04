@@ -82,7 +82,6 @@ const sanitizeNameLive = (text: string, prevText: string = ""): string => {
 
   if (!cleaned) return "";
 
-  // If previous text was a single letter (e.g. "A" or "") and IME buffer sent duplicate (e.g. "Aas" or "Aa"), strip ghost duplicate
   if (
     prevText.length <= 1 &&
     cleaned.length >= 2 &&
@@ -91,12 +90,11 @@ const sanitizeNameLive = (text: string, prevText: string = ""): string => {
     cleaned = cleaned[0] + cleaned.slice(2);
   }
 
-  // Capitalize first character live
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 };
 
 const sanitizeLastNameLive = (text: string, prevText: string = ""): string => {
-  // Allow letters, apostrophes, hyphens, and spaces
+  
   let cleaned = text.replace(/[^a-zA-Z' -]/g, "");
 
   // Prevent leading spaces
@@ -167,17 +165,12 @@ const inputTextStyle: TextStyle = {
     : { alignSelf: "center" }),
 };
 
-/** Shared style for the text inside the dropdown pills (title / country code) */
 const pickerTextStyle: TextStyle = {
   fontSize: 14,
   color: "#000000",
   ...(Platform.OS === "android" ? { includeFontPadding: false } : {}),
 };
 
-/**
- * Maps a failed signup response to field-level errors.
- * Used for both `success:false` responses and thrown (4xx/5xx) errors.
- */
 const extractFieldErrors = (data: any, msg: string): Record<string, string> => {
   const allErrorsList: string[] = Array.isArray(data?.errors) ? data.errors : [];
   const combined = `${msg} ${allErrorsList.join(" ")}`.toLowerCase();
@@ -445,7 +438,7 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
   };
 
   const handleSignUp = async () => {
-    if (isLoading) return; // guard against double taps
+    if (isLoading) return; 
 
     Keyboard.dismiss();
 
@@ -454,7 +447,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
       return;
     }
 
-    // Show the loading overlay immediately; `finally` hides it on every exit path
     setIsLoading(true);
 
     try {
@@ -496,7 +488,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
         }
       }
 
-      // 2. Check recent attempts count
       const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
       const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
       for (const key of attemptsKeys) {

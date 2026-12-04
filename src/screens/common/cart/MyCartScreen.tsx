@@ -92,7 +92,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     );
   }, [packages]);
 
-  // Clear debounce timers on unmount
   React.useEffect(() => {
     return () => {
       Object.values(packageSyncTimersRef.current).forEach(clearTimeout);
@@ -100,14 +99,12 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     };
   }, []);
 
-  // ─── FETCH & SYNC DB CART + CHECK AVAILABILITY ─────────────────────────────
   const syncAndCheckCart = useCallback(
     async (force = false) => {
       try {
         if (!force && isCartSyncingRef.current) return;
 
         if (token) {
-          // For logged-in users, getUserCart() is the single source of truth.
           const dbCartRes = await cartService.getUserCart();
           if (isCartSyncingRef.current && !force) return;
 
@@ -118,7 +115,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
             const rawProducts = dbCartRes.data.data.products || [];
             const rawPackages = dbCartRes.data.data.packages || [];
 
-            // Filter out any items that the user just deleted in this session
             const dbProducts = rawProducts.filter(
               (p: any) =>
                 !deletedProductIdsRef.current.has(p.id) &&
@@ -164,7 +160,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     [dispatch, token],
   );
 
-  // ─── REAL-TIME SOCKET SUBSCRIPTION FOR PRODUCT/PACKAGE STATUS ──────────────
   React.useEffect(() => {
     socketService.connect();
     const unsubscribe = socketService.onCatalogUpdate((data) => {

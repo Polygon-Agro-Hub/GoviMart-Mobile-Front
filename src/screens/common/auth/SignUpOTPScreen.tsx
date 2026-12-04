@@ -8,7 +8,6 @@ import {
   StatusBar,
   Platform,
   Image,
-  Alert,
   Keyboard,
   BackHandler,
   ActivityIndicator,
@@ -773,12 +772,10 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
   }, [otp, isVerifying, isRateLimited, isExpired]);
 
   const handleResend = async () => {
-    // Block double taps (ref updates synchronously, state does not)
     if (resendLockRef.current) return;
     resendLockRef.current = true;
 
     try {
-      // 1. Persistent lockout
       for (const key of lockoutKeys) {
         try {
           const storedLockout = await AsyncStorage.getItem(key);
@@ -803,7 +800,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
         } catch (e) {}
       }
 
-      // 2. Check attempts count BEFORE sending
+     
       for (const key of attemptsKeys) {
         const attempts = await getRecentAttempts(key);
         if (attempts.length >= MAX_OTP_ATTEMPTS) {
@@ -813,7 +810,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
       }
 
       setOtp("");
-      // FIX: a new code must be allowed to auto-submit
       verifiedRef.current = false;
       autoSubmittedRef.current = "";
       lastUsedClipboardRef.current = "";

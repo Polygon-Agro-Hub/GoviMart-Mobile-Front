@@ -148,16 +148,16 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
                   typeof rawTotal === "number"
                     ? rawTotal
                     : parseFloat(
-                        String(rawTotal)
-                          .replace(/Rs\.?/gi, "")
-                          .replace(/LKR/gi, "")
-                          .replace(/,/g, "")
-                          .trim(),
-                      ) || 0;
+                      String(rawTotal)
+                        .replace(/Rs\.?/gi, "")
+                        .replace(/LKR/gi, "")
+                        .replace(/,/g, "")
+                        .trim(),
+                    ) || 0;
                 const rawStatus = bo.processStatus || "Pending";
                 const formattedStatus =
                   rawStatus.toLowerCase() === "return received" ||
-                  rawStatus.toLowerCase().includes("return")
+                    rawStatus.toLowerCase().includes("return")
                     ? "Return"
                     : rawStatus;
                 return {
@@ -202,12 +202,12 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
       typeof amount === "number"
         ? amount
         : parseFloat(
-            String(amount || "")
-              .replace(/Rs\.?/gi, "")
-              .replace(/LKR/gi, "")
-              .replace(/,/g, "")
-              .trim(),
-          ) || 0;
+          String(amount || "")
+            .replace(/Rs\.?/gi, "")
+            .replace(/LKR/gi, "")
+            .replace(/,/g, "")
+            .trim(),
+        ) || 0;
     return num.toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -247,7 +247,6 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
     const targetMonth = parseInt(targetParts[1], 10) - 1;
     const targetDay = parseInt(targetParts[2], 10);
 
-    // 1. Date object conversion in device local timezone
     const d = new Date(dateVal);
     if (!isNaN(d.getTime())) {
       if (
@@ -259,7 +258,6 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
       }
     }
 
-    // 2. Direct literal match (plain YYYY-MM-DD or YYYY/MM/DD)
     if (typeof dateVal === "string") {
       const match = dateVal.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
       if (match) {

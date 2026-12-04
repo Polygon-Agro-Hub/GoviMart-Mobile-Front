@@ -61,14 +61,9 @@ type PaymentType = "cash" | "card";
 
 let paymentSessionEndTime: number | null = null;
 
-// ─── PAYMENT DUE DATE HELPERS ───────────────────────────────────────────────
-// Retail alacarte-only orders: pay-by date = delivery - 2 (scheduled date minus 2 days)
 const ALACARTE_GAP_DAYS = 2;
-// Normal orders: pay-by date = delivery - 3 (18 -> 15)
 const NORMAL_GAP_DAYS = 3;
-// Wholesale orders: pay-by date = delivery - 2 (20 -> 18)
 const WHOLESALE_GAP_DAYS = 2;
-// Package orders with isFinalizeImdt = 0: delivery - 2 (18 -> 16)
 const PACKAGE_GAP_DAYS = 2;
 
 const CHECKOUT_PROCESSING_STEPS: ProcessingStep[] = [
@@ -117,7 +112,6 @@ const parseDateOnly = (val: any): Date | null => {
     }
   }
 
-  // Handle English date formats like "October 14, 2026" or "Oct 14, 2026"
   const englishMonths: Record<string, number> = {
     january: 0,
     jan: 0,
@@ -183,7 +177,6 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const [unconfirmedState, setUnconfirmedState] =
     useState<UnconfirmedStateProps | null>(null);
 
-  // Helper to safely clear all timers and session state
   const clearSessionTimers = useCallback(() => {
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
@@ -228,20 +221,16 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     );
   }, [navigation, clearSessionTimers]);
 
-  // ─── SAVED CARD & GATEWAY STATE ─────────────────────────────────────────
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
   const [selectedCardOption, setSelectedCardOption] = useState<
     "saved_card" | "new_card"
   >("saved_card");
-  const [saveCardForFuture, setSaveCardForFuture] = useState(true);
   const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
   const [checkoutSession, setCheckoutSession] =
     useState<UnifiedCheckoutSession | null>(null);
-  const [pendingOrderData, setPendingOrderData] = useState<any>(null);
   const [pendingOrderPayload, setPendingOrderPayload] = useState<any>(null);
   const pendingOrderPayloadRef = useRef<any>(null);
 
-  // Auto-recovery check on mount: check if there was an in-flight paid order that needs reconciliation
   useEffect(() => {
     const checkPendingRecovery = async () => {
       try {
@@ -305,7 +294,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     }, [userProfile?.id]),
   );
 
-  // ─── 5-MINUTE SESSION TIMER ──────────────────────────────────────────────
+  // 5-MINUTE SESSION TIMER 
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() => {
     if (!paymentSessionEndTime || paymentSessionEndTime <= Date.now()) {
       paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
@@ -385,7 +374,6 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   };
 
   useEffect(() => {
-    // Reset finalized and expired flags when entering screen
     isOrderFinalizedRef.current = false;
     isSessionExpiredRef.current = false;
     setIsSessionExpired(false);
@@ -558,9 +546,6 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     (orderContext?.packages?.length || 0) > 0 ||
     (orderContext?.packageTotal || 0) > 0;
 
-  // isFinalizeImdt = 0 AND has package -> no EPSD check
-  const isPackagePayToConfirm = !isImmediateFinalize && hasPackageInCart;
-
   useEffect(() => {
     const fetchBalanceAndLimit = async () => {
       try {
@@ -608,7 +593,6 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
   const paymentAmount = useCredit ? remainingAfterCredit : totalAmount;
 
-  // Fully paid with credit balance: no earliest-date check, order is saved as paid
   const isFullCredit = useCredit && creditUsed > 0 && paymentAmount <= 0;
 
   const handleCheckoutSuccess = async (orderId: string, cardHolder?: string) => {
@@ -623,7 +607,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
     setCheckoutModalVisible(false);
     setSubmitting(true);
-    setProcessingStage(1); // Payment stage
+    setProcessingStage(1);
     setUnconfirmedState(null);
     try {
       if (checkoutSession?.sessionId) {
@@ -652,9 +636,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         payload: payloadToUse,
       });
 
-      setProcessingStage(2); // Creating order on server
-      // ── Risk 4-C fix: attach checkoutSessionId so the backend can verify
-      //    payment status directly with the gateway instead of trusting isPaid=1 ──
+      setProcessingStage(2);
       const finalPayload = {
         ...payloadToUse,
         checkoutSessionId: checkoutSession?.sessionId ?? null,
@@ -664,7 +646,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         throw new Error(response.data?.message || "Failed to finalize order");
       }
 
-      setProcessingStage(3); // Finalizing invoice & delivery
+      setProcessingStage(3);
       await orderRecoveryService.clearPendingOrder();
       const orderData = response.data.data;
       clearSessionTimers();
@@ -786,7 +768,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         Alert.alert(
           "Coupon Unavailable",
           cardErrData?.message ||
-            "The coupon has already reached its maximum number of uses.",
+          "The coupon has already reached its maximum number of uses.",
         );
         return;
       }
@@ -810,11 +792,9 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     pendingOrderPayloadRef.current = null;
     setPendingOrderPayload(null);
 
-    // Give customer a fresh 5-minute session to select another method or retry
     paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
     setRemainingSeconds(300);
 
-    // Check if Payments.lk returned a specific reason for decline/cancellation
     let failureReason = "";
     if (checkoutSession?.sessionId) {
       try {
@@ -1165,7 +1145,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             Alert.alert(
               "Coupon Unavailable",
               futureErrData?.message ||
-                "The coupon has already reached its maximum number of uses.",
+              "The coupon has already reached its maximum number of uses.",
             );
             return;
           }
@@ -1200,10 +1180,9 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     try {
       setIsConfirming(false);
       setSubmitting(true);
-      setProcessingStage(0); // Validating
+      setProcessingStage(0);
       setUnconfirmedState(null);
 
-      // Persist pending order intent
       await orderRecoveryService.savePendingOrder({
         correlationId: orderRecoveryService.generateCorrelationId(),
         flowType: "checkout",
@@ -1214,7 +1193,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         payload: null,
       });
 
-      setProcessingStage(1); // Payment / Credit
+      setProcessingStage(1);
       const payload = {
         cartId: orderContext?.cartId || 0,
         paymentMethod:
@@ -1244,10 +1223,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         },
       };
 
-      setProcessingStage(2); // Creating order on server
+      setProcessingStage(2);
       const response = await orderService.createOrder(payload);
       if (response.data && response.data.status && response.data.data) {
-        setProcessingStage(3); // Finalizing invoice
+        setProcessingStage(3);
         await orderRecoveryService.clearPendingOrder();
         isOrderFinalizedRef.current = true;
         isNavigatingAwayRef.current = true;

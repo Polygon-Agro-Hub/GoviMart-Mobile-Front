@@ -48,8 +48,6 @@ interface Props {
   route: ScheduleOrderRouteProp;
 }
 
-// The "A X-day gap is required" note is hidden before this date (Dec 10, 2026)
-// and shown from this date onward. (month is 0-based: 11 = December)
 const GAP_NOTE_START_DATE = new Date(2026, 11, 10, 0, 0, 0, 0);
 
 const getOrdinal = (n: number) => {
@@ -493,35 +491,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     }
   };
 
-  const isFirstDateAvailable = useMemo(() => {
-    if (!seasonalInfo) return true;
-    if (!seasonalInfo.isAvailableNow) return false;
-    if (scheduleType === "One Time") {
-      if (!selectedDate) return true;
-      const parsedSel = new Date(selectedDate);
-      parsedSel.setHours(0, 0, 0, 0);
-      if (seasonalInfo.cutoffDate && parsedSel > seasonalInfo.cutoffDate) {
-        return false;
-      }
-      return true;
-    }
-    if (calculatedOrders.length === 0) return false;
-    if (unfilteredFirstScheduledDate) {
-      if (
-        seasonalInfo.cutoffDate &&
-        unfilteredFirstScheduledDate > seasonalInfo.cutoffDate
-      ) {
-        return false;
-      }
-    }
-    return true;
-  }, [
-    seasonalInfo,
-    scheduleType,
-    selectedDate,
-    calculatedOrders.length,
-    unfilteredFirstScheduledDate,
-  ]);
 
   const isReady = useMemo(() => {
     if (scheduleType === "One Time") {

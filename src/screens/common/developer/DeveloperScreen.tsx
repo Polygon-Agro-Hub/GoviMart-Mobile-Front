@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Animated,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
@@ -18,7 +17,6 @@ import {
   networkSimulator,
   NETWORK_PROFILES,
   NetworkProfileId,
-  ENABLE_NETWORK_SIMULATOR,
 } from "@/services/network/networkSimulator.service";
 import UnstableConnectionBanner from "@/component/common/UnstableConnectionBanner";
 import connectionStatusService, { useIsConnectionUnstable } from "@/services/network/connectionStatus.service";

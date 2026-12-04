@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Modal,
   BackHandler,
   RefreshControl,
 } from "react-native";

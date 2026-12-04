@@ -50,17 +50,14 @@ interface ComplaintCategory {
 
 const MAX_IMAGES = 6;
 
-// Space (px) to keep between the Description box and the top of the keyboard.
 const DESC_EXTRA_SPACE = 24;
 
-// Category auto-selected when the screen is opened from Order Details
 const ORDER_COMPLAINT_CATEGORY = "complain about my order";
 
 const ReportComplaint: React.FC<ReportComplaintProps> = ({
   navigation,
   route,
 }) => {
-  // Params passed from Order Details (both optional)
   const params = (route?.params || {}) as {
     orderId?: number;
     invoiceNo?: string;

@@ -28,7 +28,6 @@ interface Props {
 }
 
 const PackageConfirmation: React.FC<Props> = ({ navigation, route }) => {
-  // null = nothing selected, 0 = Finalize Immediately, 1 = Review
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const orderContext = route.params?.orderContext;
 
@@ -47,7 +46,6 @@ const PackageConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
-      {/* ─── TOP HEADER: CLOSE BUTTON ON RIGHT ───────────────────────────── */}
       <View
         style={{
           flexDirection: "row",
@@ -78,14 +76,13 @@ const PackageConfirmation: React.FC<Props> = ({ navigation, route }) => {
         </TouchableOpacity>
       </View>
 
-      {/* ─── SCROLLABLE CONTENT ─────────────────────────────────────────── */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           paddingBottom: 24,
         }}
       >
-        {/* Title row with vegetable basket */}
+
         <View
           style={{
             flexDirection: "row",
