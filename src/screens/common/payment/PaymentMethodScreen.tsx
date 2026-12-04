@@ -497,8 +497,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   // ─── COUPON STATE ─────────────────────────────────────────────────────────
   const [couponModalVisible, setCouponModalVisible] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<{
+    couponId: number;
     code: string;
     type: string;
+    category?: string;
+    applicatedTo?: string | null;
     discount: number;
     isFreeDelivery: boolean;
   } | null>(null);
@@ -551,7 +554,9 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const isCashDisabled = isImmediateFinalize || isExceedCashLimit;
 
   const hasPackageInCart =
-    (cartPackages?.length || 0) > 0 || (orderContext?.packageTotal || 0) > 0;
+    (cartPackages?.length || 0) > 0 ||
+    (orderContext?.packages?.length || 0) > 0 ||
+    (orderContext?.packageTotal || 0) > 0;
 
   // isFinalizeImdt = 0 AND has package -> no EPSD check
   const isPackagePayToConfirm = !isImmediateFinalize && hasPackageInCart;
@@ -774,9 +779,20 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       }
 
       setSubmitting(false);
+      const cardErrData = err?.response?.data;
+      if (cardErrData?.code === "COUPON_INVALID") {
+        setAppliedCoupon(null);
+        await orderRecoveryService.clearPendingOrder().catch(() => null);
+        Alert.alert(
+          "Coupon Unavailable",
+          cardErrData?.message ||
+            "The coupon has already reached its maximum number of uses.",
+        );
+        return;
+      }
       Alert.alert(
         "Order Processing Issue",
-        err?.response?.data?.message ||
+        cardErrData?.message ||
         err?.message ||
         "Payment was received, but there was an issue finalizing your order. Please contact customer support.",
       );
@@ -899,6 +915,45 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       return;
     }
 
+    // Re-validate applied coupon/voucher before charging card or creating order
+    if (appliedCoupon) {
+      try {
+        const couponCartTotal = Math.max(
+          0,
+          (orderContext?.packageTotal || 0) +
+          (orderContext?.productTotal || 0) -
+          (orderContext?.discount || 0),
+        );
+        const couponCheckRes = await orderService.checkCoupon({
+          coupon: appliedCoupon.code,
+          deliveryMethod: orderContext?.deliveryMethod || "home",
+          cartTotal: couponCartTotal,
+          packageTotal: orderContext?.packageTotal || 0,
+          hasPackages: hasPackageInCart,
+          cartId: orderContext?.cartId,
+        });
+        if (!couponCheckRes.data || !couponCheckRes.data.status) {
+          setIsConfirming(false);
+          setAppliedCoupon(null);
+          Alert.alert(
+            "Coupon Unavailable",
+            couponCheckRes.data?.message ||
+            "This coupon is no longer valid or has reached its usage limit.",
+          );
+          return;
+        }
+      } catch (couponErr: any) {
+        setIsConfirming(false);
+        setAppliedCoupon(null);
+        Alert.alert(
+          "Coupon Unavailable",
+          couponErr?.response?.data?.message ||
+          "This coupon is no longer valid or has reached its usage limit.",
+        );
+        return;
+      }
+    }
+
     const itemDiscount = orderContext?.discount || 0;
     const isFreeDelivery = Boolean(appliedCoupon?.isFreeDelivery);
     const couponVal = appliedCoupon
@@ -940,6 +995,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1043,6 +1099,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1073,6 +1130,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 moneyPaid: 0,
                 appliedCoupon,
                 isCoupon: Boolean(appliedCoupon),
+                couponId: appliedCoupon?.couponId ?? null,
                 couponValue: couponVal,
                 couponDiscount: couponVal,
                 couponType: appliedCoupon?.type || null,
@@ -1083,6 +1141,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                     deliveryMethod: orderContext?.deliveryMethod || "home",
                   }),
                   isCoupon: Boolean(appliedCoupon),
+                  couponId: appliedCoupon?.couponId ?? null,
                   couponValue: couponVal,
                   couponType: appliedCoupon?.type || null,
                   couponCode: appliedCoupon?.code || null,
@@ -1100,13 +1159,23 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           setIsConfirming(false);
           setSubmitting(false);
           console.error("[PaymentMethod] Future card order error:", err);
+          const futureErrData = err?.response?.data;
+          if (futureErrData?.code === "COUPON_INVALID") {
+            setAppliedCoupon(null);
+            Alert.alert(
+              "Coupon Unavailable",
+              futureErrData?.message ||
+                "The coupon has already reached its maximum number of uses.",
+            );
+            return;
+          }
           const isTimeout =
             err?.code === "ECONNABORTED" || err?.message?.includes("timeout");
           Alert.alert(
             isTimeout ? "Order Processing Delay" : "Order Failed",
             isTimeout
               ? "Your order is taking longer than usual to process. Please check your Order History or contact support before trying again."
-              : err?.response?.data?.message ||
+              : futureErrData?.message ||
               err?.message ||
               "Could not place your order. Please try again.",
           );
@@ -1167,6 +1236,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             deliveryMethod: orderContext?.deliveryMethod || "home",
           }),
           isCoupon: Boolean(appliedCoupon),
+          couponId: appliedCoupon?.couponId ?? null,
           couponValue: couponVal,
           couponType: appliedCoupon?.type || null,
           couponCode: appliedCoupon?.code || null,
@@ -1199,6 +1269,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: paymentAmount,
             appliedCoupon,
             isCoupon: Boolean(appliedCoupon),
+            couponId: appliedCoupon?.couponId ?? null,
             couponValue: couponVal,
             couponDiscount: couponVal,
             couponType: appliedCoupon?.type || null,
@@ -1209,6 +1280,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1332,6 +1404,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       console.error("Order error in PaymentMethodScreen:", errorMsg, errorData);
       if (errorData?.code === "ITEMS_UNAVAILABLE") {
         setUnavailableModalVisible(true);
+      } else if (errorData?.code === "COUPON_INVALID") {
+        setAppliedCoupon(null);
+        await orderRecoveryService.clearPendingOrder().catch(() => null);
+        Alert.alert("Coupon Unavailable", errorMsg);
       } else {
         Alert.alert("Order Failed", errorMsg);
       }
@@ -1456,6 +1532,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             <AppliedCouponCard
               code={appliedCoupon.code}
               type={appliedCoupon.type}
+              category={appliedCoupon.category}
               discount={appliedCoupon.discount}
               isFreeDelivery={appliedCoupon.isFreeDelivery}
               deliveryCharge={initialDeliveryCharge}
@@ -1499,12 +1576,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: "700",
                     color: "#111111",
                   }}
                 >
-                  Apply Coupon
+                  Apply Promo Coupon or Voucher
                 </Text>
                 <Text
                   style={{
@@ -1753,6 +1830,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           {/* CARD */}
           <PaymentOptionCard
             title="Pay with Card"
+            titleImage={require("@/assets/images/payment/cards.webp")}
             description="Pay the full amount in using your card."
             total={paymentAmount}
             icon="credit-card"
@@ -1918,6 +1996,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           (orderContext?.productTotal || 0) -
           (orderContext?.discount || 0),
         )}
+        packageTotal={orderContext?.packageTotal || 0}
+        hasPackages={hasPackageInCart}
         cartId={orderContext?.cartId}
       />
 

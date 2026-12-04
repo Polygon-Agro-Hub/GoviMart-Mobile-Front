@@ -1,9 +1,16 @@
 import React from "react";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
-import { Text, TouchableOpacity, View } from "react-native";
+import {
+    Image,
+    ImageSourcePropType,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 
 export const PaymentOptionCard = ({
     title,
+    titleImage,
     description,
     total,
     icon,
@@ -13,6 +20,7 @@ export const PaymentOptionCard = ({
     disabled = false,
 }: {
     title: string;
+    titleImage?: ImageSourcePropType;
     description: string;
     total: number;
     icon: keyof typeof Ionicons.glyphMap | any;
@@ -27,7 +35,7 @@ export const PaymentOptionCard = ({
             disabled={disabled}
             onPress={disabled ? undefined : onPress}
             style={{
-               marginHorizontal: 15,
+                marginHorizontal: 15,
                 minHeight: 96,
                 borderWidth: 1.5,
                 borderColor: selected && !disabled ? "#FF8A00" : "#E1E7EE",
@@ -104,15 +112,35 @@ export const PaymentOptionCard = ({
                         paddingRight: 24,
                     }}
                 >
-                    <Text
+                    {/* Title + optional image (e.g. card logos) */}
+                    <View
                         style={{
-                            fontSize: 16,
-                            fontWeight: "700",
-                            color: "#111111",
+                            flexDirection: "row",
+                            alignItems: "center",
                         }}
                     >
-                        {title}
-                    </Text>
+                        <Text
+                            style={{
+                                fontSize: 16,
+                                fontWeight: "700",
+                                color: "#111111",
+                            }}
+                        >
+                            {title}
+                        </Text>
+
+                        {titleImage && (
+                            <Image
+                                source={titleImage}
+                                style={{
+                                    width: 90,
+                                    height: 20,
+                                    marginLeft: 8,
+                                }}
+                                resizeMode="contain"
+                            />
+                        )}
+                    </View>
 
                     <Text
                         style={{
