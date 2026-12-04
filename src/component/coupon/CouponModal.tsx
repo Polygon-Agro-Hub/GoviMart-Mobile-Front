@@ -49,6 +49,82 @@ const isPromoCategory = (category?: string | null) => {
   return c === "promos" || c === "promo";
 };
 
+const isVoucherCategory = (category?: string | null) =>
+  String(category || "").trim().toLowerCase() === "vouchers";
+
+const isFixedAmountType = (type?: string | null) =>
+  String(type || "").trim().toLowerCase() === "fixed amount";
+
+const isPackageOnlyCoupon = (applicatedTo?: string | null) =>
+  String(applicatedTo || "").trim().toLowerCase() === "package only";
+
+const formatMoney = (value: any) =>
+  (parseFloat(value) || 0).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+// Shows whole numbers without decimals (Rs. 500) and others with them (Rs. 500.50)
+const formatLimit = (value: any) => {
+  const num = parseFloat(value) || 0;
+  return num.toLocaleString("en-US", {
+    minimumFractionDigits: Number.isInteger(num) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+};
+
+// Validates a Fixed Amount coupon/voucher. Returns an error message or null.
+//
+// - checkLimit = 1 and priceLimit set (limit comes from the backend data):
+//     the package total (Package Only) or order total must be >= priceLimit
+// - otherwise:
+//     the coupon value must not exceed the package total / order total
+const getFixedAmountError = ({
+  type,
+  category,
+  applicatedTo,
+  amount,
+  checkLimit,
+  priceLimit,
+  cartTotal,
+  packageTotal,
+}: {
+  type?: string | null;
+  category?: string | null;
+  applicatedTo?: string | null;
+  amount: number;
+  checkLimit?: number | string | null;
+  priceLimit?: number | string | null;
+  cartTotal: number;
+  packageTotal: number;
+}): string | null => {
+  if (!isFixedAmountType(type)) return null;
+
+  const label = isVoucherCategory(category) ? "voucher" : "coupon";
+  const pkgOnly = isPackageOnlyCoupon(applicatedTo);
+  const base = pkgOnly ? packageTotal : cartTotal;
+
+  const limit = Number(priceLimit) || 0;
+
+  // Case 1: a minimum limit is defined
+  if (Number(checkLimit) === 1 && limit > 0) {
+    if (base >= limit) return null;
+
+    return pkgOnly
+      ? `This ${label} is valid only for packages in your order. A minimum package total of Rs. ${formatLimit(limit)} is required.`
+      : `A minimum order total of Rs. ${formatLimit(limit)} is required to use this ${label}.`;
+  }
+
+  // Case 2: no limit, so the coupon value must not exceed the total
+  if (amount > base) {
+    return pkgOnly
+      ? `This ${label} is valid only for packages in your order. Package total must be greater than the ${label} value.`
+      : `Order total must be greater than the ${label} value.`;
+  }
+
+  return null;
+};
+
 const CouponModal: React.FC<CouponModalProps> = ({
   visible,
   onClose,
@@ -90,7 +166,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
 
   const isVoucherExhausted = (item?: CouponItem | null) => {
     if (!item) return false;
-    if (String(item.category || "").toLowerCase() !== "vouchers") return false;
+    if (!isVoucherCategory(item.category)) return false;
     const allowCount = Number(item.allowCount) || 0;
     const usedCount = Number(item.usedCount) || 0;
     return allowCount > 0 && usedCount >= allowCount;
@@ -110,13 +186,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
     }
   };
 
-  const formatPrice = (price: any) => {
-    const num = parseFloat(price) || 0;
-    return num.toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  };
+  const formatPrice = (price: any) => formatMoney(price);
 
   const isValidCoupon = (item: CouponItem) => {
     const statusOk =
@@ -137,9 +207,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
       if (now > end) return false;
     }
 
-    const isVoucher =
-      String(item.category || "").toLowerCase() === "vouchers";
-    if (isVoucher) {
+    if (isVoucherCategory(item.category)) {
       const allowCount = Number(item.allowCount) || 0;
       const usedCount = Number(item.usedCount) || 0;
       if (allowCount <= 0 || usedCount >= allowCount) return false;
@@ -152,56 +220,77 @@ const CouponModal: React.FC<CouponModalProps> = ({
   const hasAnyPackage = Boolean(hasPackages || Number(packageTotal) > 0);
 
   const displayedCoupons = React.useMemo(() => {
-    return coupons.filter((item) => {
-      // Show promos only in the list (vouchers are hidden)
-      if (!isPromoCategory(item.category)) return false;
-      if (!isValidCoupon(item)) return false;
-      if (isPickup && isFreeDeliveryType(item.type)) {
-        return false;
-      }
-      if (
-        String(item.applicatedTo || "").trim().toLowerCase() ===
-          "package only" &&
-        !hasAnyPackage
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [coupons, deliveryMethod, hasAnyPackage]);
+    return coupons
+      .filter((item) => {
+        // Show promos only in the list (vouchers are hidden)
+        if (!isPromoCategory(item.category)) return false;
+        if (!isValidCoupon(item)) return false;
+        if (isPickup && isFreeDeliveryType(item.type)) {
+          return false;
+        }
+        if (isPackageOnlyCoupon(item.applicatedTo) && !hasAnyPackage) {
+          return false;
+        }
 
- const getCouponDescription = (item: CouponItem) => {
-  const isFreeDel = isFreeDeliveryType(item.type);
-  const hasLimit = item.checkLimit === 1 && item.priceLimit;
-  const isPkgOnly =
-    String(item.applicatedTo || "").trim().toLowerCase() === "package only";
-  const minText = isPkgOnly ? "min. package value" : "min. order";
+        // Hide Fixed Amount promos that fail the limit / value check
+        if (
+          getFixedAmountError({
+            type: item.type,
+            category: item.category,
+            applicatedTo: item.applicatedTo,
+            amount: Number(item.fixDiscount) || 0,
+            checkLimit: item.checkLimit,
+            priceLimit: item.priceLimit,
+            cartTotal,
+            packageTotal: Number(packageTotal) || 0,
+          })
+        ) {
+          return false;
+        }
 
-  if (item.type === "Percentage") {
-    const pct = item.percentage || 0;
-    return hasLimit
-      ? `Get ${pct}% off for ${minText} Rs. ${formatPrice(item.priceLimit)}`
-      : `Get ${pct}% off for any ${isPkgOnly ? "package value" : "order value"}.`;
-  }
+        return true;
+      })
+      // Sort A to Z by promo code (case-insensitive, natural number order)
+      .sort((a, b) =>
+        String(a.code || "").localeCompare(String(b.code || ""), undefined, {
+          sensitivity: "base",
+          numeric: true,
+        }),
+      );
+  }, [coupons, deliveryMethod, hasAnyPackage, cartTotal, packageTotal]);
 
-  if (item.type === "Fixed Amount") {
-    const fix = item.fixDiscount || 0;
-    return hasLimit
-      ? `Get Rs. ${formatPrice(fix)} off for ${minText} Rs. ${formatPrice(item.priceLimit)}`
-      : `Get Rs. ${formatPrice(fix)} off for any ${isPkgOnly ? "package value" : "order value"}.`;
-  }
+  const getCouponDescription = (item: CouponItem) => {
+    const isFreeDel = isFreeDeliveryType(item.type);
+    const hasLimit = item.checkLimit === 1 && item.priceLimit;
+    const isPkgOnly = isPackageOnlyCoupon(item.applicatedTo);
+    const minText = isPkgOnly ? "min. package value" : "min. order";
 
-  if (isFreeDel) {
-    return hasLimit
-      ? `Get free delivery for ${minText} Rs. ${formatPrice(item.priceLimit)}`
-      : `Get free delivery for any ${isPkgOnly ? "package value" : "order value"}.`;
-  }
+    if (item.type === "Percentage") {
+      const pct = item.percentage || 0;
+      return hasLimit
+        ? `Get ${pct}% off for ${minText} Rs. ${formatPrice(item.priceLimit)}`
+        : `Get ${pct}% off for any ${isPkgOnly ? "package value" : "order value"}.`;
+    }
 
-  return `Get discount on your order.`;
-};
+    if (item.type === "Fixed Amount") {
+      const fix = item.fixDiscount || 0;
+      return hasLimit
+        ? `Get Rs. ${formatPrice(fix)} off for ${minText} Rs. ${formatPrice(item.priceLimit)}`
+        : `Get Rs. ${formatPrice(fix)} off for any ${isPkgOnly ? "package value" : "order value"}.`;
+    }
+
+    if (isFreeDel) {
+      return hasLimit
+        ? `Get free delivery for ${minText} Rs. ${formatPrice(item.priceLimit)}`
+        : `Get free delivery for any ${isPkgOnly ? "package value" : "order value"}.`;
+    }
+
+    return `Get discount on your order.`;
+  };
 
   const handleApply = async (codeToApply: string) => {
-    const trimmed = codeToApply.trim();
+    // Always trim and convert to UPPERCASE
+    const trimmed = codeToApply.trim().toUpperCase();
     if (!trimmed) {
       setErrorMessage("Please enter a valid coupon code.");
       return;
@@ -209,7 +298,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
 
     // Look up the typed code in the full coupons list (not just displayed promos)
     const localMatch = coupons.find(
-      (c) => c.code?.toLowerCase() === trimmed.toLowerCase(),
+      (c) => String(c.code || "").toUpperCase() === trimmed,
     );
 
     // Client-side guard: free delivery coupons can't be used for pickup orders
@@ -229,12 +318,29 @@ const CouponModal: React.FC<CouponModalProps> = ({
     // Client-side guard: Package Only coupon/voucher requires at least one package
     if (
       localMatch &&
-      String(localMatch.applicatedTo || "").trim().toLowerCase() ===
-        "package only" &&
+      isPackageOnlyCoupon(localMatch.applicatedTo) &&
       !hasAnyPackage
     ) {
       setErrorMessage("Valid only for orders containing at least one package.");
       return;
+    }
+
+    // Client-side guard: Fixed Amount limit / value check
+    if (localMatch) {
+      const fixedError = getFixedAmountError({
+        type: localMatch.type,
+        category: localMatch.category,
+        applicatedTo: localMatch.applicatedTo,
+        amount: Number(localMatch.fixDiscount) || 0,
+        checkLimit: localMatch.checkLimit,
+        priceLimit: localMatch.priceLimit,
+        cartTotal,
+        packageTotal: Number(packageTotal) || 0,
+      });
+      if (fixedError) {
+        setErrorMessage(fixedError);
+        return;
+      }
     }
 
     try {
@@ -264,19 +370,57 @@ const CouponModal: React.FC<CouponModalProps> = ({
 
         const matchByCode = coupons.find(
           (c) =>
-            c.code?.toLowerCase() ===
-            String(res.data.code || trimmed).toLowerCase(),
+            String(c.code || "").toUpperCase() ===
+            String(res.data.code || trimmed).toUpperCase(),
         );
+        const resolvedCategory = res.data.category || matchByCode?.category;
+        const resolvedApplicatedTo =
+          res.data.applicatedTo ?? matchByCode?.applicatedTo ?? null;
+
+        // Use the voucher's DEFINED fixed amount, not the (possibly capped) discount
+        const definedAmount =
+          Number(
+            localMatch?.fixDiscount ??
+            matchByCode?.fixDiscount ??
+            res.data.fixDiscount ??
+            0,
+          ) || 0;
+
+        const resolvedCheckLimit =
+          localMatch?.checkLimit ??
+          matchByCode?.checkLimit ??
+          res.data.checkLimit;
+        const resolvedPriceLimit =
+          localMatch?.priceLimit ??
+          matchByCode?.priceLimit ??
+          res.data.priceLimit;
+
+        // Safety net: Fixed Amount limit / value check on the backend result
+        const fixedError = getFixedAmountError({
+          type: couponType,
+          category: resolvedCategory,
+          applicatedTo: resolvedApplicatedTo,
+          amount: Math.max(definedAmount, discountVal),
+          checkLimit: resolvedCheckLimit,
+          priceLimit: resolvedPriceLimit,
+          cartTotal,
+          packageTotal: Number(packageTotal) || 0,
+        });
+        if (fixedError) {
+          setErrorMessage(fixedError);
+          return;
+        }
+
         const resolvedCouponId = Number(
           res.data.couponId ?? res.data.id ?? matchByCode?.id ?? 0,
         );
 
         setSuccessModalData({
           couponId: resolvedCouponId,
-          code: res.data.code || trimmed,
+          code: String(res.data.code || trimmed).toUpperCase(),
           type: couponType,
-          category: res.data.category || matchByCode?.category,
-          applicatedTo: res.data.applicatedTo ?? matchByCode?.applicatedTo ?? null,
+          category: resolvedCategory,
+          applicatedTo: resolvedApplicatedTo,
           discount: discountVal,
           isFreeDelivery,
           message: res.data.message || "Coupon is valid.",
@@ -395,7 +539,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
                   marginBottom: 4,
                 }}
               >
-                {String(successModalData.category || "").toLowerCase() === "vouchers"
+                {isVoucherCategory(successModalData.category)
                   ? "Voucher Applied!"
                   : "Coupon Applied!"}
               </Text>
@@ -557,11 +701,15 @@ const CouponModal: React.FC<CouponModalProps> = ({
                     placeholderTextColor="#9CA3AF"
                     value={inputCode}
                     onChangeText={(text) => {
-                      setInputCode(text);
+                      // Always store the code in UPPERCASE
+                      setInputCode(text.toUpperCase());
                       if (errorMessage) setErrorMessage(null);
                     }}
                     autoCapitalize="characters"
                     autoCorrect={false}
+                    autoComplete="off"
+                    returnKeyType="done"
+                    onSubmitEditing={() => handleApply(inputCode)}
                   />
                 </View>
 
@@ -634,7 +782,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
                 }}
               >
                 {applyingCode !== null &&
-                  applyingCode === inputCode.trim() ? (
+                  applyingCode === inputCode.trim().toUpperCase() ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
                   <Text
@@ -708,7 +856,9 @@ const CouponModal: React.FC<CouponModalProps> = ({
                 ) : (
                   displayedCoupons.map((item) => {
                     const theme = getCouponTheme(item.type);
-                    const isApplyingThis = applyingCode === item.code;
+                    const isApplyingThis =
+                      applyingCode !== null &&
+                      applyingCode === String(item.code || "").toUpperCase();
 
                     return (
                       <View

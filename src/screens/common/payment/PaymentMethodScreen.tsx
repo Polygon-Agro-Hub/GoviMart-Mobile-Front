@@ -779,9 +779,20 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       }
 
       setSubmitting(false);
+      const cardErrData = err?.response?.data;
+      if (cardErrData?.code === "COUPON_INVALID") {
+        setAppliedCoupon(null);
+        await orderRecoveryService.clearPendingOrder().catch(() => null);
+        Alert.alert(
+          "Coupon Unavailable",
+          cardErrData?.message ||
+            "The coupon has already reached its maximum number of uses.",
+        );
+        return;
+      }
       Alert.alert(
         "Order Processing Issue",
-        err?.response?.data?.message ||
+        cardErrData?.message ||
         err?.message ||
         "Payment was received, but there was an issue finalizing your order. Please contact customer support.",
       );
@@ -910,8 +921,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         const couponCartTotal = Math.max(
           0,
           (orderContext?.packageTotal || 0) +
-            (orderContext?.productTotal || 0) -
-            (orderContext?.discount || 0),
+          (orderContext?.productTotal || 0) -
+          (orderContext?.discount || 0),
         );
         const couponCheckRes = await orderService.checkCoupon({
           coupon: appliedCoupon.code,
@@ -927,7 +938,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           Alert.alert(
             "Coupon Unavailable",
             couponCheckRes.data?.message ||
-              "This coupon is no longer valid or has reached its usage limit.",
+            "This coupon is no longer valid or has reached its usage limit.",
           );
           return;
         }
@@ -937,7 +948,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         Alert.alert(
           "Coupon Unavailable",
           couponErr?.response?.data?.message ||
-            "This coupon is no longer valid or has reached its usage limit.",
+          "This coupon is no longer valid or has reached its usage limit.",
         );
         return;
       }
@@ -1148,13 +1159,23 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           setIsConfirming(false);
           setSubmitting(false);
           console.error("[PaymentMethod] Future card order error:", err);
+          const futureErrData = err?.response?.data;
+          if (futureErrData?.code === "COUPON_INVALID") {
+            setAppliedCoupon(null);
+            Alert.alert(
+              "Coupon Unavailable",
+              futureErrData?.message ||
+                "The coupon has already reached its maximum number of uses.",
+            );
+            return;
+          }
           const isTimeout =
             err?.code === "ECONNABORTED" || err?.message?.includes("timeout");
           Alert.alert(
             isTimeout ? "Order Processing Delay" : "Order Failed",
             isTimeout
               ? "Your order is taking longer than usual to process. Please check your Order History or contact support before trying again."
-              : err?.response?.data?.message ||
+              : futureErrData?.message ||
               err?.message ||
               "Could not place your order. Please try again.",
           );
@@ -1383,6 +1404,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       console.error("Order error in PaymentMethodScreen:", errorMsg, errorData);
       if (errorData?.code === "ITEMS_UNAVAILABLE") {
         setUnavailableModalVisible(true);
+      } else if (errorData?.code === "COUPON_INVALID") {
+        setAppliedCoupon(null);
+        await orderRecoveryService.clearPendingOrder().catch(() => null);
+        Alert.alert("Coupon Unavailable", errorMsg);
       } else {
         Alert.alert("Order Failed", errorMsg);
       }
@@ -1805,6 +1830,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           {/* CARD */}
           <PaymentOptionCard
             title="Pay with Card"
+            titleImage={require("@/assets/images/payment/cards.webp")}
             description="Pay the full amount in using your card."
             total={paymentAmount}
             icon="credit-card"
