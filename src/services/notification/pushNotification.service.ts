@@ -8,6 +8,7 @@ import { ServerNotificationItem } from "./notification.service";
 import { navigationRef } from "../../../navigationRef";
 import { store } from "@/store";
 import { environment } from "@/environment/environment";
+import { tokenStorage } from "@/utils/tokenStorage";
 
 const CHANNEL_ID = "default";
 
@@ -131,7 +132,7 @@ class PushNotificationService {
     this.isRegisteringToken = true;
 
     try {
-      const authToken = store.getState()?.auth?.token;
+      const authToken = store.getState()?.auth?.token || (await tokenStorage.getToken());
       if (!authToken) {
         console.log("ℹ️ [PushNotificationService] User not logged in, skipping push token registration.");
         return;
@@ -155,46 +156,17 @@ class PushNotificationService {
         return;
       }
 
-      let tokenRegistered = false;
-
-      // 1. Native Device Push Token (FCM on Android, APNs on iOS)
-      try {
-        const devTokenObj = await Notifications.getDevicePushTokenAsync();
-        if (devTokenObj?.data) {
-          console.log(
-            `📱 [PushNotificationService] Obtained native device token (${devTokenObj.type}):`,
-            devTokenObj.data.slice(0, 20) + "..."
-          );
-          await this.sendTokenToBackend(
-            authToken,
-            devTokenObj.data,
-            devTokenObj.type || (Platform.OS === "android" ? "fcm" : "apns")
-          );
-          tokenRegistered = true;
+      // On iOS without Firebase Messaging SDK, getDevicePushTokenAsync() returns a raw APNs hex token
+      // that Firebase Admin cannot deliver to, so prefer Expo Push Token on iOS and native FCM on Android.
+      if (Platform.OS === "ios") {
+        const expoOk = await this.registerExpoPushToken(authToken);
+        if (!expoOk) {
+          await this.registerNativePushToken(authToken);
         }
-      } catch (devErr: any) {
-        console.warn("⚠️ [PushNotificationService] Native device token not available:", devErr?.message);
-      }
-
-      // 2. Expo Push Token (secondary fallback ONLY if native device token failed)
-      if (!tokenRegistered) {
-        try {
-          const projectId =
-            Constants?.expoConfig?.extra?.eas?.projectId ??
-            Constants?.easConfig?.projectId ??
-            "1c8baa2b-5982-43e9-9f80-a01886235093";
-          const expoTokenObj = await Notifications.getExpoPushTokenAsync(
-            projectId ? { projectId } : undefined
-          );
-          if (expoTokenObj?.data) {
-            console.log(
-              "📱 [PushNotificationService] Obtained Expo push token (fallback):",
-              expoTokenObj.data.slice(0, 25) + "..."
-            );
-            await this.sendTokenToBackend(authToken, expoTokenObj.data, "expo");
-          }
-        } catch (expoErr: any) {
-          console.log("ℹ️ [PushNotificationService] Expo push token not obtained:", expoErr?.message);
+      } else {
+        const fcmOk = await this.registerNativePushToken(authToken);
+        if (!fcmOk) {
+          await this.registerExpoPushToken(authToken);
         }
       }
     } catch (err: any) {
@@ -204,9 +176,51 @@ class PushNotificationService {
     }
   }
 
-  private async sendTokenToBackend(authToken: string, pushToken: string, tokenType: string): Promise<void> {
+  private async registerNativePushToken(authToken: string): Promise<boolean> {
+    try {
+      const devTokenObj = await Notifications.getDevicePushTokenAsync();
+      if (devTokenObj?.data) {
+        console.log(
+          `📱 [PushNotificationService] Obtained native device token (${devTokenObj.type}):`,
+          devTokenObj.data.slice(0, 20) + "..."
+        );
+        return await this.sendTokenToBackend(
+          authToken,
+          devTokenObj.data,
+          devTokenObj.type || (Platform.OS === "android" ? "fcm" : "apns")
+        );
+      }
+    } catch (devErr: any) {
+      console.warn("⚠️ [PushNotificationService] Native device token not available:", devErr?.message);
+    }
+    return false;
+  }
+
+  private async registerExpoPushToken(authToken: string): Promise<boolean> {
+    try {
+      const projectId =
+        Constants?.expoConfig?.extra?.eas?.projectId ??
+        Constants?.easConfig?.projectId ??
+        "1c8baa2b-5982-43e9-9f80-a01886235093";
+      const expoTokenObj = await Notifications.getExpoPushTokenAsync(
+        projectId ? { projectId } : undefined
+      );
+      if (expoTokenObj?.data) {
+        console.log(
+          "📱 [PushNotificationService] Obtained Expo push token:",
+          expoTokenObj.data.slice(0, 25) + "..."
+        );
+        return await this.sendTokenToBackend(authToken, expoTokenObj.data, "expo");
+      }
+    } catch (expoErr: any) {
+      console.log("ℹ️ [PushNotificationService] Expo push token not obtained:", expoErr?.message);
+    }
+    return false;
+  }
+
+  private async sendTokenToBackend(authToken: string, pushToken: string, tokenType: string): Promise<boolean> {
     const cacheKey = `${pushToken}_${tokenType}`;
-    if (this.registeredTokens.has(cacheKey)) return;
+    if (this.registeredTokens.has(cacheKey)) return true;
 
     try {
       const baseUrl = environment.API_BASE_URL.replace(/\/+$/, "");
@@ -230,6 +244,7 @@ class PushNotificationService {
       if (response.data?.status || response.data?.success) {
         console.log(`✅ [PushNotificationService] Push token registered on backend (${tokenType})`);
         this.registeredTokens.add(cacheKey);
+        return true;
       }
     } catch (apiErr: any) {
       console.error(
@@ -237,6 +252,7 @@ class PushNotificationService {
         apiErr?.response?.data || apiErr?.message
       );
     }
+    return false;
   }
 
   /**
