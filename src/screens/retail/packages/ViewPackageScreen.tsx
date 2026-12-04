@@ -154,6 +154,9 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     !!existingPackage || totalCartCount > 0,
   );
 
+  // Live total: price of ONE package x selected quantity
+  const totalPrice = price * quantity;
+
   useEffect(() => {
     if (existingPackage) {
       setQuantity(existingPackage.quantity);
@@ -239,6 +242,16 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     if (quantity > 1) setQuantity((prev) => prev - 1);
   };
 
+  const showCartMessage = (message: string) => {
+    setToastMessage(message);
+    setToastVisible(true);
+    setViewCartVisible(true);
+
+    setTimeout(() => {
+      setToastVisible(false);
+    }, 4000);
+  };
+
   const onAddToCart = async () => {
     if (!token) {
       setAuthModalVisible(true);
@@ -256,11 +269,9 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         endDate: endDate || null,
       }),
     );
-    if (token) {
-      cartService
-        .syncCartPackage(packageId, quantity)
-        .catch((err) => console.error("DB cart sync error:", err));
-    }
+    cartService
+      .syncCartPackage(packageId, quantity)
+      .catch((err) => console.error("DB cart sync error:", err));
     showCartMessage("Added to Cart");
   };
 
@@ -275,11 +286,9 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         quantity: quantity,
       }),
     );
-    if (token) {
-      cartService
-        .syncCartPackage(packageId, quantity)
-        .catch((err) => console.error("DB cart sync error:", err));
-    }
+    cartService
+      .syncCartPackage(packageId, quantity)
+      .catch((err) => console.error("DB cart sync error:", err));
     showCartMessage("Cart Updated");
   };
 
@@ -292,16 +301,6 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     }
     showCartMessage("Removed from Cart");
     setViewCartVisible(false);
-  };
-
-  const showCartMessage = (message: string) => {
-    setToastMessage(message);
-    setToastVisible(true);
-    setViewCartVisible(true);
-
-    setTimeout(() => {
-      setToastVisible(false);
-    }, 4000);
   };
 
   const openInfoPopup = (item: PackageItem, index: number) => {
@@ -465,21 +464,27 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
             {packageName}
           </Text>
 
-          {/* Price */}
-          <Text
+          {/* Qty (left) + total price (right) on one line */}
+          <View
             style={{
-              fontSize: 20,
-              fontWeight: "800",
-              color: "#000",
-              marginBottom: 6,
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
             }}
           >
-            Rs.{" "}
-            {price.toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </Text>
+            <Text style={{ fontSize: 18, color: "#494A65" }}>
+              Qty : {quantity}
+            </Text>
+
+            <Text style={{ fontSize: 22, fontWeight: "800", color: "#000" }}>
+              Rs.{" "}
+              {totalPrice.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </View>
+
           <View
             style={{
               height: 1,

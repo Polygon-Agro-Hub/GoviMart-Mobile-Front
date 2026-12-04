@@ -33,7 +33,6 @@ interface CouponModalProps {
   cartId?: number;
 }
 
-// Helper: is this coupon type a "free delivery" type (handles backend typo too)
 const isFreeDeliveryType = (type?: string | null) => {
   if (!type) return false;
   const t = type.toLowerCase();
@@ -64,7 +63,6 @@ const formatMoney = (value: any) =>
     maximumFractionDigits: 2,
   });
 
-// Shows whole numbers without decimals (Rs. 500) and others with them (Rs. 500.50)
 const formatLimit = (value: any) => {
   const num = parseFloat(value) || 0;
   return num.toLocaleString("en-US", {
@@ -73,12 +71,6 @@ const formatLimit = (value: any) => {
   });
 };
 
-// Validates a Fixed Amount coupon/voucher. Returns an error message or null.
-//
-// - checkLimit = 1 and priceLimit set (limit comes from the backend data):
-//     the package total (Package Only) or order total must be >= priceLimit
-// - otherwise:
-//     the coupon value must not exceed the package total / order total
 const getFixedAmountError = ({
   type,
   category,
@@ -116,7 +108,7 @@ const getFixedAmountError = ({
   }
 
   // Case 2: no limit, so the coupon value must not exceed the total
-  if (amount > base) {
+  if (amount >= base) {
     return pkgOnly
       ? `This ${label} is valid only for packages in your order. Package total must be greater than the ${label} value.`
       : `Order total must be greater than the ${label} value.`;
@@ -308,8 +300,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
       );
       return;
     }
-
-    // Client-side guard: voucher has reached its maximum number of uses
+    
     if (isVoucherExhausted(localMatch)) {
       setErrorMessage(MAX_USES_MESSAGE);
       return;
