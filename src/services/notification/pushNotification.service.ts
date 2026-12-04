@@ -73,7 +73,7 @@ class PushNotificationService {
           }
         });
 
-      // 3. Register push token if user is already logged in
+      // 3. Register push token silently ONLY if permission was already granted
       this.registerPushToken().catch((e) =>
         console.warn("[PushNotificationService] Initial token registration deferred:", e?.message)
       );
@@ -149,10 +149,10 @@ class PushNotificationService {
         return;
       }
 
-      // Check / request permission
-      const hasPerm = await this.requestPermissions();
+      // Check permission silently — system dialog must only be triggered by NotificationAccess screen
+      const hasPerm = await this.hasPermission();
       if (!hasPerm) {
-        console.warn("⚠️ [PushNotificationService] Notification permission not granted.");
+        console.log("ℹ️ [PushNotificationService] Notification permission not yet granted; waiting for NotificationAccess.");
         return;
       }
 

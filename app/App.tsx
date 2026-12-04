@@ -38,9 +38,9 @@ function AppContent() {
 
     // 2. Init push notifications. Only re-register the push token if permission was
     //    already granted. The one-time system dialog is shown via NotificationAccess
-    //    screen so we must NOT consume it silently here.
+    //    screen so we must NOT call requestPermissions() here.
     pushNotificationService.init().then(async () => {
-      const alreadyGranted = await pushNotificationService.requestPermissions();
+      const alreadyGranted = await pushNotificationService.hasPermission();
       if (alreadyGranted) {
         pushNotificationService.registerPushToken().catch(() => { });
       }
