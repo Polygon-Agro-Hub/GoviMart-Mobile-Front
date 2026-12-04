@@ -25,29 +25,32 @@ import { RootState, AppDispatch } from "@/store";
 
 type Props = StackScreenProps<RootStackParamList, "ViewProduct">;
 
-// Normalizes whatever the backend sends (e.g. "Kg", "KG ", "kilograms", null, "")
-// into a strict "g" | "kg". This ONLY controls which unit tab is preselected —
-// it does NOT say what unit `startValue`/`changeby` are expressed in. The API
-// always sends those two fields in kg-scale decimal (0.2 = 200g, 0.3 = 300g
-// step), no matter what unitType says. Treating unitType as "the unit the raw
-// number is already in" was the actual bug: it made the code skip the ×1000
-// conversion whenever unitType was "g".
+
 const normalizeUnit = (raw?: string | null): "g" | "kg" => {
   const norm = (raw || "g").toString().trim().toLowerCase();
-  if (norm === "kg" || norm === "kgs" || norm === "kilogram" || norm === "kilograms") {
+  if (
+    norm === "kg" ||
+    norm === "kgs" ||
+    norm === "kilogram" ||
+    norm === "kilograms"
+  ) {
     return "kg";
   }
   return "g";
 };
 
-// startValue/changeby are always kg-scale decimals. Convert a kg amount into
-// the units of the given tab: "kg" -> same number (rounded to 3dp), "g" -> ×1000.
 const toUnit = (kgAmount: number, unit: "g" | "kg"): number =>
   unit === "kg" ? parseFloat(kgAmount.toFixed(3)) : Math.round(kgAmount * 1000);
 
-// Convert a quantity that's already in the given tab's units back to kg.
 const toKg = (amount: number, unit: "g" | "kg"): number =>
   unit === "kg" ? amount : amount / 1000;
+
+const formatPrice = (v: number): string =>
+  "Rs. " +
+  v.toLocaleString("en-LK", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
   const { product } = route.params;
@@ -68,8 +71,6 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
     (p: ProductCartItem) => p.id === product?.id,
   );
 
-  // preferredUnit: which tab is selected by default. kgStartValue: the
-  // canonical amount in kg, regardless of preferredUnit.
   const preferredUnit = normalizeUnit(product?.unitType);
   const kgStartValue = Number(product?.startValue) || 1;
 
@@ -93,9 +94,6 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
 
   const effectiveUnitPrice = hasDiscount ? discountedPriceVal : normalPriceVal;
 
-  const startEffectivePrice = effectiveUnitPrice * kgStartValue;
-  const startNormalPrice = normalPriceVal * kgStartValue;
-
   const [unit, setUnit] = useState<"g" | "kg">(initialUnit);
   const [quantity, setQuantity] = useState(initialWeight);
   const [toastVisible, setToastVisible] = useState(false);
@@ -105,14 +103,16 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
   const [authModalVisible, setAuthModalVisible] = useState(false);
 
   const kgChangeBy =
-    product?.changeby != null && String(product.changeby).trim() !== "" && parseFloat(String(product.changeby)) > 0
+    product?.changeby != null &&
+    String(product.changeby).trim() !== "" &&
+    parseFloat(String(product.changeby)) > 0
       ? parseFloat(String(product.changeby))
       : kgStartValue;
 
   const kgMaxQuantity =
     product?.maxQuantity != null &&
-      String(product.maxQuantity).trim() !== "" &&
-      parseFloat(String(product.maxQuantity)) > 0
+    String(product.maxQuantity).trim() !== "" &&
+    parseFloat(String(product.maxQuantity)) > 0
       ? parseFloat(String(product.maxQuantity))
       : null;
 
@@ -120,23 +120,13 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
   const maxQuantity = kgMaxQuantity != null ? toUnit(kgMaxQuantity, unit) : null;
   const stepSize = toUnit(kgChangeBy, unit);
 
+  // ---------- LIVE VALUES (update with quantity) ----------
   const currentKg = toKg(quantity, unit);
-  const multiplier = kgStartValue > 0 ? currentKg / kgStartValue : 1;
 
-  const startWeightDisplay = `${defaultStartWeight} ${preferredUnit}`;
+  const currentWeightDisplay = `${quantity} ${unit}`;
+  const currentEffectivePrice = effectiveUnitPrice * currentKg;
 
-  const formattedStartPrice =
-    "Rs. " +
-    startEffectivePrice.toLocaleString("en-LK", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  const formattedStartNormalPrice =
-    "Rs. " +
-    startNormalPrice.toLocaleString("en-LK", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
+  const formattedCurrentPrice = formatPrice(currentEffectivePrice);
 
   const comPrice = product?.comPrice != null ? Number(product.comPrice) : null;
   const discountedPrice =
@@ -144,10 +134,21 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
       ? Number(product.discountedPrice)
       : Number(product?.normalPrice) || 0;
 
+
   const discountSaving =
     comPrice != null && discountedPrice != null && comPrice > discountedPrice
-      ? (comPrice - discountedPrice) * kgStartValue
+      ? (comPrice - discountedPrice) * currentKg
       : null;
+
+
+  const showCartMessage = (message: string) => {
+    setToastMessage(message);
+    setToastVisible(true);
+    setViewCartVisible(true);
+    setTimeout(() => {
+      setToastVisible(false);
+    }, 4000);
+  };
 
   const increaseQty = () => {
     if (maxQuantity != null && quantity >= maxQuantity) {
@@ -188,33 +189,31 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
     setQuantity(clampedQty);
   };
 
+  const buildCartPayload = () => ({
+    id: product!.id,
+    name: product!.displayName,
+    image: product!.image,
+    price: effectiveUnitPrice,
+    normalPrice: normalPriceVal,
+    discountedPrice: discountedPriceVal || undefined,
+    comPrice: comPrice || undefined,
+    weight: quantity,
+    unit: unit,
+    minimumWeight: minQuantity,
+    maxWeight: maxQuantity ?? undefined,
+    maxQuantity: kgMaxQuantity ?? undefined,
+    step: stepSize,
+  });
+
   const onAddToCart = () => {
     if (!token) {
       setAuthModalVisible(true);
       return;
     }
-    dispatch(
-      addProduct({
-        id: product!.id,
-        name: product!.displayName,
-        image: product!.image,
-        price: normalPriceVal,
-        normalPrice: normalPriceVal,
-        discountedPrice: discountedPriceVal || undefined,
-        comPrice: comPrice || undefined,
-        weight: quantity,
-        unit: unit,
-        minimumWeight: minQuantity,
-        maxWeight: maxQuantity ?? undefined,
-        maxQuantity: kgMaxQuantity ?? undefined,
-        step: stepSize,
-      }),
-    );
-    if (token) {
-      cartService.syncCartProduct(product!.id, quantity, unit).catch((err) =>
-        console.error("Cart DB sync product error:", err)
-      );
-    }
+    dispatch(addProduct(buildCartPayload()));
+    cartService
+      .syncCartProduct(product!.id, quantity, unit)
+      .catch((err) => console.error("Cart DB sync product error:", err));
     showCartMessage("Added to Cart");
   };
 
@@ -223,55 +222,29 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
       setAuthModalVisible(true);
       return;
     }
-    dispatch(
-      addProduct({
-        id: product!.id,
-        name: product!.displayName,
-        image: product!.image,
-        price: effectiveUnitPrice,
-        normalPrice: normalPriceVal,
-        discountedPrice: discountedPriceVal || undefined,
-        comPrice: comPrice || undefined,
-        weight: quantity,
-        unit: unit,
-        minimumWeight: minQuantity,
-        maxWeight: maxQuantity ?? undefined,
-        maxQuantity: kgMaxQuantity ?? undefined,
-        step: stepSize,
-      }),
-    );
-    if (token) {
-      cartService.syncCartProduct(product!.id, quantity, unit).catch((err) =>
-        console.error("Cart DB sync product error:", err)
-      );
-    }
+    dispatch(addProduct(buildCartPayload()));
+    cartService
+      .syncCartProduct(product!.id, quantity, unit)
+      .catch((err) => console.error("Cart DB sync product error:", err));
     showCartMessage("Cart Updated");
   };
 
   const onRemoveFromCart = () => {
     dispatch(removeProduct(product!.id));
     if (token) {
-      cartService.removeCartProduct(product!.id).catch((err) =>
-        console.error("Cart DB remove product error:", err)
-      );
+      cartService
+        .removeCartProduct(product!.id)
+        .catch((err) => console.error("Cart DB remove product error:", err));
     }
     showCartMessage("Removed from Cart");
     setViewCartVisible(false);
   };
-  const showCartMessage = (message: string) => {
-    setToastMessage(message);
-
-    setToastVisible(true);
-
-    setViewCartVisible(true);
-
-    setTimeout(() => {
-      setToastVisible(false);
-    }, 4000);
-  };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: product?.bgColor || "#FCEFD9" }}>
+    <View
+      className="flex-1"
+      style={{ backgroundColor: product?.bgColor || "#FCEFD9" }}
+    >
       {/* Close Button */}
       <TouchableOpacity
         onPress={() => navigation.goBack()}
@@ -299,7 +272,6 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
         </View>
 
         {/* Bottom Card */}
-
         <View
           className="bg-white flex-1 mt-2 px-6 pt-7"
           style={{
@@ -314,12 +286,10 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
               width: 0,
               height: -4,
             },
-
             elevation: 10,
           }}
         >
           {/* Product Name */}
-
           <Text
             className="text-black"
             style={{
@@ -331,7 +301,6 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
           </Text>
 
           {/* Unit Switch */}
-
           <View className="flex-row mt-5">
             <TouchableOpacity
               onPress={() => changeUnit("kg")}
@@ -345,14 +314,7 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
                 marginRight: 10,
               }}
             >
-              <Text
-                style={{
-                  color: "white",
-                  fontWeight: "700",
-                }}
-              >
-                kg
-              </Text>
+              <Text style={{ color: "white", fontWeight: "700" }}>kg</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -366,19 +328,11 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
                 alignItems: "center",
               }}
             >
-              <Text
-                style={{
-                  color: "white",
-                  fontWeight: "700",
-                }}
-              >
-                g
-              </Text>
+              <Text style={{ color: "white", fontWeight: "700" }}>g</Text>
             </TouchableOpacity>
           </View>
 
           {/* Divider */}
-
           <View
             style={{
               height: 1,
@@ -387,42 +341,30 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
             }}
           />
 
-          {/* Weight: Always displays database start value */}
-          <Text
+          {/* Quantity (left) + final price (right) on one line */}
+          <View
             style={{
-              color: "#666",
-              fontSize: 20,
-              marginBottom: 5,
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
             }}
           >
-            {startWeightDisplay}
-          </Text>
+            <Text style={{ color: "#666", fontSize: 20 }}>
+              {currentWeightDisplay}
+            </Text>
 
-          {/* Price: Always displays database start value relevant price */}
-          {hasDiscount && (
             <Text
               style={{
-                fontSize: 18,
-                color: "#999",
-                textDecorationLine: "line-through",
-                marginBottom: 2,
+                fontSize: 26,
+                fontWeight: "700",
+                color: "#000",
               }}
             >
-              {formattedStartNormalPrice}
+              {formattedCurrentPrice}
             </Text>
-          )}
+          </View>
 
-          <Text
-            style={{
-              fontSize: 30,
-              fontWeight: "700",
-              color: "#000",
-            }}
-          >
-            {formattedStartPrice}
-          </Text>
-
-          {/* Savings — only shown when product has a discount */}
+          {/* Savings: updates with quantity */}
           {discountSaving != null && (
             <View
               style={{
@@ -450,11 +392,7 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
               >
                 You save{" "}
                 <Text style={{ fontWeight: "bold" }}>
-                  Rs.
-                  {discountSaving.toLocaleString("en-LK", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
+                  {formatPrice(discountSaving)}
                 </Text>{" "}
                 shopping within us than the marketplace.
               </Text>

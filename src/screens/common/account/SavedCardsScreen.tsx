@@ -8,10 +8,7 @@ import {
   ActivityIndicator,
   Image,
 } from "react-native";
-import {
-  Ionicons,
-  MaterialCommunityIcons,
-} from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSelector } from "react-redux";
@@ -35,6 +32,39 @@ interface Props {
   navigation: SavedCardsNavigationProp;
 }
 
+/* ───────────────────────── Card brand helpers ───────────────────────── */
+
+type CardBrand = "visa" | "mastercard" | "amex";
+
+// Normalises whatever the gateway returns ("AMEX", "American Express",
+// "american_express", "amex" ...) into one of our three supported brands.
+const normalizeBrand = (scheme?: string | null): CardBrand => {
+  const s = String(scheme || "")
+    .toLowerCase()
+    .replace(/[\s_-]/g, "");
+  if (s.includes("amex") || s.includes("americanexpress")) return "amex";
+  if (s.includes("master")) return "mastercard";
+  return "visa";
+};
+
+const BRAND_LABEL: Record<CardBrand, string> = {
+  visa: "Visa",
+  mastercard: "Mastercard",
+  amex: "American Express",
+};
+
+const BRAND_LOGO: Record<CardBrand, any> = {
+  visa: require("@/assets/images/payment/visa.webp"),
+  mastercard: require("@/assets/images/payment/master.webp"),
+  amex: require("@/assets/images/payment/amex.webp"),
+};
+
+// Amex numbers are 15 digits (4-6-5), Visa/Mastercard are 16 digits (4-4-4-4)
+const getMaskedNumber = (brand: CardBrand, last4?: string): string =>
+  brand === "amex"
+    ? `•••• •••••• •${last4 ?? ""}`
+    : `•••• •••• •••• ${last4 ?? ""}`;
+
 const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
   const userProfile = useSelector(
     (state: RootState) => state.auth?.userProfile,
@@ -46,6 +76,10 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
   const [checkoutSession, setCheckoutSession] =
     useState<UnifiedCheckoutSession | null>(null);
   const [initiatingGateway, setInitiatingGateway] = useState(false);
+
+  const brand: CardBrand | null = savedCard
+    ? normalizeBrand((savedCard as any).scheme)
+    : null;
 
   // Load saved card from local storage
   const loadSavedCard = useCallback(async () => {
@@ -158,7 +192,10 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
               setLoading(true);
               await cardStorageService.removeCard(userId, savedCard?.id);
               setSavedCard(null);
-              Alert.alert("Removed Successfully", "Your saved card has been removed.");
+              Alert.alert(
+                "Removed Successfully",
+                "Your saved card has been removed.",
+              );
             } catch (err) {
               Alert.alert("Error", "Failed to remove card. Please try again.");
             } finally {
@@ -167,6 +204,55 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
           },
         },
       ],
+    );
+  };
+
+  /* Brand mark shown at the top-right of the dark card */
+  const renderCardFaceBrand = (b: CardBrand) => {
+    if (b === "amex") {
+      return (
+        <Image
+          source={BRAND_LOGO.amex}
+          style={{ width: 36, height: 36, borderRadius: 4 }}
+          resizeMode="contain"
+        />
+      );
+    }
+    if (b === "mastercard") {
+      return (
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <View
+            style={{
+              width: 20,
+              height: 20,
+              borderRadius: 10,
+              backgroundColor: "#EB001B",
+              marginRight: -7,
+            }}
+          />
+          <View
+            style={{
+              width: 20,
+              height: 20,
+              borderRadius: 10,
+              backgroundColor: "#F79E1B",
+              opacity: 0.9,
+            }}
+          />
+        </View>
+      );
+    }
+    return (
+      <Text
+        style={{
+          fontSize: 22,
+          fontWeight: "900",
+          fontStyle: "italic",
+          color: "#FFFFFF",
+        }}
+      >
+        VISA
+      </Text>
     );
   };
 
@@ -198,7 +284,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
           {/* ══════════════════════════════════════════════════════════════════ */}
           {/* STATE 1: NO SAVED CARD DATA                                         */}
           {/* ══════════════════════════════════════════════════════════════════ */}
-          {!savedCard ? (
+          {!savedCard || !brand ? (
             <View>
               {/* White Container Card */}
               <View
@@ -358,22 +444,19 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                       </Text>
                     </>
                   ) : (
-                    <>
-                      <Text
-                        style={{
-                          color: "#FFFFFF",
-                          fontSize: 16,
-                          fontWeight: "700",
-                        }}
-                      >
-                        + Add New Card
-                      </Text>
-                    </>
+                    <Text
+                      style={{
+                        color: "#FFFFFF",
+                        fontSize: 16,
+                        fontWeight: "700",
+                      }}
+                    >
+                      + Add New Card
+                    </Text>
                   )}
                 </TouchableOpacity>
 
-                {/* Visa & Mastercard Logos */}
-                {/* Visa & Mastercard Logos */}
+                {/* Supported card logos */}
                 <View
                   style={{
                     flexDirection: "row",
@@ -383,13 +466,8 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                   }}
                 >
                   <Image
-                    source={require("@/assets/images/payment/visa.webp")}
-                    style={{ width: 44, height: 18 }}
-                    resizeMode="contain"
-                  />
-                  <Image
-                    source={require("@/assets/images/payment/master.webp")}
-                    style={{ width: 32, height: 20 }}
+                    source={require("@/assets/images/payment/cards.webp")}
+                    style={{ width: 100, height: 18 }}
                     resizeMode="contain"
                   />
                 </View>
@@ -441,12 +519,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                     >
                       Encrypted
                     </Text>
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        color: "#494A65",
-                      }}
-                    >
+                    <Text style={{ fontSize: 11, color: "#494A65" }}>
                       100% Safe
                     </Text>
                   </View>
@@ -489,12 +562,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                     >
                       Fast 1-Click
                     </Text>
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        color: "#494A65",
-                      }}
-                    >
+                    <Text style={{ fontSize: 11, color: "#494A65" }}>
                       Checkout
                     </Text>
                   </View>
@@ -503,7 +571,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
             </View>
           ) : (
             /* ══════════════════════════════════════════════════════════════════ */
-            /* STATE 2 & 3: ACTIVE SAVED CARD PRESENT (VISA / MASTERCARD)         */
+            /* ACTIVE SAVED CARD PRESENT (VISA / MASTERCARD / AMEX)               */
             /* ══════════════════════════════════════════════════════════════════ */
             <View>
               {/* Top Info Banner Pill */}
@@ -536,7 +604,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                 </Text>
               </View>
 
-              {/* Realistic Credit Card Container */}
+              {/* Credit Card Container */}
               <View
                 style={{
                   backgroundColor: "#192231",
@@ -550,7 +618,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                   elevation: 7,
                 }}
               >
-                {/* Card Top: Chip and Contactless Wave */}
+                {/* Card Top: Chip, Contactless, Brand */}
                 <View
                   style={{
                     flexDirection: "row",
@@ -572,21 +640,10 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                         justifyContent: "space-around",
                       }}
                     >
-                      <View
-                        style={{
-                          height: 1,
-                          backgroundColor: "#C49A3E",
-                        }}
-                      />
-                      <View
-                        style={{
-                          height: 1,
-                          backgroundColor: "#C49A3E",
-                        }}
-                      />
+                      <View style={{ height: 1, backgroundColor: "#C49A3E" }} />
+                      <View style={{ height: 1, backgroundColor: "#C49A3E" }} />
                     </View>
 
-                    {/* Contactless Wifi Icon */}
                     <MaterialCommunityIcons
                       name="contactless-payment"
                       size={24}
@@ -594,42 +651,8 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                     />
                   </View>
 
-                  {/* Brand scheme logo badge on card */}
-                  {savedCard.scheme === "mastercard" ? (
-                    <View
-                      style={{ flexDirection: "row", alignItems: "center" }}
-                    >
-                      <View
-                        style={{
-                          width: 20,
-                          height: 20,
-                          borderRadius: 10,
-                          backgroundColor: "#EB001B",
-                          marginRight: -7,
-                        }}
-                      />
-                      <View
-                        style={{
-                          width: 20,
-                          height: 20,
-                          borderRadius: 10,
-                          backgroundColor: "#F79E1B",
-                          opacity: 0.9,
-                        }}
-                      />
-                    </View>
-                  ) : (
-                    <Text
-                      style={{
-                        fontSize: 22,
-                        fontWeight: "900",
-                        fontStyle: "italic",
-                        color: "#FFFFFF",
-                      }}
-                    >
-                      VISA
-                    </Text>
-                  )}
+                  {/* Brand logo on card face */}
+                  {renderCardFaceBrand(brand)}
                 </View>
 
                 {/* Card Number Label */}
@@ -656,7 +679,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                     fontFamily: "monospace",
                   }}
                 >
-                  •••• •••• •••• {savedCard.last4}
+                  {getMaskedNumber(brand, savedCard.last4)}
                 </Text>
 
                 {/* Card Holder & Expiry Row */}
@@ -737,58 +760,13 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                     marginBottom: 14,
                   }}
                 >
-                  <View
-                    style={{
-                      width: 42,
-                      height: 32,
-                      borderRadius: 8,
-                      backgroundColor:
-                        savedCard.scheme === "mastercard"
-                          ? "#FEF3C7"
-                          : "#EFF6FF",
-                      justifyContent: "center",
-                      alignItems: "center",
-                      marginRight: 12,
-                    }}
-                  >
-                    {savedCard.scheme === "mastercard" ? (
-                      <View
-                        style={{ flexDirection: "row", alignItems: "center" }}
-                      >
-                        <View
-                          style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: 6,
-                            backgroundColor: "#EB001B",
-                            marginRight: -4,
-                          }}
-                        />
-                        <View
-                          style={{
-                            width: 12,
-                            height: 12,
-                            borderRadius: 6,
-                            backgroundColor: "#F79E1B",
-                            opacity: 0.9,
-                          }}
-                        />
-                      </View>
-                    ) : (
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: "900",
-                          fontStyle: "italic",
-                          color: "#1D4ED8",
-                        }}
-                      >
-                        VISA
-                      </Text>
-                    )}
-                  </View>
+                  <Image
+                    source={BRAND_LOGO[brand]}
+                    style={{ width: 42, height: 32, marginRight: 12 }}
+                    resizeMode="contain"
+                  />
 
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text
                       style={{
                         fontSize: 15,
@@ -796,10 +774,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                         color: "#111827",
                       }}
                     >
-                      {savedCard.scheme === "mastercard"
-                        ? "Mastercard"
-                        : "Visa"}{" "}
-                      ending in {savedCard.last4}
+                      {BRAND_LABEL[brand]} ending in {savedCard.last4}
                     </Text>
                     <Text
                       style={{
