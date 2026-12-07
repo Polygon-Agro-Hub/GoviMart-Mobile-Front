@@ -35,10 +35,8 @@ const FixedMarqueeText: React.FC<FixedMarqueeTextProps> = ({
   }, []);
 
   useEffect(() => {
-    // Reset all measurements on text change so a fresh, correct
-    // measurement is taken instead of comparing against stale values.
     setTextWidth(0);
-    setContainerWidth((prev) => prev); // keep containerWidth (layout-driven), just clear text
+    setContainerWidth((prev) => prev);
     if (animationRef.current) {
       animationRef.current.stop();
       animationRef.current = null;
@@ -106,8 +104,7 @@ const FixedMarqueeText: React.FC<FixedMarqueeTextProps> = ({
         }
       }}
     >
-      {/* Measurement text — NO explicit width, so it always renders at
-          its true natural single-line width, never clipped/capped. */}
+
       <View style={styles.measurementWrapper}>
         <Text
           style={[styles.measurementText, style]}
@@ -172,13 +169,13 @@ const styles = StyleSheet.create({
     top: 0,
     opacity: 0,
     zIndex: -1,
-    alignItems: "flex-start", // don't stretch to any ancestor width
+    alignItems: "flex-start",
   },
   measurementText: {
     includeFontPadding: false,
     flexShrink: 0,
     flexWrap: "nowrap",
-    alignSelf: "flex-start", // guarantees intrinsic (unclipped) sizing
+    alignSelf: "flex-start",
   },
   displayContainer: {
     flex: 1,

@@ -44,6 +44,7 @@ import {
   UnconfirmedStateProps,
 } from "@/component/common/OrderProcessingModal";
 import { orderRecoveryService } from "@/services/order/orderRecovery.service";
+import { MONTH_NAMES } from "@/constants/days_month";
 
 type PaymentMethodNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -71,21 +72,6 @@ const CHECKOUT_PROCESSING_STEPS: ProcessingStep[] = [
   { id: "payment", label: "Awaiting Payment..." },
   { id: "create", label: "Creating order" },
   { id: "invoice", label: "Finalizing order details" },
-];
-
-const MONTHS_LONG = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
 ];
 
 const getOrdinal = (n: number) => {
@@ -370,7 +356,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     today.setHours(0, 0, 0, 0);
     if (due < today) return "today";
 
-    return `${MONTHS_LONG[due.getMonth()]} ${getOrdinal(due.getDate())}`;
+    return `${MONTH_NAMES[due.getMonth()]} ${getOrdinal(due.getDate())}`;
   };
 
   useEffect(() => {

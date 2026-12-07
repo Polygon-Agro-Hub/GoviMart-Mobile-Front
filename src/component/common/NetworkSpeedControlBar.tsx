@@ -15,18 +15,6 @@ import {
   ENABLE_NETWORK_SIMULATOR,
 } from "@/services/network/networkSimulator.service";
 
-/**
- * ─────────────────────────────────────────────────────────────────────────────
- * NETWORK SPEED CONTROL BAR & PROGRESS INDICATOR
- * ─────────────────────────────────────────────────────────────────────────────
- * Provides a live in-app widget to adjust global network speed and visualizes
- * ongoing API requests with an animated progress bar.
- *
- * Easily removable:
- * 1. Set ENABLE_NETWORK_SIMULATOR = false in networkSimulator.service.ts
- *    OR remove <NetworkSpeedControlBar /> from HomeScreen.tsx.
- * ─────────────────────────────────────────────────────────────────────────────
- */
 const NetworkSpeedControlBar: React.FC = () => {
   if (!ENABLE_NETWORK_SIMULATOR) return null;
 
@@ -38,11 +26,9 @@ const NetworkSpeedControlBar: React.FC = () => {
   );
   const [isCollapsed, setIsCollapsed] = useState(false);
 
-  // Animated progress bar
   const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // Subscribe to simulator updates
     const unsubscribe = networkSimulator.subscribe(() => {
       setCurrentProfile(networkSimulator.getCurrentProfile());
       setActiveRequests(networkSimulator.getActiveRequestsCount());
@@ -50,7 +36,6 @@ const NetworkSpeedControlBar: React.FC = () => {
     return unsubscribe;
   }, []);
 
-  // Animate progress bar when requests are active
   useEffect(() => {
     if (activeRequests > 0) {
       progressAnim.setValue(0);
@@ -86,7 +71,6 @@ const NetworkSpeedControlBar: React.FC = () => {
     outputRange: ["0%", "100%"],
   });
 
-  // When collapsed, show small floating pill
   if (isCollapsed) {
     return (
       <View style={styles.collapsedContainer}>
@@ -103,8 +87,8 @@ const NetworkSpeedControlBar: React.FC = () => {
                   currentProfile.id === "normal"
                     ? "#10B981"
                     : currentProfile.id === "offline"
-                    ? "#EF4444"
-                    : "#F59E0B",
+                      ? "#EF4444"
+                      : "#F59E0B",
               },
             ]}
           />
@@ -135,8 +119,8 @@ const NetworkSpeedControlBar: React.FC = () => {
                   currentProfile.id === "normal"
                     ? "#10B981"
                     : currentProfile.id === "offline"
-                    ? "#EF4444"
-                    : "#F59E0B",
+                      ? "#EF4444"
+                      : "#F59E0B",
               },
             ]}
           />
@@ -211,8 +195,8 @@ const NetworkSpeedControlBar: React.FC = () => {
                 currentProfile.id === "normal"
                   ? "#10B981"
                   : currentProfile.id === "offline"
-                  ? "#EF4444"
-                  : "#F59E0B",
+                    ? "#EF4444"
+                    : "#F59E0B",
               opacity: activeRequests > 0 ? 1 : 0,
             },
           ]}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import {
   View,
   Text,
@@ -17,9 +17,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "@/types/types";
 import Svg, { Path } from "react-native-svg";
 
-/**
- * Wholesale verification pending hourglass icon matching design
- */
+
 const PendingHourglassIcon: React.FC<{
   width?: number;
   height?: number;
@@ -35,9 +33,6 @@ const PendingHourglassIcon: React.FC<{
   </Svg>
 );
 
-/**
- * Wholesale verification pending mini shield checkmark icon matching design
- */
 const PendingShieldCheckIcon: React.FC<{
   size?: number;
   color?: string;
@@ -118,12 +113,6 @@ const COUNTRY_DIAL_CODES = [
   { dial: "31", code: "+31", name: "Netherlands", example: "316XXXXXXXX" },
 ];
 
-/**
- * Normalizes the login identifier.
- * - Email (contains "@" or letters): only whitespace is removed.
- * - Phone number: "+", spaces and hyphens are removed, so "+94 77-123 4567"
- *   becomes "94771234567" (the format the backend expects).
- */
 const normalizeIdentifier = (val: string): string => {
   const trimmed = (val || "").trim();
   if (!trimmed) return "";
@@ -141,7 +130,6 @@ const validateIdentifier = (
     return { isValid: false, error: "Mobile number or email is required" };
   }
 
-  // If input contains '@' or alphabetical letters, validate as email
   if (trimmed.includes("@") || /[a-zA-Z]/.test(trimmed)) {
     if (!isValidEmail(trimmed)) {
       return { isValid: false, error: "Please enter a valid email address" };
@@ -149,11 +137,9 @@ const validateIdentifier = (
     return { isValid: true };
   }
 
-  // Clean phone number (strip spaces, hyphens and leading +)
   const cleanPhone = trimmed.replace(/[\s-]/g, "");
   const numWithoutPlus = cleanPhone.replace(/^\+/, "");
 
-  // Must contain only digits
   if (!/^\d+$/.test(numWithoutPlus)) {
     return {
       isValid: false,
@@ -161,7 +147,7 @@ const validateIdentifier = (
     };
   }
 
-  // If user entered a local number (starting with 0 or 7 without country code)
+
   if (numWithoutPlus.startsWith("0")) {
     return {
       isValid: false,
@@ -175,7 +161,7 @@ const validateIdentifier = (
     };
   }
 
-  // Match supported country dial code
+
   const matched = COUNTRY_DIAL_CODES.find((c) =>
     numWithoutPlus.startsWith(c.dial),
   );
@@ -198,7 +184,7 @@ const validateIdentifier = (
     };
   }
 
-  // Specific check for Sri Lanka (starts with 7 and 9 digits)
+
   if (matched.dial === "94") {
     if (!nationalNumber.startsWith("7")) {
       return {
@@ -216,7 +202,7 @@ const validateIdentifier = (
     return { isValid: true };
   }
 
-  // Validate against country rule
+
   if (rule) {
     if (nationalNumber.length !== rule.maxLength) {
       return {
@@ -283,12 +269,10 @@ const formatSubmittedDate = (dateStr?: string | null) => {
 
     const isCurrentYear = d.getFullYear() === now.getFullYear();
 
-    // Year is shown: time on the first line, date + year on the second line
     if (!isCurrentYear) {
       return `${time}\n${ordinal(day)} ${month} ${d.getFullYear()}`;
     }
 
-    // Current year: keep everything on a single line
     return `${time}, ${ordinal(day)} ${month}`;
   } catch {
     return dateStr;
@@ -421,7 +405,6 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
   const handleSignIn = async () => {
     let hasError = false;
 
-    // Remove "+", spaces and hyphens from phone numbers before validating/sending
     const normalizedIdentifier = normalizeIdentifier(identifier);
 
     const idRes = validateIdentifier(normalizedIdentifier);
@@ -486,7 +469,7 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
         dispatch(loginSuccess({ token, userProfile, loginTime }));
         if (userProfile.id) {
           socketService.registerUser(userProfile.id, token);
-          pushNotificationService.registerPushToken().catch(() => {});
+          pushNotificationService.registerPushToken().catch(() => { });
         }
 
         // Fetch this logged-in user's cart from backend
@@ -697,11 +680,10 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
             <View>
               <View
                 style={{ height: 50 }}
-                className={`w-full bg-white border rounded-full flex-row items-center px-5 ${
-                  identifierError
+                className={`w-full bg-white border rounded-full flex-row items-center px-5 ${identifierError
                     ? "border-red-500 bg-red-50/10"
                     : "border-[#E4EBF2]"
-                }`}
+                  }`}
               >
                 <View className="mr-3">
                   <FontAwesome5 name="user-alt" size={20} color="black" />
@@ -725,7 +707,7 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
                       if (!res.isValid) {
                         setIdentifierError(
                           res.error ||
-                            "Please enter a valid mobile number or email address",
+                          "Please enter a valid mobile number or email address",
                         );
                       } else {
                         setIdentifierError("");
@@ -747,10 +729,10 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
                     color: "#000000",
                     ...(Platform.OS === "android"
                       ? {
-                          height: 50,
-                          textAlignVertical: "center",
-                          includeFontPadding: false,
-                        }
+                        height: 50,
+                        textAlignVertical: "center",
+                        includeFontPadding: false,
+                      }
                       : { alignSelf: "center" }),
                   }}
                   className="flex-1 text-[14px] text-black"
@@ -820,11 +802,10 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
             <View className="mt-4">
               <View
                 style={{ height: 50 }}
-                className={`w-full bg-white border rounded-full flex-row items-center px-5 ${
-                  passwordError
+                className={`w-full bg-white border rounded-full flex-row items-center px-5 ${passwordError
                     ? "border-red-500 bg-red-50/10"
                     : "border-[#E4EBF2]"
-                }`}
+                  }`}
               >
                 <View className="mr-3 ml-1">
                   <FontAwesome6 name="lock" size={18} color="black" />
@@ -850,10 +831,10 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
                     color: "#000000",
                     ...(Platform.OS === "android"
                       ? {
-                          height: 50,
-                          textAlignVertical: "center",
-                          includeFontPadding: false,
-                        }
+                        height: 50,
+                        textAlignVertical: "center",
+                        includeFontPadding: false,
+                      }
                       : { alignSelf: "center" }),
                   }}
                   className="flex-1 text-[14px] text-black"

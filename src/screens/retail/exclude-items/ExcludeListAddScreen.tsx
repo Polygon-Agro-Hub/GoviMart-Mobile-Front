@@ -159,8 +159,6 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
 
   const [selectedIncludeCrops, setSelectedIncludeCrops] = useState<number[]>([]);
   const [selectedExcludeCrops, setSelectedExcludeCrops] = useState<number[]>([]);
-
-  // Always holds the latest exclude list so toggleExclude can stay stable
   const selectedExcludeRef = useRef<number[]>([]);
   selectedExcludeRef.current = selectedExcludeCrops;
 
@@ -176,7 +174,6 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
 
-  // True only when the current selection differs from what was loaded from the backend
   const hasChanges = useMemo(
     () =>
       !sameIds(selectedIncludeCrops, initialIncludeIds) ||
@@ -202,7 +199,6 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
     const currentExcluded = selectedExcludeRef.current;
     const isAlreadyExcluded = currentExcluded.includes(cropId);
 
-    // Block selecting a 6th exclude item (deselecting is always allowed)
     if (!isAlreadyExcluded && currentExcluded.length >= MAX_EXCLUDE_ITEMS) {
       Alert.alert(EXCLUDE_LIMIT_TITLE, EXCLUDE_LIMIT_MESSAGE);
       return;
@@ -345,7 +341,6 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
   useFocusEffect(
     useCallback(() => {
       const unsubscribe = navigation.addListener("beforeRemove", (e) => {
-        // Allow navigation
       });
 
       const backHandler = BackHandler.addEventListener(
@@ -360,7 +355,6 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
     }, [navigation, handleBackPress]),
   );
 
-  // Shared by Save & Continue and Skip for now
   const navigateAfterFinish = () => {
     if (isFromAccount) {
       navigation.navigate("Profile");
@@ -386,7 +380,6 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
   const handlesubmitexcludelist = async () => {
     if (!hasChanges || loading) return;
 
-    // Safety net: never submit more than the allowed number of excluded items
     if (selectedExcludeCrops.length > MAX_EXCLUDE_ITEMS) {
       Alert.alert(EXCLUDE_LIMIT_TITLE, EXCLUDE_LIMIT_MESSAGE);
       return;
@@ -543,7 +536,6 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
   }
 
   const saveDisabled = !hasChanges || loading;
-  // Skip is shown in both flows and hidden once there are changes to save
   const showSkip = !hasChanges;
 
   return (
@@ -674,9 +666,8 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
             onPress={handlesubmitexcludelist}
             disabled={saveDisabled}
             activeOpacity={0.8}
-            className={`rounded-full items-center justify-center h-[50px] w-full  ${
-              saveDisabled && !loading ? "bg-[#8A9BA8]" : "bg-black"
-            }`}
+            className={`rounded-full items-center justify-center h-[50px] w-full  ${saveDisabled && !loading ? "bg-[#8A9BA8]" : "bg-black"
+              }`}
             style={{
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 3 },

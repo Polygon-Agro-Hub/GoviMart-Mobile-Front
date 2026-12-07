@@ -50,7 +50,6 @@ const normalizeToKg = (product: ProductType): NormalizedProduct => {
     rawChangeBy > 10
       ? Number((rawChangeBy / 1000).toFixed(3))
       : Number(rawChangeBy.toFixed(3));
-  console.log("RAW", product.id, "pkgBasePrice =", (product as any).pkgBasePrice, Object.keys(product));
 
   const perKgPrice = parseFloat(String((product as any).pkgBasePrice || "0")) || 0;
 
@@ -123,7 +122,6 @@ const ReplaceProduct: React.FC<Props> = ({ navigation, route }) => {
       let productsList: any[] = [];
 
       if (targetProductTypeId) {
-        // 1. Query by productTypeId using producttypes table, filtered by user buyerType
         const res = await productService.getProductsByProductType(
           targetProductTypeId,
           buyerType,
@@ -140,7 +138,6 @@ const ReplaceProduct: React.FC<Props> = ({ navigation, route }) => {
         }
       }
 
-      // 2. Fallback to category query if productTypeId is empty or returned 0
       if (productsList.length === 0 && fromProduct?.category) {
         const cleanCategory = fromProduct.category
           .toLowerCase()
@@ -189,7 +186,6 @@ const ReplaceProduct: React.FC<Props> = ({ navigation, route }) => {
     fetchReplacementsByProductType();
   }, [targetProductTypeId, buyerType]);
 
-  // Real-time Replacement Products update via Socket.IO
   useEffect(() => {
     const unsubscribe = socketService.onCatalogUpdate((data) => {
       console.log(

@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import productService from "@/services/product/product.service";
+import { MONTH_NAMES } from "@/constants/days_month";
 
 interface PackageItem {
     id: number;
@@ -47,24 +48,8 @@ const getValidityText = (endDateStr?: string | null): string | null => {
         const cutoffDate = new Date(year, month, day);
         cutoffDate.setDate(cutoffDate.getDate() - 2);
 
-        const monthNames = [
-            "January",
-            "February",
-            "March",
-            "April",
-            "May",
-            "June",
-            "July",
-            "August",
-            "September",
-            "October",
-            "November",
-            "December",
-        ];
-
         const displayDay = cutoffDate.getDate();
-        const displayMonth = monthNames[cutoffDate.getMonth()];
-
+        const displayMonth = MONTH_NAMES[cutoffDate.getMonth()];
         const displayYear = cutoffDate.getFullYear();
 
         return `Valid untill ${displayDay}, ${displayMonth} ${displayYear}`;

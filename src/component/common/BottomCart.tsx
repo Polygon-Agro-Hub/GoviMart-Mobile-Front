@@ -129,10 +129,6 @@ const ProductBottomCart: React.FC<Props> = ({
                     marginRight: isAdded ? 14 : 12,
                 }}
             >
-                {/* Left Button:
-                    - quantity > minimum  → active dark minus button
-                    - quantity <= minimum, added      → dark active trash (removes from cart)
-                    - quantity <= minimum, not added → gray disabled trash */}
                 {!isMinimum ? (
                     <TouchableOpacity
                         onPress={decrease}

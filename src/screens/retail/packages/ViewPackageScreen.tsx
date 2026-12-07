@@ -42,13 +42,13 @@ type InfoPopup = {
   products: string[];
   loading: boolean;
   error: boolean;
-  iconLeft: number; // x of the icon's left edge (window coords)
-  iconCenterY: number; // y of the icon's center (window coords)
+  iconLeft: number;
+  iconCenterY: number;
 } | null;
 
 const ICON_SIZE = 18;
-const SIDE_MARGIN = 20; // matches the list's horizontal padding
-const ARROW_GAP = 12; // space between popup and icon for the arrow
+const SIDE_MARGIN = 20;
+const ARROW_GAP = 12;
 const ARROW_SIZE = 14;
 
 const getDeliveryCutoffDate = (endDateStr?: string | null): string | null => {
@@ -78,7 +78,6 @@ const getDeliveryCutoffDate = (endDateStr?: string | null): string | null => {
 
     if (isNaN(year) || isNaN(month) || isNaN(day)) return null;
 
-    // Delivery cutoff is [Expire Date] - 2 days
     const cutoffDate = new Date(year, month, day);
     cutoffDate.setDate(cutoffDate.getDate() - 2);
 
@@ -355,8 +354,8 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         const response = await productService.getPackageItemProducts(typeId);
         const names: string[] = Array.isArray(response.data?.products)
           ? response.data.products
-              .map((p: any) => p.displayName)
-              .filter((n: any) => !!n)
+            .map((p: any) => p.displayName)
+            .filter((n: any) => !!n)
           : [];
 
         setProductsCache((prev) => ({ ...prev, [typeId]: names }));
@@ -376,21 +375,20 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     });
   };
 
-  // ---- popup geometry ----
   const popupRightEdge = infoPopup ? infoPopup.iconLeft - ARROW_GAP : 0;
   const popupWidth = Math.max(200, popupRightEdge - SIDE_MARGIN);
   const popupTop = infoPopup
     ? Math.min(
-        Math.max(40, infoPopup.iconCenterY - popupHeight / 2),
-        Math.max(40, windowHeight - popupHeight - 20),
-      )
+      Math.max(40, infoPopup.iconCenterY - popupHeight / 2),
+      Math.max(40, windowHeight - popupHeight - 20),
+    )
     : 0;
   const arrowTop = infoPopup
     ? Math.min(
-        Math.max(infoPopup.iconCenterY - popupTop, 28),
-        Math.max(28, popupHeight - 28),
-      ) -
-      ARROW_SIZE / 2
+      Math.max(infoPopup.iconCenterY - popupTop, 28),
+      Math.max(28, popupHeight - 28),
+    ) -
+    ARROW_SIZE / 2
     : 0;
 
   if (loading) {
@@ -648,7 +646,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         <Pressable style={{ flex: 1 }} onPress={() => setInfoPopup(null)}>
           {infoPopup && (
             <Pressable
-              onPress={() => {}}
+              onPress={() => { }}
               onLayout={(e) => setPopupHeight(e.nativeEvent.layout.height)}
               style={{
                 position: "absolute",

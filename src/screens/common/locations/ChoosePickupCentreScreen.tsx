@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect} from "react";
 import {
   View,
   Text,
@@ -339,7 +339,7 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
               borderRadius: 16,
               padding: 16,
               flexDirection: "row",
-              alignItems: "center", // VERTICALLY CENTERED!
+              alignItems: "center", 
             }}
           >
             {/* Map Pin Icon Circle — Vertically Centered */}
@@ -424,7 +424,7 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
           style={{
             height: 52,
             borderRadius: 26,
-            backgroundColor: selectedCentre ? "#000000" : "#8799A3", // Matches disabled grey button in image
+            backgroundColor: selectedCentre ? "#000000" : "#8799A3", 
             justifyContent: "center",
             alignItems: "center",
             shadowColor: "#000",

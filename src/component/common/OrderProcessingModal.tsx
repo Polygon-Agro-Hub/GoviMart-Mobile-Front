@@ -11,17 +11,15 @@ import {
   Dimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Svg, { Polygon, Rect, Circle } from "react-native-svg"; // npx expo install react-native-svg
+import Svg, { Polygon, Rect, Circle } from "react-native-svg";
 
-/**
- * Solid red rounded triangle with a white "!" – matches the design icon.
- */
+
 export const WarningIcon: React.FC<{ size?: number; color?: string }> = ({
   size = 36,
   color = "#C80000",
 }) => (
   <Svg width={size} height={size} viewBox="0 0 48 48">
-    {/* Rounded triangle: fill + same-colour stroke with round joins */}
+
     <Polygon
       points="24,9 41,38 7,38"
       fill={color}
@@ -29,19 +27,13 @@ export const WarningIcon: React.FC<{ size?: number; color?: string }> = ({
       strokeWidth={5}
       strokeLinejoin="round"
     />
-    {/* Exclamation mark */}
+
     <Rect x="22" y="19" width="4" height="10" rx="2" fill="#FFFFFF" />
     <Circle cx="24" cy="33.5" r="2.3" fill="#FFFFFF" />
   </Svg>
 );
 
-/**
- * FONT NOTE
- * The design uses Poppins. Install & load it once at app root:
- *   npx expo install @expo-google-fonts/poppins expo-font
- *   const [loaded] = useFonts({ Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold });
- * If Poppins isn't loaded, RN silently falls back to the system font.
- */
+
 const FONT = {
   regular: "Poppins_400Regular",
   medium: "Poppins_500Medium",
@@ -64,10 +56,7 @@ const COLORS = {
 
 const { width } = Dimensions.get("window");
 
-/* ────────────────────────────────────────────────────────────
- * 1. AlertModal – the exact design from the screenshot
- *    (icon circle, title, message, black pill + gray pill)
- * ──────────────────────────────────────────────────────────── */
+
 export interface AlertModalProps {
   visible: boolean;
   title: string;
@@ -123,7 +112,7 @@ export const AlertModal: React.FC<AlertModalProps> = ({
   </Modal>
 );
 
-/** Reusable inner content so both modals share the same look */
+
 const AlertBody: React.FC<Omit<AlertModalProps, "visible" | "onRequestClose">> = ({
   title,
   message,
@@ -183,10 +172,7 @@ const AlertBody: React.FC<Omit<AlertModalProps, "visible" | "onRequestClose">> =
   </View>
 );
 
-/* ────────────────────────────────────────────────────────────
- * 1b. ConfirmModal – confirm / cancel dialog with the warning icon.
- *     Accepts the custom colour props used in ReviewPackageScreen.
- * ──────────────────────────────────────────────────────────── */
+
 export interface ConfirmModalProps {
   visible: boolean;
   title: string;
@@ -203,7 +189,6 @@ export interface ConfirmModalProps {
   iconColor?: string;
   showIcon?: boolean;
   isLoading?: boolean;
-  /** hide the secondary button (single-button dialog like "View my cart") */
   hideCancel?: boolean;
 }
 
@@ -285,9 +270,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   </Modal>
 );
 
-/* ────────────────────────────────────────────────────────────
- * 2. OrderProcessingModal – your original logic, restyled
- * ──────────────────────────────────────────────────────────── */
+
 export interface ProcessingStep {
   id: string;
   label: string;
@@ -313,7 +296,6 @@ export interface OrderProcessingModalProps {
   isReconciling?: boolean;
   unconfirmedState?: UnconfirmedStateProps | null;
   slowThresholdSeconds?: number;
-  /** false (default) = no steps screen; modal only appears for the connection-lost state */
   showSteps?: boolean;
   onCancel?: () => void;
 }
@@ -376,14 +358,12 @@ export const OrderProcessingModal: React.FC<OrderProcessingModalProps> = ({
   const slideWarningAnim = useRef(new Animated.Value(-20)).current;
   const opacityWarningAnim = useRef(new Animated.Value(0)).current;
 
-  // Block Android back button while processing
   useEffect(() => {
     if (!visible) return;
     const backHandler = BackHandler.addEventListener("hardwareBackPress", () => true);
     return () => backHandler.remove();
   }, [visible]);
 
-  // Elapsed timer + slow network flag
   useEffect(() => {
     if (!visible) {
       setElapsedSeconds(0);
@@ -400,7 +380,6 @@ export const OrderProcessingModal: React.FC<OrderProcessingModalProps> = ({
     return () => clearInterval(interval);
   }, [visible, slowThresholdSeconds, isSlowNetwork]);
 
-  // Pulse animation
   useEffect(() => {
     if (visible) {
       Animated.loop(
@@ -414,7 +393,6 @@ export const OrderProcessingModal: React.FC<OrderProcessingModalProps> = ({
     }
   }, [visible]);
 
-  // Slow banner animation
   useEffect(() => {
     if (isSlowNetwork && !unconfirmedState) {
       Animated.parallel([
@@ -429,8 +407,6 @@ export const OrderProcessingModal: React.FC<OrderProcessingModalProps> = ({
 
   if (!visible) return null;
 
-  // No steps screen: show the modal ONLY when the connection was lost
-  // (Check Order Status / Retry Submission / Go Back).
   if (!unconfirmedState && !showSteps) return null;
 
   const formatTimer = (secs: number) => {
@@ -445,12 +421,12 @@ export const OrderProcessingModal: React.FC<OrderProcessingModalProps> = ({
       animationType="fade"
       statusBarTranslucent
       visible={visible}
-      onRequestClose={() => {}}
+      onRequestClose={() => { }}
     >
       <View style={styles.overlay}>
         <View style={styles.card}>
           {unconfirmedState ? (
-            /* ── Unconfirmed state: same design as screenshot ── */
+
             <View style={styles.alertWrapper}>
               <View style={[styles.iconCircle, { backgroundColor: COLORS.dangerBg }]}>
                 <WarningIcon size={38} color="#C80000" />
@@ -550,8 +526,8 @@ export const OrderProcessingModal: React.FC<OrderProcessingModalProps> = ({
                         backgroundColor: isReconciling
                           ? "#2563EB"
                           : isSlowNetwork
-                          ? "#EAB308"
-                          : COLORS.black,
+                            ? "#EAB308"
+                            : COLORS.black,
                         transform: [{ scale: pulseAnim }],
                       },
                     ]}
@@ -619,8 +595,8 @@ export const OrderProcessingModal: React.FC<OrderProcessingModalProps> = ({
                             isActive
                               ? styles.stepLabelActive
                               : isCompleted
-                              ? styles.stepLabelCompleted
-                              : styles.stepLabelPending,
+                                ? styles.stepLabelCompleted
+                                : styles.stepLabelPending,
                           ]}
                         >
                           {step.label}
@@ -646,9 +622,7 @@ export const OrderProcessingModal: React.FC<OrderProcessingModalProps> = ({
   );
 };
 
-/* ────────────────────────────────────────────────────────────
- * Styles
- * ──────────────────────────────────────────────────────────── */
+
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
@@ -672,7 +646,7 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center" },
 
-  /* Alert layout (matches screenshot) */
+
   alertWrapper: { alignItems: "center" },
   iconCircle: {
     width: 76,
@@ -700,7 +674,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
 
-  /* Buttons */
   primaryButton: {
     width: "100%",
     height: 54,
@@ -748,7 +721,6 @@ const styles = StyleSheet.create({
     color: COLORS.body,
   },
 
-  /* Paid badge */
   paidBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -765,7 +737,6 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
 
-  /* Processing state */
   header: { alignItems: "center", marginBottom: 12 },
   timerRow: { flexDirection: "row", alignItems: "center" },
   pulsingDot: { width: 7, height: 7, borderRadius: 4, marginRight: 6 },

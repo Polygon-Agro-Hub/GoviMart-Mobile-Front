@@ -100,7 +100,7 @@ const DateInaccurateScreen: React.FC<Props> = ({
 
         {/* Action Buttons Area */}
         <View className="w-full pt-4">
-          {/* Primary: Adjust Date (Opens OS Date & Time Settings) */}
+          {/* Primary: Adjust Date */}
           <TouchableOpacity
             onPress={onAdjustDate}
             activeOpacity={0.8}

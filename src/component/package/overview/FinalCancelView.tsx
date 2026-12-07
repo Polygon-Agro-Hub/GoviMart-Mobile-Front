@@ -50,7 +50,7 @@ export const FinalCancelView: React.FC<FinalCancelViewProps> = ({
 
     <View className="h-[1px] bg-[#ECECEC] mb-6" />
 
-    {/* Top Notice Banner: Green (if slot full) or Red (if time expired) */}
+    {/* Top Notice Banner */}
     {!isTimeRanOut && (isLimitReached || availableSlots <= 0) ? (
       <View className="mx-5 bg-[#EDFDF2] border border-[#A6F4C5] rounded-3xl p-5 flex-row items-start">
         <View className="w-6 h-6 rounded-full bg-black items-center justify-center mr-3 mt-0.5">
@@ -83,7 +83,7 @@ export const FinalCancelView: React.FC<FinalCancelViewProps> = ({
       </View>
     )}
 
-    {/* Credit Refund Card (card paid OR credit balance paid) */}
+    {/* Credit Refund Card */}
     {refundableAmount > 0 && (
       <View className="mx-5 mt-6 bg-[#EDFDF2] border border-[#A6F4C5] rounded-3xl p-6 items-center">
         <View className="w-10 h-10 rounded-full bg-[#16B364] items-center justify-center mb-3">

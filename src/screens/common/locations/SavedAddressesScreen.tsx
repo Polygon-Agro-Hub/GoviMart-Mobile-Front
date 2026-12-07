@@ -151,14 +151,14 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
     };
 
     const handleView = (address: Address) => {
-        console.log("View address:", address);
+       
         navigation.navigate("ViewLocation", { latitude: Number(address.raw!.latitude), longitude: Number(address.raw!.longitude), title: address.title });
     };
 
     const handleEdit = (address: Address) => {
         if (!address) return;
         navigation.navigate("EditAddress", { address: address.raw || address });
-        console.log("Edit address:", address);
+       
     };
 
     return (

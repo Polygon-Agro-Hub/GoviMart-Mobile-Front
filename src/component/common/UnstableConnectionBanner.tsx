@@ -4,27 +4,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { useIsConnectionUnstable } from "@/services/network/connectionStatus.service";
 
 interface UnstableConnectionBannerProps {
-  /** Optional override to force show or hide banner */
   visible?: boolean;
-  /** Custom warning message */
   message?: string;
-  /** Custom style overrides */
   style?: any;
 }
 
-/**
- * ─────────────────────────────────────────────────────────────────────────────
- * UNSTABLE CONNECTION BANNER
- * ─────────────────────────────────────────────────────────────────────────────
- * Displays a sleek dark pill/capsule banner immediately below the header
- * whenever the connection is unstable, slow (2G/slow 3G), or offline.
- *
- * Features:
- * - Static clean dark capsule with subtle shadow
- * - Refined compact letters (12.2px)
- * - Animated blinking effect for the warning icon ONLY
- * ─────────────────────────────────────────────────────────────────────────────
- */
 export const UnstableConnectionBanner: React.FC<UnstableConnectionBannerProps> = ({
   visible: overrideVisible,
   message = "Unstable Connection. Try a new location.",
@@ -36,7 +20,6 @@ export const UnstableConnectionBanner: React.FC<UnstableConnectionBannerProps> =
   const anim = useRef(new Animated.Value(shouldShow ? 1 : 0)).current;
   const iconBlinkAnim = useRef(new Animated.Value(0)).current;
 
-  // Slide in / collapse animation
   useEffect(() => {
     Animated.timing(anim, {
       toValue: shouldShow ? 1 : 0,
@@ -45,7 +28,6 @@ export const UnstableConnectionBanner: React.FC<UnstableConnectionBannerProps> =
     }).start();
   }, [shouldShow]);
 
-  // Continuous blinking effect for the warning icon ONLY
   useEffect(() => {
     let blinkLoop: Animated.CompositeAnimation | null = null;
     if (shouldShow) {
@@ -74,7 +56,6 @@ export const UnstableConnectionBanner: React.FC<UnstableConnectionBannerProps> =
     };
   }, [shouldShow]);
 
-  // When not showing and animation is finished, don't take up any space
   if (!shouldShow && (anim as any)._value === 0) {
     return null;
   }
@@ -89,7 +70,6 @@ export const UnstableConnectionBanner: React.FC<UnstableConnectionBannerProps> =
     outputRange: [-10, 0],
   });
 
-  // Warning icon blinking opacity (blinks between 0.35 and 1.0)
   const iconOpacity = iconBlinkAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0.35, 1],
@@ -141,7 +121,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#181D24", 
+    backgroundColor: "#181D24",
     borderRadius: 9999,
     paddingHorizontal: 15,
     paddingVertical: 8,

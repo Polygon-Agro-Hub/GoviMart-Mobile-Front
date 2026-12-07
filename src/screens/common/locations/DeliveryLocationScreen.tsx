@@ -37,7 +37,6 @@ interface CityResult {
 
 type CityStatus = "idle" | "available" | "unavailable";
 
-// Available cities first (A-Z), then Coming Soon cities (A-Z)
 const sortCities = (cities: CityResult[]): CityResult[] =>
   [...cities].sort((a, b) => {
     if (a.isAvailable !== b.isAvailable) {
@@ -279,7 +278,7 @@ const DeliveryLocation: React.FC<DeliveryLocationProps> = ({ navigation }) => {
         </View>
       </ScrollView>
 
-      {/* Cities GlobalSearchModal (data is already sorted: Available A-Z, then Coming Soon A-Z) */}
+      {/* Cities GlobalSearchModal */}
       <GlobalSearchModal
         visible={isModalOpen}
         onClose={() => setIsModalOpen(false)}

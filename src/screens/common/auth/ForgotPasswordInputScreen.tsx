@@ -65,7 +65,6 @@ const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
-// SMS OTP is only available for Sri Lankan numbers
 const SRI_LANKA_DIAL_CODE = "+94";
 const isSriLankanCode = (code: string) => code.trim() === SRI_LANKA_DIAL_CODE;
 
@@ -151,14 +150,11 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
   const [isPhoneCodeModalOpen, setIsPhoneCodeModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState("");
-
-  // Alert Modal
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
 
   const isEmail = currentMethod === "email";
-  // SMS selected + a non Sri Lankan country code
   const isOverseasSms = !isEmail && !isSriLankanCode(phoneCode);
   const hasInput = isEmail
     ? email.trim().length > 0
@@ -177,13 +173,10 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
   const handleContinue = async () => {
     if (loading) return;
 
-    // Close the keyboard first so it never swallows a tap
     Keyboard.dismiss();
 
-    // SMS OTP is only available for Sri Lankan numbers (+94)
     if (isOverseasSms) return;
 
-    // Validation always runs first – nothing is sent to the backend if invalid
     if (isEmail) {
       if (!email.trim()) {
         setErrorText("Email address is required");
@@ -201,7 +194,6 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
       }
     }
 
-    // Send the same value that was validated (leading zeros removed)
     const cleanedPhone = phoneNumber.trim().replace(/^0+/, "");
 
     const { lockoutKeys, attemptsKeys } = getForgotPwdStorageKeys(
@@ -211,7 +203,6 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
       !isEmail ? cleanedPhone : undefined,
     );
 
-    // 1. Check if any key is currently locked out in AsyncStorage
     for (const key of lockoutKeys) {
       try {
         const storedLockout = await AsyncStorage.getItem(key);
@@ -237,7 +228,6 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
       }
     }
 
-    // 2. Check recent attempts count across attempts keys
     for (const key of attemptsKeys) {
       const attempts = await getRecentAttempts(key);
       if (attempts.length >= MAX_OTP_ATTEMPTS) {
@@ -636,7 +626,6 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
         onSelect={(items) => {
           if (items.length > 0) {
             const newCode = items[0];
-            // trim to the new country's max length, then re-check
             const trimmed = phoneNumber.slice(0, getPhoneMaxLength(newCode));
             setPhoneCode(newCode);
             setPhoneNumber(trimmed);

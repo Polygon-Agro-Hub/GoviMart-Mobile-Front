@@ -47,7 +47,6 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
     const webViewRef = useRef<any>(null);
     const [isMapReady, setIsMapReady] = useState(false);
 
-    // Build the initial HTML with Leaflet and OpenStreetMap
     const htmlContent = useMemo(() => {
         const markerList = markers && markers.length > 0
             ? markers
@@ -290,7 +289,7 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
         `;
     }, []);
 
-    // Dynamically update view & markers when latitude/longitude props change without reloading WebView
+
     useEffect(() => {
         if (!isMapReady || !webViewRef.current) return;
 

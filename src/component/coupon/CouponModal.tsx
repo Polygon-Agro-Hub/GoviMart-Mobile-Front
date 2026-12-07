@@ -98,7 +98,6 @@ const getFixedAmountError = ({
 
   const limit = Number(priceLimit) || 0;
 
-  // Case 1: a minimum limit is defined
   if (Number(checkLimit) === 1 && limit > 0) {
     if (base >= limit) return null;
 
@@ -107,7 +106,6 @@ const getFixedAmountError = ({
       : `A minimum order total of Rs. ${formatLimit(limit)} is required to use this ${label}.`;
   }
 
-  // Case 2: no limit, so the coupon value must not exceed the total
   if (amount >= base) {
     return pkgOnly
       ? `This ${label} is valid only for packages in your order. Package total must be greater than the ${label} value.`
@@ -214,7 +212,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
   const displayedCoupons = React.useMemo(() => {
     return coupons
       .filter((item) => {
-        // Show promos only in the list (vouchers are hidden)
         if (!isPromoCategory(item.category)) return false;
         if (!isValidCoupon(item)) return false;
         if (isPickup && isFreeDeliveryType(item.type)) {
@@ -224,7 +221,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
           return false;
         }
 
-        // Hide Fixed Amount promos that fail the limit / value check
         if (
           getFixedAmountError({
             type: item.type,
@@ -242,7 +238,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
 
         return true;
       })
-      // Sort A to Z by promo code (case-insensitive, natural number order)
       .sort((a, b) =>
         String(a.code || "").localeCompare(String(b.code || ""), undefined, {
           sensitivity: "base",
@@ -281,32 +276,28 @@ const CouponModal: React.FC<CouponModalProps> = ({
   };
 
   const handleApply = async (codeToApply: string) => {
-    // Always trim and convert to UPPERCASE
     const trimmed = codeToApply.trim().toUpperCase();
     if (!trimmed) {
       setErrorMessage("Please enter a valid coupon code.");
       return;
     }
 
-    // Look up the typed code in the full coupons list (not just displayed promos)
     const localMatch = coupons.find(
       (c) => String(c.code || "").toUpperCase() === trimmed,
     );
 
-    // Client-side guard: free delivery coupons can't be used for pickup orders
     if (isPickup && localMatch && isFreeDeliveryType(localMatch.type)) {
       setErrorMessage(
         "Free delivery coupons are not applicable for pickup orders.",
       );
       return;
     }
-    
+
     if (isVoucherExhausted(localMatch)) {
       setErrorMessage(MAX_USES_MESSAGE);
       return;
     }
 
-    // Client-side guard: Package Only coupon/voucher requires at least one package
     if (
       localMatch &&
       isPackageOnlyCoupon(localMatch.applicatedTo) &&
@@ -316,7 +307,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
       return;
     }
 
-    // Client-side guard: Fixed Amount limit / value check
     if (localMatch) {
       const fixedError = getFixedAmountError({
         type: localMatch.type,
@@ -351,7 +341,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
         const couponType = res.data.type || "";
         const isFreeDelivery = isFreeDeliveryType(couponType);
 
-        // Safety net: backend accepted a free-delivery coupon on a pickup order
         if (isPickup && isFreeDelivery) {
           setErrorMessage(
             "Free delivery coupons are not applicable for pickup orders.",
@@ -368,7 +357,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
         const resolvedApplicatedTo =
           res.data.applicatedTo ?? matchByCode?.applicatedTo ?? null;
 
-        // Use the voucher's DEFINED fixed amount, not the (possibly capped) discount
         const definedAmount =
           Number(
             localMatch?.fixDiscount ??
@@ -386,7 +374,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
           matchByCode?.priceLimit ??
           res.data.priceLimit;
 
-        // Safety net: Fixed Amount limit / value check on the backend result
         const fixedError = getFixedAmountError({
           type: couponType,
           category: resolvedCategory,
@@ -504,7 +491,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* ─── SUCCESS POPUP (WHEN APPLIED) ───────────────────────────── */}
           {successModalData ? (
             <View style={{ alignItems: "center", paddingVertical: 10 }}>
               {/* Green Success Check Icon */}
@@ -717,7 +703,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
                 ) : null}
               </View>
 
-              {/* Inline Error Banner (replaces Alert, which fails on iOS inside a Modal) */}
+              {/* Inline Error Banner */}
               {errorMessage ? (
                 <View
                   style={{

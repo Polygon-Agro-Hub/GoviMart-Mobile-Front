@@ -34,13 +34,12 @@ interface Props {
   navigation: NavigationProp;
 }
 
-const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 60 minutes window to count attempts
-const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes lockout duration
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
-const OTP_TIMER_SECONDS = 240; // 4 minutes
-const LOCKOUT_SECONDS = LOCKOUT_DURATION_MS / 1000; // 900 seconds (15 minutes)
+const OTP_TIMER_SECONDS = 240;
+const LOCKOUT_SECONDS = LOCKOUT_DURATION_MS / 1000;
 
-// Space (px) to keep between the Verify button and the top of the keyboard.
 const VERIFY_EXTRA_SPACE = 16;
 
 const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
@@ -66,7 +65,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
   const storageKey =
     attemptsKeys[0] || `@forgot_pwd_otp_attempts_${cleanIdentifier}`;
 
-  // State Management
   const [otp, setOtp] = useState<string>("");
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
   const [otpSessionKey, setOtpSessionKey] = useState<number>(0);
@@ -79,27 +77,20 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [attemptsCount, setAttemptsCount] = useState<number>(1);
   const remainingAttempts = Math.max(0, MAX_OTP_ATTEMPTS - attemptsCount);
-
-  // Alert Modal
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
   const [alertType, setAlertType] = useState<"error" | "success">("error");
 
-  // Master Input Ref
   const inputRef = useRef<TextInput>(null);
 
-  // Synchronous locks (state updates too late for double-tap / duplicate verification)
   const resendLockRef = useRef(false);
   const verifyLockRef = useRef(false);
-  // FIX: true once the server accepted the code (blocks any further verification)
   const verifiedRef = useRef(false);
-  // FIX: last code that was auto-submitted (prevents re-submitting the same code)
   const autoSubmittedRef = useRef<string>("");
   const lastUsedClipboardRef = useRef<string>("");
   const appStateRef = useRef(AppState.currentState);
 
-  // Check clipboard for 5-digit OTP
   const checkClipboardForOtp = useCallback(async () => {
     try {
       if (isRateLimited || isVerifying || isExpired || verifiedRef.current)
@@ -123,7 +114,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
     }
   }, [isRateLimited, isVerifying, isExpired, otp]);
 
-  // Ensure master input focuses automatically when screen mounts or returns to focus
   useFocusEffect(
     useCallback(() => {
       if (verifiedRef.current) return;
@@ -137,8 +127,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
     }, [checkClipboardForOtp, isRateLimited, isVerifying])
   );
 
-  // FIX: if the user comes back to this screen (back button) after a successful
-  // verify, reset the state. The old code is already consumed, so clear it.
   useEffect(() => {
     const unsubscribe = navigation.addListener("focus", () => {
       if (verifiedRef.current) {
@@ -150,12 +138,10 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
     return unsubscribe;
   }, [navigation]);
 
-  // Check clipboard immediately on mount as well
   useEffect(() => {
     checkClipboardForOtp();
   }, [checkClipboardForOtp]);
 
-  // When app returns to foreground from SMS / Mail app, refocus input and check clipboard
   useEffect(() => {
     const sub = AppState.addEventListener("change", (nextState) => {
       const prev = appStateRef.current;
@@ -172,15 +158,12 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
     return () => sub.remove();
   }, [checkClipboardForOtp, isRateLimited, isVerifying]);
 
-  // ---------- Keyboard / scroll handling ----------
   const scrollRef = useRef<ScrollView>(null);
   const rootRef = useRef<View>(null);
   const verifyWrapRef = useRef<View>(null);
   const scrollYRef = useRef(0);
   const keyboardTopRef = useRef(0);
 
-  // Scroll only as much as needed so the Verify button sits just above
-  // the keyboard.
   const ensureVisible = useCallback(() => {
     verifyWrapRef.current?.measureInWindow((_x, y, _w, h) => {
       const limit = keyboardTopRef.current - VERIFY_EXTRA_SPACE;
@@ -199,9 +182,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
       keyboardTopRef.current = e.endCoordinates.screenY;
       setIsKeyboardVisible(true);
 
-      // Measure how much the keyboard REALLY covers the screen. If the OS
-      // already resized the window, the overlap is 0 and no extra padding
-      // is added.
       const kbTop = e.endCoordinates.screenY;
       setTimeout(() => {
         rootRef.current?.measureInWindow((_rx, ry, _rw, rh) => {
@@ -209,7 +189,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
         });
       }, 100);
 
-      // wait for bottom padding to render, then scroll
       setTimeout(ensureVisible, 300);
     });
 
@@ -252,7 +231,7 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
   const clearAttempts = async (key: string) => {
     try {
       await AsyncStorage.removeItem(key);
-    } catch {}
+    } catch { }
   };
 
   const showRateLimitAlert = () => {
@@ -264,10 +243,8 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
     setAlertVisible(true);
   };
 
-  // Check rate limit on initial mount
   useEffect(() => {
     const checkInitialRateLimit = async () => {
-      // 1. Check persistent lockout
       for (const key of lockoutKeys) {
         try {
           const storedLockout = await AsyncStorage.getItem(key);
@@ -294,7 +271,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
         }
       }
 
-      // 2. Check recent attempts count
       for (const key of attemptsKeys) {
         const attempts = await getRecentAttempts(key);
         if (attempts.length >= MAX_OTP_ATTEMPTS) {
@@ -303,7 +279,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
         }
       }
 
-      // 3. Count the initial OTP send as an attempt (once per 30s window)
       const attempts = await getRecentAttempts(storageKey);
       const lastAttempt = attempts[attempts.length - 1];
       if (!lastAttempt || Date.now() - lastAttempt > 30000) {
@@ -368,7 +343,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
   };
 
   const handleVerify = async (codeOverride?: string) => {
-    // FIX: also block if the code was already accepted
     if (verifyLockRef.current || verifiedRef.current) return;
 
     const code = (codeOverride ?? otp).trim();
@@ -401,7 +375,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
       });
 
       if (response.data && response.data.status) {
-        // FIX: mark success BEFORE anything else so no second verify can run
         verifiedRef.current = true;
         for (const key of attemptsKeys) {
           await clearAttempts(key);
@@ -413,7 +386,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
           verifiedResetToken: response.data.verifiedResetToken,
         });
       } else {
-        // FIX: safety net - never show an error after a successful verify
         if (verifiedRef.current) return;
 
         const is429 = response.data?.isRateLimited;
@@ -434,7 +406,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
         }
       }
     } catch (err: any) {
-      // FIX: safety net - never show an error after a successful verify
       if (verifiedRef.current) return;
 
       console.error("Verification error:", err);
@@ -460,11 +431,9 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
     }
   };
 
-  // Auto-verify as soon as all 5 digits are filled (typed, pasted, or auto-filled).
-  // FIX: each distinct code is submitted only once, and never after success.
+
   useEffect(() => {
     if (otp.length < 5) {
-      // allow re-submit after the user edits/clears the code
       autoSubmittedRef.current = "";
       return;
     }
@@ -482,12 +451,11 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
   }, [otp, isVerifying, isRateLimited, isExpired]);
 
   const handleResend = async () => {
-    // Block double taps (ref updates synchronously, state does not)
+
     if (resendLockRef.current) return;
     resendLockRef.current = true;
 
     try {
-      // 1. Check persistent lockout
       for (const key of lockoutKeys) {
         try {
           const storedLockout = await AsyncStorage.getItem(key);
@@ -509,10 +477,9 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
               }
             }
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
-      // 2. Check attempts count BEFORE sending
       for (const key of attemptsKeys) {
         const attempts = await getRecentAttempts(key);
         if (attempts.length >= MAX_OTP_ATTEMPTS) {
@@ -523,7 +490,6 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
 
       setOtp("");
       lastUsedClipboardRef.current = "";
-      // FIX: a new code must be allowed to auto-submit
       verifiedRef.current = false;
       autoSubmittedRef.current = "";
       setOtpSessionKey((prev) => prev + 1);
@@ -554,10 +520,9 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
             setAlertType("error");
             setAlertTitle("Code Resent");
             setAlertMessage(
-              `${
-                method === "email"
-                  ? "A new 5-digit verification code has been sent to your email address."
-                  : "A new 5-digit verification code has been sent to your mobile number."
+              `${method === "email"
+                ? "A new 5-digit verification code has been sent to your email address."
+                : "A new 5-digit verification code has been sent to your mobile number."
               } You have reached the maximum limit of 5 OTP requests. Next attempt will be available after 15 minutes.`
             );
             setAlertVisible(true);
@@ -568,11 +533,10 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
             setAlertType("success");
             setAlertTitle("Code Resent");
             setAlertMessage(
-              `${
-                response.data.message ||
-                (method === "email"
-                  ? "Verification code has been resent to your email address."
-                  : "Verification code has been resent to your mobile number.")
+              `${response.data.message ||
+              (method === "email"
+                ? "Verification code has been resent to your email address."
+                : "Verification code has been resent to your mobile number.")
               }\n\n(${remaining} resend attempts remaining)`
             );
             setAlertVisible(true);

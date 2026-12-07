@@ -94,13 +94,11 @@ const sanitizeNameLive = (text: string, prevText: string = ""): string => {
 };
 
 const sanitizeLastNameLive = (text: string, prevText: string = ""): string => {
-  
+
   let cleaned = text.replace(/[^a-zA-Z' -]/g, "");
 
-  // Prevent leading spaces
   cleaned = cleaned.replace(/^\s+/, "");
 
-  // Prevent multiple consecutive spaces
   cleaned = cleaned.replace(/\s{2,}/g, " ");
 
   if (!cleaned) return "";
@@ -117,10 +115,8 @@ const sanitizeLastNameLive = (text: string, prevText: string = ""): string => {
 };
 
 const sanitizeNIC = (text: string): string => {
-  // Allow only digits (0-9) and 'v'/'V'
   let cleaned = text.replace(/[^0-9vV]/g, "").toUpperCase();
 
-  // Allow at most one 'V'
   const vIndex = cleaned.indexOf("V");
   if (vIndex !== -1) {
     cleaned =
@@ -152,7 +148,6 @@ const isValidEmail = (emailStr: string): boolean => {
   return emailRegex.test(trimmed);
 };
 
-/** Shared style for every text input inside the pill-shaped fields */
 const inputTextStyle: TextStyle = {
   flex: 1,
   paddingTop: 0,
@@ -226,14 +221,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
   const dispatch = useDispatch();
   const scrollViewRef = useRef<ScrollView>(null);
   const [tab, setTab] = useState<"home" | "business">("home");
-
-  // AlertModal States
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
   const [alertType, setAlertType] = useState<"success" | "error">("error");
-
-  // Help / Support Modal State
   const [isHelpModalOpen, setIsHelpModalOpen] = useState(false);
 
   const showAlert = (
@@ -248,24 +239,21 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
     setAlertVisible(true);
   };
 
-  // Form Fields
   const [title, setTitle] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [phoneCode, setPhoneCode] = useState(""); // empty default
+  const [phoneCode, setPhoneCode] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
   const [documentType, setDocumentType] = useState<"nic" | "passport">("nic");
   const [nic, setNic] = useState("");
   const [companyName, setCompanyName] = useState("");
-  const [companyPhoneCode, setCompanyPhoneCode] = useState(""); // empty default
-  const [companyNumber, setCompanyNumber] = useState(""); // maps to companyPhone
+  const [companyPhoneCode, setCompanyPhoneCode] = useState("");
+  const [companyNumber, setCompanyNumber] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [brFile, setBrFile] = useState<DocumentPicker.DocumentPickerAsset | null>(null);
-
-  // Visibility and Modal States
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isTitleModalOpen, setIsTitleModalOpen] = useState(false);
@@ -273,8 +261,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
   const [isCompanyPhoneCodeModalOpen, setIsCompanyPhoneCodeModalOpen] =
     useState(false);
   const [isLoading, setIsLoading] = useState(false);
-
-  // Deleted Account Link & Restore States
   const [isNicLinked, setIsNicLinked] = useState(false);
   const [showDeletedAccountModal, setShowDeletedAccountModal] = useState(false);
   const [deletedAccountData, setDeletedAccountData] = useState<{
@@ -285,11 +271,8 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
     userId?: number;
   } | null>(null);
   const [allowRestore, setAllowRestore] = useState(false);
-
-  // Errors state
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // True while any overlay is visible; used to lock the page behind it
   const isAnyModalOpen =
     showDeletedAccountModal ||
     isHelpModalOpen ||
@@ -298,14 +281,12 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
     isCompanyPhoneCodeModalOpen ||
     alertVisible;
 
-  // Block the Android hardware back button while signing up
   useEffect(() => {
     if (!isLoading) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
     return () => sub.remove();
   }, [isLoading]);
 
-  // Validate fields helper
   const validate = () => {
     const newErrors: Record<string, string> = {};
 
@@ -325,7 +306,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
       newErrors.lastName = "Last name must contain only letters";
     }
 
-    // User Mobile Phone Validate (country specific)
     if (!phoneCode) {
       newErrors.phoneCode = "Country code is required";
     }
@@ -355,7 +335,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
         newErrors.nic = NIC_ERROR;
       }
     } else {
-      // Passport ID: ONLY required validation and max 12 characters
       if (!nic.trim()) {
         newErrors.nic = "Passport ID is required";
       } else if (/\s/.test(nic)) {
@@ -369,8 +348,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
       if (!companyName.trim()) {
         newErrors.companyName = "Company name is required";
       }
-
-      // Company Mobile Phone Validate (country specific)
       if (!companyPhoneCode) {
         newErrors.companyPhoneCode = "Country code is required";
       }
@@ -386,7 +363,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
       }
     }
 
-    // Password validations (shared util)
     const passwordError = validatePassword(password);
     if (passwordError) newErrors.password = passwordError;
 
@@ -406,7 +382,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
   };
 
   const openDeletedAccountModal = (data: any) => {
-    // Drop focus so the keyboard-aware scroll view stops auto-scrolling
     Keyboard.dismiss();
     setIsNicLinked(true);
     setDeletedAccountData(
@@ -417,12 +392,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
         deletedOn: "N/A",
       },
     );
-    // Popup is NOT opened here. The NIC field shows a tappable "Linked" badge
-    // and the popup opens when the user taps it.
+
     scrollViewRef.current?.scrollTo({ y: 0, animated: true });
   };
 
-  /** Applies field errors (if any) or falls back to an alert */
   const handleSignupFailure = (
     data: any,
     msg: string,
@@ -438,7 +411,7 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
   };
 
   const handleSignUp = async () => {
-    if (isLoading) return; 
+    if (isLoading) return;
 
     Keyboard.dismiss();
 
@@ -461,7 +434,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
         method,
       );
 
-      // 1. Check persistent lockout
       for (const key of lockoutKeys) {
         try {
           const storedLockout = await AsyncStorage.getItem(key);
@@ -546,7 +518,7 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
             Alert.alert(
               "Upload Failed",
               uploadRes.data?.message ||
-                "Failed to upload Business Registration document.",
+              "Failed to upload Business Registration document.",
             );
             return;
           }
@@ -606,8 +578,8 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
               const raw = await AsyncStorage.getItem(primaryAttemptsKey);
               const existing = raw
                 ? JSON.parse(raw).filter(
-                    (ts: number) => Date.now() - ts < 60 * 60 * 1000,
-                  )
+                  (ts: number) => Date.now() - ts < 60 * 60 * 1000,
+                )
                 : [];
               const updated = [...existing, Date.now()];
               for (const aKey of attemptsKeys) {
@@ -769,9 +741,8 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
     <TouchableOpacity
       onPress={() => onPress(item.value)}
       activeOpacity={0.7}
-      className={`px-5 py-3.5 flex-row justify-between items-center ${
-        !isLast ? "border-b border-gray-100" : ""
-      }`}
+      className={`px-5 py-3.5 flex-row justify-between items-center ${!isLast ? "border-b border-gray-100" : ""
+        }`}
     >
       <View className="flex-row items-center gap-x-3">
         <Image
@@ -859,11 +830,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
               <Ionicons name="checkmark-circle" size={18} color="black" />
             )}
             <Text
-              className={`text-sm ${
-                tab === "home"
+              className={`text-sm ${tab === "home"
                   ? "font-bold text-black"
                   : "font-semibold text-gray-400"
-              }`}
+                }`}
             >
               I'm Buying for Home
             </Text>
@@ -888,11 +858,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
               <Ionicons name="checkmark-circle" size={18} color="black" />
             )}
             <Text
-              className={`text-sm ${
-                tab === "business"
+              className={`text-sm ${tab === "business"
                   ? "font-bold text-black"
                   : "font-semibold text-gray-400"
-              }`}
+                }`}
             >
               I'm Buying for Business
             </Text>
@@ -925,11 +894,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
                 disabled={isLoading}
                 activeOpacity={0.8}
                 style={{ height: 50 }}
-                className={`h-[50px] border px-4 rounded-full flex-row items-center justify-between ${
-                  errors.title
+                className={`h-[50px] border px-4 rounded-full flex-row items-center justify-between ${errors.title
                     ? "border-red-500 bg-red-50/10"
                     : "border-black bg-white"
-                }`}
+                  }`}
               >
                 <View className="flex-row items-center gap-x-2">
                   <FontAwesome6 name="user-large" size={14} color="black" />
@@ -954,11 +922,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
             <View className="flex-1">
               <View
                 style={{ height: 50 }}
-                className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                  errors.firstName
+                className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${errors.firstName
                     ? "border-red-500 bg-red-50/10"
                     : "border-black bg-white"
-                }`}
+                  }`}
               >
                 <FontAwesome6 name="user-large" size={14} color="black" />
                 <TextInput
@@ -995,11 +962,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
           <View>
             <View
               style={{ height: 50 }}
-              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                errors.lastName
+              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${errors.lastName
                   ? "border-red-500 bg-red-50/10"
                   : "border-black bg-white"
-              }`}
+                }`}
             >
               <FontAwesome6 name="user-large" size={14} color="black" />
               <TextInput
@@ -1042,11 +1008,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
                   disabled={isLoading}
                   activeOpacity={0.8}
                   style={{ height: 50 }}
-                  className={`h-[50px] border px-4 rounded-full flex-row items-center justify-between bg-white ${
-                    errors.phoneCode
+                  className={`h-[50px] border px-4 rounded-full flex-row items-center justify-between bg-white ${errors.phoneCode
                       ? "border-red-500 bg-red-50/10"
                       : "border-black"
-                  }`}
+                    }`}
                 >
                   <View className="flex-row items-center gap-x-2">
                     {renderPickerLabel(phoneCode)}
@@ -1067,11 +1032,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
               <View className="flex-1">
                 <View
                   style={{ height: 50 }}
-                  className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                    errors.phoneNumber
+                  className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${errors.phoneNumber
                       ? "border-red-500 bg-red-50/10"
                       : "border-black bg-white"
-                  }`}
+                    }`}
                 >
                   <FontAwesome5 name="phone-alt" size={14} color="black" />
                   <TextInput
@@ -1126,11 +1090,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
           <View>
             <View
               style={{ height: 50 }}
-              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                errors.email
+              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${errors.email
                   ? "border-red-500 bg-red-50/10"
                   : "border-black bg-white"
-              }`}
+                }`}
             >
               <Entypo name="mail" size={16} color="black" />
               <TextInput
@@ -1276,13 +1239,12 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
                     ? {}
                     : { backgroundColor: "#FFFFFF", borderColor: "#000000" }),
               }}
-              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                isNicLinked
+              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${isNicLinked
                   ? "border-[#FF9114] bg-[#FFF5E9]"
                   : errors.nic
                     ? "border-red-500 bg-red-50/10"
                     : "border-black bg-white"
-              }`}
+                }`}
             >
               {documentType === "nic" ? (
                 <FontAwesome name="id-card" size={16} color="black" />
@@ -1397,11 +1359,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
               <View>
                 <View
                   style={{ height: 50 }}
-                  className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                    errors.companyName
+                  className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${errors.companyName
                       ? "border-red-500 bg-red-50/10"
                       : "border-black bg-white"
-                  }`}
+                    }`}
                 >
                   <FontAwesome name="building" size={16} color="black" />
                   <TextInput
@@ -1445,11 +1406,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
                       disabled={isLoading}
                       activeOpacity={0.8}
                       style={{ height: 50 }}
-                      className={`h-[50px] border px-4 rounded-full flex-row items-center justify-between bg-white ${
-                        errors.companyPhoneCode
+                      className={`h-[50px] border px-4 rounded-full flex-row items-center justify-between bg-white ${errors.companyPhoneCode
                           ? "border-red-500 bg-red-50/10"
                           : "border-black"
-                      }`}
+                        }`}
                     >
                       <View className="flex-row items-center gap-x-2">
                         {renderPickerLabel(companyPhoneCode)}
@@ -1474,11 +1434,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
                   <View className="flex-1">
                     <View
                       style={{ height: 50 }}
-                      className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                        errors.companyNumber
+                      className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${errors.companyNumber
                           ? "border-red-500 bg-red-50/10"
                           : "border-black bg-white"
-                      }`}
+                        }`}
                     >
                       <FontAwesome5 name="phone-alt" size={14} color="black" />
                       <TextInput
@@ -1549,11 +1508,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
           <View>
             <View
               style={{ height: 50 }}
-              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                errors.password
+              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${errors.password
                   ? "border-red-500 bg-red-50/10"
                   : "border-black bg-white"
-              }`}
+                }`}
             >
               <FontAwesome5 name="lock" size={14} color="black" />
               <TextInput
@@ -1612,11 +1570,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
           <View>
             <View
               style={{ height: 50 }}
-              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${
-                errors.confirmPassword
+              className={`h-[50px] border px-4 rounded-full flex-row items-center gap-x-2 ${errors.confirmPassword
                   ? "border-red-500 bg-red-50/10"
                   : "border-black bg-white"
-              }`}
+                }`}
             >
               <FontAwesome5 name="lock" size={14} color="black" />
               <TextInput
@@ -1683,11 +1640,10 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
               className="flex-row items-start gap-x-3 mt-4 px-1"
             >
               <View
-                className={`w-5 h-5 rounded border items-center justify-center ${
-                  agreeToTerms
+                className={`w-5 h-5 rounded border items-center justify-center ${agreeToTerms
                     ? "bg-black border-black"
                     : "border-black bg-white"
-                }`}
+                  }`}
               >
                 {agreeToTerms && (
                   <Ionicons name="checkmark" size={14} color="white" />

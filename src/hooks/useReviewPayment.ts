@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Alert } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import { PaymentGatewayFactory } from "@/services/payment/payment.factory";
 import { UnifiedCheckoutSession } from "@/services/payment/payment.types";
 import cardStorageService, {
   SavedCard,
@@ -35,7 +34,6 @@ export const useReviewPayment = ({
   const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
   const [pendingConfirmPayload, setPendingConfirmPayload] = useState<any>(null);
 
-  // Fetch active payment gateway from backend config
   useEffect(() => {
     const fetchActiveGateway = async () => {
       try {
@@ -53,7 +51,6 @@ export const useReviewPayment = ({
     fetchActiveGateway();
   }, []);
 
-  // Load saved card for 1-click fast pay (additional payment flow)
   useFocusEffect(
     useCallback(() => {
       let isMounted = true;

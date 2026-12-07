@@ -516,7 +516,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
       if (!deletedProductIdsRef.current.has(prodId) && !deletedProductIdsStateRef.current.includes(prodId)) {
         const prod = productsRef.current.find((p) => p.id === prodId);
         if (prod && token) {
-          promises.push(cartService.syncCartProduct(prodId, prod.weight, prod.unit).catch(() => {}));
+          promises.push(cartService.syncCartProduct(prodId, prod.weight, prod.unit).catch(() => { }));
         }
       }
     });
@@ -527,7 +527,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
       if (!deletedPackageIdsRef.current.has(pkgId) && !deletedPackageIdsStateRef.current.includes(pkgId)) {
         const pkg = packagesRef.current.find((p) => p.id === pkgId);
         if (pkg && token) {
-          promises.push(cartService.syncCartPackage(pkgId, pkg.quantity).catch(() => {}));
+          promises.push(cartService.syncCartPackage(pkgId, pkg.quantity).catch(() => { }));
         }
       }
     });
@@ -623,18 +623,17 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     };
 
     if (packages.length > 0) {
-  // Packages always use "Finalize Immediately", so the PackageConfirmation
-  // screen (Finalize / Review choice) is skipped.
-  navigation.navigate("OrderDeliveryMethod", {
-    orderContext: {
-      ...(orderContext as any),
-      isFinalizeImdt: 1,
-    },
-  });
-} else {
-  // À la carte only: no package option needed
-  navigation.navigate("OrderDeliveryMethod", { orderContext });
-}
+
+      navigation.navigate("OrderDeliveryMethod", {
+        orderContext: {
+          ...(orderContext as any),
+          isFinalizeImdt: 1,
+        },
+      });
+    } else {
+
+      navigation.navigate("OrderDeliveryMethod", { orderContext });
+    }
   };
 
   return (

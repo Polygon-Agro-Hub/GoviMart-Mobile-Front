@@ -44,13 +44,12 @@ interface SignUpOTPProps {
 const OTP_LENGTH = 5;
 const EMPTY_OTP = () => "";
 
-const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 60 minutes window to count attempts
-const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes lockout duration
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
-const OTP_TIMER_SECONDS = 240; // 4 minutes
-const LOCKOUT_SECONDS = LOCKOUT_DURATION_MS / 1000; // 900 seconds (15 minutes)
+const OTP_TIMER_SECONDS = 240;
+const LOCKOUT_SECONDS = LOCKOUT_DURATION_MS / 1000;
 
-// Space (px) to keep between the verify area and the top of the keyboard.
 const VERIFY_EXTRA_SPACE = 16;
 
 export const getSignUpStorageKeys = (
@@ -130,7 +129,7 @@ const saveAttempt = async (key: string): Promise<number[]> => {
 const clearAttempts = async (key: string) => {
   try {
     await AsyncStorage.removeItem(key);
-  } catch {}
+  } catch { }
 };
 
 const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
@@ -161,7 +160,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
       ? `@otp_attempts_email_${email}`
       : `@otp_attempts_sms_${phoneNumber}`);
 
-  // State Management
   const [otp, setOtp] = useState<string>("");
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
   const [otpSessionKey, setOtpSessionKey] = useState<number>(0);
@@ -174,8 +172,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [attemptsCount, setAttemptsCount] = useState<number>(1);
   const remainingAttempts = Math.max(0, MAX_OTP_ATTEMPTS - attemptsCount);
-
-  // Alert Modal
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
@@ -196,29 +192,20 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     setAlertVisible(true);
   };
 
-  // Master Input Ref
   const inputRef = useRef<TextInput>(null);
 
-  // Synchronous locks (refs update immediately, state does not)
   const resendLockRef = useRef(false);
   const verifyLockRef = useRef(false);
-  // FIX: true once the server accepted the code. Blocks any further
-  // verification and any error alert that could replace the success alert.
   const verifiedRef = useRef(false);
-  // FIX: last code that was auto-submitted (a code is submitted only once).
   const autoSubmittedRef = useRef<string>("");
   const lastUsedClipboardRef = useRef<string>("");
   const appStateRef = useRef(AppState.currentState);
-
-  // ---------- Keyboard / scroll handling ----------
   const scrollRef = useRef<ScrollView>(null);
   const rootRef = useRef<View>(null);
   const verifyWrapRef = useRef<View>(null);
   const scrollYRef = useRef(0);
   const keyboardTopRef = useRef(0);
 
-  // Scroll only as much as needed so the verify area sits just above
-  // the keyboard.
   const ensureVisible = useCallback(() => {
     verifyWrapRef.current?.measureInWindow((_x, y, _w, h) => {
       const limit = keyboardTopRef.current - VERIFY_EXTRA_SPACE;
@@ -237,9 +224,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
       keyboardTopRef.current = e.endCoordinates.screenY;
       setIsKeyboardVisible(true);
 
-      // Measure how much the keyboard REALLY covers the screen. If the OS
-      // already resized the window, the overlap is 0 and no extra padding
-      // is added.
       const kbTop = e.endCoordinates.screenY;
       setTimeout(() => {
         rootRef.current?.measureInWindow((_rx, ry, _rw, rh) => {
@@ -247,7 +231,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
         });
       }, 100);
 
-      // wait for bottom padding to render, then scroll
       setTimeout(ensureVisible, 300);
     });
 
@@ -264,20 +247,16 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     };
   }, [ensureVisible]);
 
-  // Clear all boxes. Focus is NOT restored here: the keyboard must stay
-  // closed while an alert is on screen, otherwise it covers the OK button.
   const resetOtp = () => {
     setOtp("");
   };
 
-  // Re-focus the OTP input only AFTER the user dismisses an alert (taps OK).
   const focusInputAfterAlert = () => {
     setTimeout(() => {
       inputRef.current?.focus();
     }, 150);
   };
 
-  // Check clipboard for 5-digit OTP
   const checkClipboardForOtp = useCallback(async () => {
     try {
       if (isRateLimited || isVerifying || isExpired || verifiedRef.current)
@@ -301,7 +280,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     }
   }, [isRateLimited, isVerifying, isExpired, otp]);
 
-  // Ensure master input focuses automatically when screen mounts or returns to focus
   useFocusEffect(
     useCallback(() => {
       if (verifiedRef.current) return;
@@ -315,17 +293,14 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     }, [checkClipboardForOtp, isRateLimited, isVerifying]),
   );
 
-  // Check clipboard immediately on mount as well
   useEffect(() => {
     checkClipboardForOtp();
   }, [checkClipboardForOtp]);
 
-  // Restart autofill session on fresh signup token / reference ID
   useEffect(() => {
     setOtpSessionKey((prev) => prev + 1);
     setOtp("");
     lastUsedClipboardRef.current = "";
-    // FIX: a fresh code must be allowed to auto-submit
     verifiedRef.current = false;
     autoSubmittedRef.current = "";
     const t = setTimeout(() => {
@@ -336,7 +311,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     return () => clearTimeout(t);
   }, [signupToken, referenceId]);
 
-  // When app returns to foreground from SMS / Mail app, refocus input and check clipboard
   useEffect(() => {
     const sub = AppState.addEventListener("change", (nextState) => {
       const prev = appStateRef.current;
@@ -353,7 +327,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     return () => sub.remove();
   }, [checkClipboardForOtp, isRateLimited, isVerifying]);
 
-  // ---------- Rate limit helpers ----------
   const showLockoutAlert = () => {
     showAlert(
       "Too Many Attempts",
@@ -376,10 +349,8 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     showLockoutAlert();
   };
 
-  // Check rate limit on initial mount
   useEffect(() => {
     const checkInitialRateLimit = async () => {
-      // 1. Check persistent lockout
       for (const key of lockoutKeys) {
         try {
           const storedLockout = await AsyncStorage.getItem(key);
@@ -406,7 +377,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
         }
       }
 
-      // 2. Check recent attempts count
+
       for (const key of attemptsKeys) {
         const attempts = await getRecentAttempts(key);
         if (attempts.length >= MAX_OTP_ATTEMPTS) {
@@ -415,7 +386,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
         }
       }
 
-      // 3. Count the initial OTP send as an attempt (once per 30s window)
+
       const attempts = await getRecentAttempts(primaryAttemptKey);
       const lastAttempt = attempts[attempts.length - 1];
       if (!lastAttempt || Date.now() - lastAttempt > 30000) {
@@ -432,9 +403,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     checkInitialRateLimit();
   }, [phoneCode, phoneNumber, email, method]);
 
-  // Wrong code: the server tracks wrong entries, so show its message.
-  // The keyboard stays closed while the alert is visible and the input is
-  // re-focused only after OK is tapped.
+
   const handleWrongCode = async (msg: string) => {
     resetOtp();
     const displayMsg =
@@ -464,7 +433,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     return () => sub.remove();
   }, [handleBackPress]);
 
-  // Countdown timer logic
+
   useEffect(() => {
     if (timeLeft <= 0) {
       if (isRateLimited) {
@@ -516,13 +485,11 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
   };
 
   const handleFailedVerifyResponse = async (data: any) => {
-    // FIX: never show an error after the code was already accepted
     if (verifiedRef.current) return;
 
     const is429 = data?.isRateLimited;
     const msg = data?.message || "Incorrect verification code.";
     if (is429 || /too many|15 minutes/i.test(msg)) {
-      // applyRateLimitLockout already shows the lockout alert
       await applyRateLimitLockout();
     } else if (/session.*expired|expired.*invalid/i.test(msg)) {
       handleSessionExpired();
@@ -531,9 +498,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     }
   };
 
-  // Called automatically once all digits are entered or manually on Verify button press
   const handleVerify = async (codeOverride?: string) => {
-    // FIX: also block if the code was already accepted
     if (verifyLockRef.current || verifiedRef.current) return;
 
     const code = (codeOverride ?? otp).trim();
@@ -549,7 +514,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
       return;
     }
 
-    // Persistent lockout
     for (const key of lockoutKeys) {
       try {
         const storedLockout = await AsyncStorage.getItem(key);
@@ -558,7 +522,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
           showLockoutAlert();
           return;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (isExpired) {
@@ -585,7 +549,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
         });
 
         if (response.data && response.data.status) {
-          // FIX: mark success BEFORE anything else so no second verify can run
           verifiedRef.current = true;
           for (const key of lockoutKeys) {
             await AsyncStorage.removeItem(key);
@@ -596,7 +559,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
           showAlert(
             "Phone Number Updated",
             response.data.message ||
-              "Your mobile number has been successfully updated.",
+            "Your mobile number has been successfully updated.",
             "success",
             () => navigation.navigate("MyAccount"),
           );
@@ -614,7 +577,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
         );
 
         if (response.data && response.data.status) {
-          // FIX: mark success BEFORE anything else so no second verify can run
+
           verifiedRef.current = true;
           for (const key of lockoutKeys) {
             await AsyncStorage.removeItem(key);
@@ -724,7 +687,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
         }
       }
     } catch (err: any) {
-      // FIX: never show an error after the code was already accepted
+
       if (verifiedRef.current) return;
 
       console.error("Verification error:", err);
@@ -740,7 +703,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
       } else if (status && [400, 401, 403, 422].includes(status)) {
         await handleWrongCode(msg);
       } else {
-        // Network / 5xx errors: clear so the user can re-enter and retry
+
         resetOtp();
         showAlert("Verification Error", msg, "error", focusInputAfterAlert);
       }
@@ -750,11 +713,10 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
     }
   };
 
-  // Auto-verify as soon as all digits are filled.
-  // FIX: each distinct code is submitted only once, and never after success.
+
   useEffect(() => {
     if (otp.length < OTP_LENGTH) {
-      // allow re-submit after the user edits/clears the code
+
       autoSubmittedRef.current = "";
       return;
     }
@@ -797,10 +759,10 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
               }
             }
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
-     
+
       for (const key of attemptsKeys) {
         const attempts = await getRecentAttempts(key);
         if (attempts.length >= MAX_OTP_ATTEMPTS) {
@@ -854,13 +816,11 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
             const remaining = Math.max(0, MAX_OTP_ATTEMPTS - updatedLength);
             showAlert(
               "Code Resent",
-              `${
-                response.data.message ||
-                (method === "email"
-                  ? "Verification code has been resent to your email address."
-                  : "Verification code has been resent to your mobile number.")
-              }\n\n(${remaining} resend ${
-                remaining === 1 ? "attempt" : "attempts"
+              `${response.data.message ||
+              (method === "email"
+                ? "Verification code has been resent to your email address."
+                : "Verification code has been resent to your mobile number.")
+              }\n\n(${remaining} resend ${remaining === 1 ? "attempt" : "attempts"
               } remaining)`,
               "success",
               focusInputAfterAlert,
@@ -920,8 +880,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: "space-between",
-          // Manually lift content above the keyboard (works on iOS and
-          // Android, including edge-to-edge production builds).
           paddingBottom: keyboardHeight,
         }}
         showsVerticalScrollIndicator={false}
@@ -961,7 +919,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
             onPress={() => inputRef.current?.focus()}
             className="relative my-8 px-2"
           >
-            {/* Master TextInput for 100% reliable SMS autofill & keyboard input */}
+
             <TextInput
               key={`otp_session_${otpSessionKey}`}
               ref={inputRef}
@@ -1075,7 +1033,6 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
 
           {/* Resend Helper / Countdown Details */}
           <View className="mt-12 w-full">
-            {/* Divider lines next to Didn't receive the code */}
             <View className="flex-row items-center my-6">
               <View className="flex-1 h-[1px] bg-gray-200" />
               <Text className="text-sm font-semibold text-[#5A5859] mx-4">
@@ -1121,7 +1078,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
           </View>
         </View>
 
-        {/* Action Buttons (inside the ScrollView so it scrolls above the keyboard) */}
+        {/* Action Buttons */}
         <View className="bg-white">
           <View
             ref={verifyWrapRef}
@@ -1154,7 +1111,7 @@ const SignUpOTP: React.FC<SignUpOTPProps> = ({ route, navigation }) => {
             </TouchableOpacity>
           </View>
 
-          {/* Bottom image: hidden while the keyboard is open */}
+          {/* Bottom image */}
           {!isKeyboardVisible && (
             <View className="h-14 mt-3 w-full">
               <Image

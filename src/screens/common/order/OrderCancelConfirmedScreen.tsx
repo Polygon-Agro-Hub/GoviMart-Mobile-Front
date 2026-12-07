@@ -409,9 +409,6 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
       ? remainingAfterCredit
       : 0;
 
-  // Only card PAID + credit are refunded as credit. Due amounts (card due /
-  // cash due) were never paid, so they are never refunded.
-  // Capped so it can never exceed the order total.
   const refundCreditAmount = Math.min(
     passedRefundCreditAmount !== undefined
       ? Number(passedRefundCreditAmount)

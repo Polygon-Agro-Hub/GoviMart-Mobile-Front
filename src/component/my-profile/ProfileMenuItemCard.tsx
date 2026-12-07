@@ -1,4 +1,3 @@
-import React from "react";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { Text, TouchableOpacity, View } from "react-native";
 

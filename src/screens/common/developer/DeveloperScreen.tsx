@@ -88,7 +88,6 @@ const DeveloperScreen: React.FC<DeveloperScreenProps> = ({ navigation }) => {
     setTestResult(null);
     const startTime = Date.now();
     try {
-      // Send a lightweight test request through apiClient (which uses network simulator)
       const res = await apiClient.get("marketplace/public-categories");
       const elapsed = Date.now() - startTime;
       setTestResult(`Success! Completed in ${elapsed} ms (HTTP ${res.status})`);

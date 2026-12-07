@@ -53,8 +53,6 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
   const [filterLoading, setFilterLoading] = useState(false);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
-
-  // AlertModal States
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");

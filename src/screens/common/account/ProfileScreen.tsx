@@ -142,7 +142,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
   const confirmLogout = async () => {
     setLogoutModalVisible(false);
     try {
-      // Call backend logout API to expire/clear token
       await authService.logout().catch((err) => {
         console.log("Server logout failed, proceeding with local logout:", err);
       });
@@ -175,7 +174,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
     ? `${titlePrefix}${user.firstName || ""} ${user.lastName || ""}`.trim()
     : "Guest User";
 
-  // Tooltip position (relative to the wallet card)
   const tooltipTop = labelRowLayout.y + labelRowLayout.height + 8;
   const iconCenterX =
     labelRowLayout.x + infoIconLayout.x + infoIconLayout.width / 2;

@@ -44,14 +44,13 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
   const { trackWidth, trackHeight, thumbSize, padding } = SIZE_MAP[size];
   const travel = trackWidth - thumbSize - padding * 2;
 
-  // 0 -> off, 1 -> on
   const animatedValue = useRef(new Animated.Value(isOn ? 1 : 0)).current;
 
   useEffect(() => {
     Animated.timing(animatedValue, {
       toValue: isOn ? 1 : 0,
       duration: 180,
-      useNativeDriver: false, // color interpolation requires JS driver
+      useNativeDriver: false, 
     }).start();
   }, [isOn, animatedValue]);
 

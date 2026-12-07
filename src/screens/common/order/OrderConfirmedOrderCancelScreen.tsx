@@ -14,7 +14,6 @@ import {
   ScrollView,
   TextInput,
   Keyboard,
-  Alert,
 } from "react-native";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { StackScreenProps } from "@react-navigation/stack";
@@ -23,13 +22,10 @@ import orderService from "@/services/order/order.service";
 import { AlertModal } from "@/component/common/AlertModal";
 import LoadingPage from "@/component/common/LoadingPage";
 
-
 type Props = StackScreenProps<
   RootStackParamList,
   "OrderConfirmedOrderCancelScreen"
 >;
-
-
 
 type PackageItem = {
   id: string;

@@ -28,6 +28,7 @@ import cardStorageService, {
 import apiClient from "@/services/config-service/axio-config";
 import { ENDPOINTS } from "@/services/config-service/endpoints";
 import { getAuthHeader } from "@/services/config-service/auth-header";
+import { MONTH_NAMES } from "@/constants/days_month";
 
 type OrderConfirmationNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -43,21 +44,6 @@ interface Props {
   route: OrderConfirmationRouteProp;
 }
 
-const MONTHS_LONG = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 const CONFIRM_DEADLINE_HOUR = 18;
 const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 6:00 PM.";
 
@@ -71,7 +57,7 @@ const formatLongDate = (raw: any): string => {
   const str = raw instanceof Date ? raw.toISOString() : String(raw);
   const m = str.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
   if (!m) return "N/A";
-  return `${MONTHS_LONG[parseInt(m[2], 10) - 1]} ${m[3]}, ${m[1]}`;
+  return `${MONTH_NAMES[parseInt(m[2], 10) - 1]} ${m[3]}, ${m[1]}`;
 };
 
 const formatPlacedAt = (raw: any): { date: string; time: string } => {
@@ -79,7 +65,7 @@ const formatPlacedAt = (raw: any): { date: string; time: string } => {
   const d = new Date(raw);
   if (isNaN(d.getTime())) return { date: "", time: "" };
   return {
-    date: `${MONTHS_LONG[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`,
+    date: `${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`,
     time: d.toLocaleTimeString("en-US", {
       hour: "2-digit",
       minute: "2-digit",
@@ -1388,8 +1374,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           )}
         </TouchableOpacity>
 
-        {/* Not disabled after 6 PM on purpose: tapping it shows the
-            "Sorry, you cannot confirm this order after 6:00 PM" alert. */}
+        {/* Not disabled after 6 PM on purpose */}
         <TouchableOpacity
           activeOpacity={0.8}
           disabled={busy}
@@ -1414,8 +1399,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Loading modal: blocks taps between payment completing and the
-          success modal / navigation. */}
+
       <Modal visible={isSubmitting} transparent animationType="fade">
         <View
           style={{
@@ -1465,8 +1449,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           onCancel={(_orderId) => handlePaymentCancel()}
           onClose={() => {
             setCheckoutModalVisible(false);
-            // onClose fires right after onSuccess: don't wipe the loading
-            // state / payload while the confirm call is still running.
             if (paymentProcessingRef.current) return;
             setCheckoutSession(null);
             setPendingConfirmPayload(null);

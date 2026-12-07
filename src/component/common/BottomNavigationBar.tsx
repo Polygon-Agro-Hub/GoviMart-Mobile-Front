@@ -82,8 +82,8 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({
             style={{
                 position: "absolute",
                 bottom: Platform.OS === "ios" ? 10 : 10,
-                left: 24, // mx-6
-                right: 24, // mx-6
+                left: 24, 
+                right: 24, 
 
                 height: 64,
 
