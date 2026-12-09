@@ -222,7 +222,6 @@ const ProductCartCard: React.FC<Props> = ({ item, onDecrease, onDelete, onIncrea
 
                     <View style={{ flex: 1 }} />
 
-                    {/* Stepper with #F3F3F3 background */}
                     <View
                         style={{
                             flexDirection: "row",

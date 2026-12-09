@@ -15,7 +15,6 @@ export const MONTH_NAMES = [
   "December",
 ] as const;
 
-// Short names, used in validateDeliveryDate's error message
 export const MONTH_NAMES_SHORT = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",

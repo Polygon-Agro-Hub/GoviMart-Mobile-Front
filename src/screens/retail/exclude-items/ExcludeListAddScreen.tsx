@@ -153,18 +153,14 @@ const ExcludeListAdd: React.FC<ExcludeListAddProps> = ({
   const { customerId = 1002, name, title, number, id, cusId, fromAccount } =
     (route.params as RouteParams) || {};
   const isFromAccount = fromAccount === true;
-
   const [crops, setCrops] = useState<Crop[]>([]);
   const [filteredCrops, setFilteredCrops] = useState<Crop[]>([]);
-
   const [selectedIncludeCrops, setSelectedIncludeCrops] = useState<number[]>([]);
   const [selectedExcludeCrops, setSelectedExcludeCrops] = useState<number[]>([]);
   const selectedExcludeRef = useRef<number[]>([]);
   selectedExcludeRef.current = selectedExcludeCrops;
-
   const [initialIncludeIds, setInitialIncludeIds] = useState<number[]>([]);
   const [initialExcludeIds, setInitialExcludeIds] = useState<number[]>([]);
-
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [customerData, setCustomerData] = useState<CustomerData | null>(null);

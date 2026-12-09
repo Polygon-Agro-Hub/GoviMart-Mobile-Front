@@ -118,7 +118,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     (orderContext?.discount || 0);
   const finalTotal = Math.max(0, baseTotal + deliveryFee);
 
-  // Handle day selection
   const handleDayToggle = (dayId: string) => {
     if (scheduleType === "Once a Week") {
       setSelectedDays([dayId]);
@@ -181,7 +180,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
 
   // ─── SEASONAL PACKAGE CUTOFF & BANNER LOGIC ─────────────────────────────
   const seasonalInfo = useMemo(() => {
-    // Combine packages and override with live DB package dates
     const allPkgs: any[] = [
       ...(Array.isArray(cartPackages) ? cartPackages : []),
       ...(Array.isArray(orderContext?.packages) ? orderContext.packages : []),

@@ -44,7 +44,6 @@ const getValidityText = (endDateStr?: string | null): string | null => {
 
         if (isNaN(year) || isNaN(month) || isNaN(day)) return null;
 
-        // Valid till [Expire Date] - 2 days
         const cutoffDate = new Date(year, month, day);
         cutoffDate.setDate(cutoffDate.getDate() - 2);
 

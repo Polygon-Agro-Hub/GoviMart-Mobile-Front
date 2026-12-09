@@ -153,8 +153,6 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
     return base < CALENDAR_START_DATE
       ? new Date(CALENDAR_START_DATE)
       : base;
-    // `visible` is included so the min date is recalculated each time the modal opens
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customMinDate, buyerType, alaCarteOnly, visible]);
 
   const maxDate = useMemo(() => {

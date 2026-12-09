@@ -1,13 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import {
-  Animated,
-  Pressable,
-  StyleProp,
-  StyleSheet,
-  Text,
-  TextStyle,
-  View,
-} from "react-native";
+import { Animated, Pressable, StyleProp, Text, TextStyle } from "react-native";
 
 type ToggleSize = "small" | "medium" | "large";
 
@@ -50,7 +42,7 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
     Animated.timing(animatedValue, {
       toValue: isOn ? 1 : 0,
       duration: 180,
-      useNativeDriver: false, 
+      useNativeDriver: false,
     }).start();
   }, [isOn, animatedValue]);
 
@@ -76,64 +68,54 @@ const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
       accessibilityRole="switch"
       accessibilityState={{ checked: isOn, disabled }}
       accessibilityLabel={label}
-      style={[styles.container, disabled && styles.disabled]}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        opacity: disabled ? 0.5 : 1,
+      }}
     >
       {label ? (
-        <Text style={[styles.label, labelStyle]}>{label}</Text>
+        <Text
+          style={[
+            {
+              fontSize: 14,
+              color: "#000",
+            },
+            labelStyle,
+          ]}
+        >
+          {label}
+        </Text>
       ) : null}
 
       <Animated.View
-        style={[
-          styles.track,
-          {
-            width: trackWidth,
-            height: trackHeight,
-            borderRadius: trackHeight / 2,
-            padding,
-            backgroundColor: trackColor,
-          },
-        ]}
+        style={{
+          justifyContent: "center",
+          width: trackWidth,
+          height: trackHeight,
+          borderRadius: trackHeight / 2,
+          padding,
+          backgroundColor: trackColor,
+        }}
       >
         <Animated.View
-          style={[
-            styles.thumb,
-            {
-              width: thumbSize,
-              height: thumbSize,
-              borderRadius: thumbSize / 2,
-              transform: [{ translateX: thumbTranslateX }],
-            },
-          ]}
+          style={{
+            backgroundColor: "#FFFFFF",
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.2,
+            shadowRadius: 2,
+            elevation: 3,
+            width: thumbSize,
+            height: thumbSize,
+            borderRadius: thumbSize / 2,
+            transform: [{ translateX: thumbTranslateX }],
+          }}
         />
       </Animated.View>
     </Pressable>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  label: {
-    fontSize: 14,
-    color: "#000",
-  },
-  track: {
-    justifyContent: "center",
-  },
-  thumb: {
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 3,
-  },
-});
 
 export default ToggleSwitch;

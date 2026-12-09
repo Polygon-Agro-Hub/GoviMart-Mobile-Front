@@ -24,7 +24,6 @@ const HomeBannerSlider: React.FC<BannerSliderProps> = ({ bannerSlides }) => {
     const slideScrollRef = useRef<ScrollView>(null);
     const [activeSlideIndex, setActiveSlideIndex] = useState(0);
 
-    // Auto-slide banner effect
     useEffect(() => {
         if (bannerSlides.length === 0) return;
         const timer = setInterval(() => {

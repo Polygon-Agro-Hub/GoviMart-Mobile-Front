@@ -143,7 +143,6 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
   const [currentMethod, setCurrentMethod] = useState<"email" | "sms">(
     initialMethod,
   );
-
   const [email, setEmail] = useState("");
   const [phoneCode, setPhoneCode] = useState("+94");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -153,7 +152,6 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
-
   const isEmail = currentMethod === "email";
   const isOverseasSms = !isEmail && !isSriLankanCode(phoneCode);
   const hasInput = isEmail
@@ -508,7 +506,6 @@ const ForgotPasswordInputScreen: React.FC<Props> = ({ navigation, route }) => {
                         <TextInput
                           value={phoneNumber}
                           onChangeText={(text) => {
-                            // digits only, no leading 0, max length per country
                             const clean = cleanPhoneInput(text, phoneCode);
                             setPhoneNumber(clean);
                             if (

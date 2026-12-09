@@ -2194,7 +2194,6 @@ const SignUp: React.FC<SignUpProps> = ({ navigation, route }) => {
             justifyContent: "center",
             alignItems: "center",
           }}
-          // Swallow every touch so nothing underneath can be pressed
           onStartShouldSetResponder={() => true}
         >
           <View

@@ -93,11 +93,8 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
   const [packages, setPackages] = useState<Package[]>([]);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [packageModalVisible, setPackageModalVisible] = useState(false);
-
   const [complaint, setComplaint] = useState<any>(null);
-
   const [complaintLoading, setComplaintLoading] = useState(true);
   const [replyModalVisible, setReplyModalVisible] = useState(false);
 

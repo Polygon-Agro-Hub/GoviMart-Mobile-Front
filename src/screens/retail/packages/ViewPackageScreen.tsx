@@ -23,7 +23,6 @@ import {
 } from "@/store/cartSlice";
 import { RootStackParamList } from "@/types/types";
 import BottomCart from "@/component/common/BottomCart";
-
 import CartToast from "@/component/common/CartToast";
 import ViewCartPopup from "@/component/common/ViewCartPopup";
 import AuthPromptModal from "@/component/common/AuthPromptModal";
@@ -128,32 +127,25 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     cartPackages.reduce((sum, p) => sum + (p.quantity || 1), 0);
 
   const existingPackage = cartPackages.find((p) => p.id === packageId);
-
   const [packageType, setPackageType] = useState<string | null>(null);
   const [endDate, setEndDate] = useState<string | null>(null);
-
   const [packageItems, setPackageItems] = useState<PackageItem[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [quantity, setQuantity] = useState(
     existingPackage ? existingPackage.quantity : 1,
   );
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [authModalVisible, setAuthModalVisible] = useState(false);
-
   const [infoPopup, setInfoPopup] = useState<InfoPopup>(null);
   const [popupHeight, setPopupHeight] = useState(0);
   const [productsCache, setProductsCache] = useState<Record<number, string[]>>(
     {},
   );
   const iconRefs = useRef<Record<number, View | null>>({});
-
   const [viewCartVisible, setViewCartVisible] = useState(
     !!existingPackage || totalCartCount > 0,
   );
-
-  // Live total: price of ONE package x selected quantity
   const totalPrice = price * quantity;
 
   useEffect(() => {
@@ -326,7 +318,6 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         return;
       }
 
-      // Cached: open instantly
       if (productsCache[typeId]) {
         setInfoPopup({
           productTypeId: typeId,
@@ -491,7 +482,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
             }}
           />
 
-          {/* Seasonal Package Section (Only for One Time packages) */}
+          {/* Seasonal Package Section */}
           {showSeasonalSection && (
             <View
               style={{

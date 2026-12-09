@@ -295,14 +295,10 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                 style={{
                                     width: "100%",
                                     borderRadius: 16,
-
                                     backgroundColor: "#FFFFFF",
-
                                     borderWidth: 1,
                                     borderColor: "#DCE2EA",
-
                                     marginBottom: 22,
-
                                     overflow: "hidden",
                                 }}
                             >
@@ -416,10 +412,8 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                 <View
                                     style={{
                                         height: 36,
-
                                         borderTopWidth: 1,
                                         borderTopColor: "#E8EBEF",
-
                                         flexDirection: "row",
                                         alignItems: "center",
                                     }}
@@ -432,7 +426,6 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                         style={{
                                             flex: 1,
                                             height: "100%",
-
                                             flexDirection: "row",
                                             alignItems: "center",
                                             justifyContent: "center",
@@ -474,7 +467,6 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                         style={{
                                             flex: 1,
                                             height: "100%",
-
                                             flexDirection: "row",
                                             alignItems: "center",
                                             justifyContent: "center",
@@ -516,7 +508,6 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                         style={{
                                             flex: 1,
                                             height: "100%",
-
                                             flexDirection: "row",
                                             alignItems: "center",
                                             justifyContent: "center",
@@ -544,8 +535,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                         ))
                     ) : (
                         <View>
-                            <Text style={{ alignSelf: "center", justifyContent: "center", marginTop: "20%" }}>
-                                
+                            <Text style={{ alignSelf: "center", justifyContent: "center", marginTop: "20%" }}>                                
                                     <NoDataFound message={"No saved addresses found"} />
                             </Text>
                         </View>

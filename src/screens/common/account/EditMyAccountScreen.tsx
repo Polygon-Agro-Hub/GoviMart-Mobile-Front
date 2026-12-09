@@ -22,12 +22,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store";
 import { updateUserProfileImage, updateUserProfile } from "@/store/authSlice";
-
 import { RootStackParamList } from "@/types/types";
 import { getSignUpStorageKeys } from "@/screens/common/auth/SignUpOTPScreen";
 import { DropdownField, InputField } from "@/component/common/CustomField";
-
-const defaultUserIcon = require("@/assets/images/auth/user-vector-icon.webp");
 import CustomHeader from "@/component/common/CustomHeader";
 import GlobalSearchModal from "@/component/common/GlobalSearchModal";
 import { AlertModal } from "@/component/common/AlertModal";
@@ -41,6 +38,8 @@ import {
   validatePhone,
 } from "@/utils/phoneValidation";
 import { TITLES } from "@/constants/titles";
+
+const defaultUserIcon = require("@/assets/images/auth/user-vector-icon.webp");
 
 const renderCountryItem = (
   item: any,
@@ -223,7 +222,6 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
     (state: RootState) => (state.auth.userProfile as any)?.docType,
   );
   const [buyerType, setBuyerType] = useState("");
-
   const [title, setTitle] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -256,12 +254,28 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
   const [profileImageError, setProfileImageError] = useState<string | null>(
     null,
   );
-
-  // AlertModal States
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
   const [alertType, setAlertType] = useState<"success" | "error">("error");
+  const [updating, setUpdating] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [originalMobileCode, setOriginalMobileCode] = useState("");
+  const [originalMobileNumber, setOriginalMobileNumber] = useState("");
+  const [originalAccountData, setOriginalAccountData] = useState<{
+    title: string;
+    firstName: string;
+    lastName: string;
+    mobileCode: string;
+    mobileNumber: string;
+    email: string;
+    companyName: string;
+    companyMobileCode: string;
+    companyMobile: string;
+    image: string;
+    nic?: string;
+    docType?: string;
+  } | null>(null);
 
   const showAlert = (
     title: string,
@@ -305,24 +319,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
     return true;
   };
 
-  const [updating, setUpdating] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [originalMobileCode, setOriginalMobileCode] = useState("");
-  const [originalMobileNumber, setOriginalMobileNumber] = useState("");
-  const [originalAccountData, setOriginalAccountData] = useState<{
-    title: string;
-    firstName: string;
-    lastName: string;
-    mobileCode: string;
-    mobileNumber: string;
-    email: string;
-    companyName: string;
-    companyMobileCode: string;
-    companyMobile: string;
-    image: string;
-    nic?: string;
-    docType?: string;
-  } | null>(null);
+
 
   const isWholesale =
     (buyerType || reduxBuyerType || "").toString().trim().toLowerCase() ===

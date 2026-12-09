@@ -59,7 +59,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
   const [isNegativeCreditModalVisible, setIsNegativeCreditModalVisible] =
     useState(false);
   const [refreshing, setRefreshing] = useState(false);
-
   const isCartSyncingRef = React.useRef(false);
   const deletedProductIdsRef = React.useRef<Set<number>>(new Set());
   const deletedPackageIdsRef = React.useRef<Set<number>>(new Set());
@@ -69,7 +68,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
   const productSyncTimersRef = React.useRef<
     Record<number, ReturnType<typeof setTimeout>>
   >({});
-
   const productsRef = React.useRef(products);
   const packagesRef = React.useRef(packages);
   React.useEffect(() => {
@@ -134,7 +132,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
             );
           }
         } else {
-          // For guest / unauthenticated users, check availability of local Redux items
           const productIds = productsRef.current.map((p) => p.id);
           const packageIds = packagesRef.current.map((p) => p.id);
 
@@ -538,11 +535,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
       await Promise.all(promises);
     }
   };
-
-  const hasOneTimePackage = packages.some((p) => {
-    const type = (p.packageType || "").trim().toLowerCase();
-    return type === "one time" || type === "one-time" || type.includes("one");
-  });
 
   const handleCheckout = async () => {
     let resolvedCartId = cartId;

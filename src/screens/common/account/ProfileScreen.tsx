@@ -53,8 +53,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
     useState<boolean>(true);
   const [logoutModalVisible, setLogoutModalVisible] = useState<boolean>(false);
   const [imageError, setImageError] = useState<boolean>(false);
-
-  // Wallet info tooltip
   const [walletInfoVisible, setWalletInfoVisible] = useState<boolean>(false);
   const [labelRowLayout, setLabelRowLayout] = useState({
     x: 0,
@@ -189,7 +187,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
         backgroundColor: "#FFFFFF",
       }}
     >
-      {/* Header */}
 
       <CustomHeader
         title=""

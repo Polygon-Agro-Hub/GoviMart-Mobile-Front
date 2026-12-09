@@ -44,17 +44,14 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   const userProfile = useSelector((state: RootState) => state.auth.userProfile);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-
   const [apiPayment, setApiPayment] = useState<{
     creditPaid: number;
     moneyPaid: number;
     paymentMethod?: string;
   } | null>(null);
-
   const orderContext = route.params?.orderContext;
   const invoiceNo = route.params?.invoiceNumber || "INV-PENDING";
   const passedTotal = route.params?.total;
-
   const [savedCard, setSavedCard] = useState<SavedCard | null>(
     (orderContext as any)?.savedCard || null
   );
@@ -1121,7 +1118,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             </>
           )}
         </View>
-
 
         <View
           style={{

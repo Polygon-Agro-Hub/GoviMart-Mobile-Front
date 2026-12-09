@@ -65,9 +65,7 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
         backgroundColor: "#FFFFFF",
       }}
     >
-
       <CustomHeader title="" showBackButton={true} navigation={navigation} />
-
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -90,7 +88,6 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
           How would you like to receive{"\n"}your order?
         </Text>
 
-
         <Text
           style={{
             textAlign: "center",
@@ -104,7 +101,6 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
           Choose the option that works best for you. You can pick it up from our
           centre or get it delivered to your location.
         </Text>
-
 
         <TouchableOpacity
           activeOpacity={0.85}
@@ -258,7 +254,6 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
           </View>
         </TouchableOpacity>
 
-
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => setDeliveryMethod("delivery")}
@@ -411,7 +406,6 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
             </View>
           </View>
         </TouchableOpacity>
-
 
         <View
           style={{

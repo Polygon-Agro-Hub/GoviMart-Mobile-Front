@@ -82,20 +82,15 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({
             style={{
                 position: "absolute",
                 bottom: Platform.OS === "ios" ? 10 : 10,
-                left: 24, 
-                right: 24, 
-
+                left: 24,
+                right: 24,
                 height: 64,
-
                 backgroundColor: "#000000",
                 borderRadius: 32,
-
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-around",
-
                 paddingHorizontal: 12,
-
                 shadowColor: "#000",
                 shadowOffset: {
                     width: 0,
@@ -103,9 +98,7 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 },
                 shadowOpacity: 0.25,
                 shadowRadius: 8,
-
                 elevation: 6,
-
                 zIndex: 20,
             }}
         >
@@ -116,14 +109,10 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 style={{
                     flexDirection: "row",
                     alignItems: "center",
-
                     paddingHorizontal:
                         activeScreen === "Home" ? 16 : 10,
-
                     paddingVertical: 9,
-
                     borderRadius: 25,
-
                     backgroundColor:
                         activeScreen === "Home"
                             ? "#FFA07A"
@@ -157,13 +146,9 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 style={{
                     flexDirection: "row",
                     alignItems: "center",
-
                     paddingHorizontal: isOrdersActive ? 16 : 10,
-
                     paddingVertical: 9,
-
                     borderRadius: 25,
-
                     backgroundColor: isOrdersActive ? "#FFA07A" : "transparent",
                 }}
             >
@@ -215,14 +200,10 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 style={{
                     flexDirection: "row",
                     alignItems: "center",
-
                     paddingHorizontal:
                         activeScreen === "Notification" ? 16 : 10,
-
                     paddingVertical: 9,
-
                     borderRadius: 25,
-
                     backgroundColor:
                         activeScreen === "Notification"
                             ? "#FFA07A"
@@ -297,14 +278,10 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 style={{
                     flexDirection: "row",
                     alignItems: "center",
-
                     paddingHorizontal:
                         activeScreen === "Profile" ? 16 : 10,
-
                     paddingVertical: 9,
-
                     borderRadius: 25,
-
                     backgroundColor:
                         activeScreen === "Profile"
                             ? "#FFA07A"

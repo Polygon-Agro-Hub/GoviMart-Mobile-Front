@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useMemo } from "react";
-import { View, StyleSheet, ActivityIndicator, StyleProp, ViewStyle } from "react-native";
+import { View, ActivityIndicator, StyleProp, ViewStyle } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 
 export interface MapMarker {
@@ -321,12 +321,25 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
     };
 
     return (
-        <View style={[styles.container, style]}>
+        <View
+            style={[
+                {
+                    flex: 1,
+                    position: "relative",
+                    backgroundColor: "#E2E8F0",
+                    overflow: "hidden",
+                },
+                style,
+            ]}
+        >
             <WebView
                 ref={webViewRef}
                 originWhitelist={["*"]}
                 source={{ html: htmlContent }}
-                style={styles.webview}
+                style={{
+                    flex: 1,
+                    backgroundColor: "transparent",
+                }}
                 javaScriptEnabled={true}
                 domStorageEnabled={true}
                 mixedContentMode="always"
@@ -336,35 +349,23 @@ export const OpenStreetMap: React.FC<OpenStreetMapProps> = ({
                 nestedScrollEnabled={false}
             />
             {!isMapReady && (
-                <View style={styles.loaderContainer}>
+                <View
+                    style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: "#F1F5F9",
+                        justifyContent: "center",
+                        alignItems: "center",
+                    }}
+                >
                     <ActivityIndicator size="small" color={pinColor} />
                 </View>
             )}
         </View>
     );
 };
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        position: "relative",
-        backgroundColor: "#E2E8F0",
-        overflow: "hidden",
-    },
-    webview: {
-        flex: 1,
-        backgroundColor: "transparent",
-    },
-    loaderContainer: {
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: "#F1F5F9",
-        justifyContent: "center",
-        alignItems: "center",
-    },
-});
 
 export default OpenStreetMap;

@@ -267,10 +267,6 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
           )}
         </View>
 
-        {/* ================================================= */}
-        {/* STATUS TIMELINE CARD */}
-        {/* ================================================= */}
-
         <View className="border border-[#DCE2E8] rounded-2xl px-2.5 py-3.5 bg-white relative">
           {/* Connecting line */}
 

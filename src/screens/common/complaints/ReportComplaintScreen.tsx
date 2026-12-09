@@ -49,9 +49,7 @@ interface ComplaintCategory {
 }
 
 const MAX_IMAGES = 6;
-
 const DESC_EXTRA_SPACE = 24;
-
 const ORDER_COMPLAINT_CATEGORY = "complain about my order";
 
 const ReportComplaint: React.FC<ReportComplaintProps> = ({
@@ -65,7 +63,6 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
   const orderId = params.orderId;
   const invoiceNo = params.invoiceNo;
   const isOrderComplaint = !!invoiceNo;
-
   const { width: windowWidth } = useWindowDimensions();
   const CONTAINER_PADDING = 16;
   const IMAGE_GAP = 10;
@@ -89,12 +86,10 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [processingImages, setProcessingImages] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
   const [alertType, setAlertType] = useState<"success" | "error">("error");
-
   const scrollRef = useRef<ScrollView>(null);
   const rootRef = useRef<View>(null);
   const descWrapRef = useRef<View>(null);

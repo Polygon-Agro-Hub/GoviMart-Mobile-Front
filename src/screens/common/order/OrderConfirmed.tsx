@@ -232,10 +232,8 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     null,
   );
   const newTotalRef = useRef<number | null>(null);
-
   const [rawPackagesData, setRawPackagesData] = useState<any[]>([]);
   const [rawItemsData, setRawItemsData] = useState<any[]>([]);
-
   const [deadlinePassed, setDeadlinePassed] = useState<boolean>(
     isPastConfirmDeadline(),
   );
@@ -520,7 +518,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       : 0;
   const hasExtraDue = extraDue >= 0.01;
 
-
   const gatewayAmount = isUnpaidCardOrder
     ? remaining
     : hasExtraDue
@@ -762,7 +759,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       const mktNormal = parsePriceValue(it.marketNormalPrice);
       const mktDiscounted = parsePriceValue(it.marketDiscountedPrice);
 
-      // Same rules as the totals calculation
       const todayNormal =
         mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
       const todayNet =

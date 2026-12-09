@@ -36,7 +36,6 @@ import LoadingPage from "@/component/common/LoadingPage";
 import CustomHeader from "@/component/common/CustomHeader";
 import { PaymentGatewayFactory } from "@/services/payment/payment.factory";
 import { PaymentCheckoutModal } from "@/component/payment/PaymentCheckoutModal";
-
 import {
   parseDateOnly,
   addDays,
@@ -53,7 +52,6 @@ import FloatingAlacartBar from "../../../component/package/flow/FloatingAlacartB
 import ConfirmationStepView from "../../../component/package/flow/ConfirmationStepView";
 import SubmittingModal from "../../../component/package/common/SubmittingModal";
 import ExitConfirmModal from "../../../component/package/common/ExitConfirmModal";
-
 import { useReviewPayment } from "@/hooks/useReviewPayment";
 import { useReviewAvailability } from "@/hooks/useReviewAvailability";
 import { useReviewAlacart } from "@/hooks/useReviewAlacart";
@@ -61,15 +59,11 @@ import { useReviewData } from "@/hooks/useReviewData";
 
 type Props = StackScreenProps<RootStackParamList, "ReviewPackage">;
 
-
-
 const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
   const effectiveOrderId = route.params?.orderId || 3906;
-
   const orderKey = String(effectiveOrderId);
   const routeInvoiceNo = route.params?.invoiceNo;
   const dispatch = useDispatch();
-
   const userProfile = useSelector((state: RootState) => state.auth.userProfile);
   const buyerType = useSelector(
     (state: RootState) => state.auth.userProfile?.buyerType || "Retail",
@@ -108,22 +102,16 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
 
 
   const invoiceNo = reduxInvoiceNo || routeInvoiceNo || "";
-
   const [mode, setMode] = useState<ScreenMode>("overview");
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [showExitModal, setShowExitModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessOverlay, setShowSuccessOverlay] = useState(false);
   const [successInvoiceNo, setSuccessInvoiceNo] = useState<string>("");
-
-
   const [reminderCount, setReminderCount] = useState<number>(1);
 
-
   const REVIEW_END_HOUR = 18;
-
   const pulseAnim = useRef(new Animated.Value(0.3)).current;
-
 
   const steps: FlowStep[] = useMemo(() => {
     const packageSteps: FlowStep[] = packagesMeta.map((pkg) => ({
@@ -135,7 +123,6 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
 
   const currentStep =
     steps[currentStepIndex] || steps[0] || { type: "confirm" as const };
-
 
   const alacart = useReviewAlacart();
 
@@ -168,7 +155,6 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
     setUnavailablePackageIds: availability.setUnavailablePackageIds,
     setReminderCount,
   });
-
 
   const showSuccessMessage = (inv: string) => {
     setSuccessInvoiceNo(inv);
@@ -233,7 +219,6 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
     const currentHour = new Date().getHours();
     return currentHour >= 18 || currentHour < 8;
   }, []);
-
 
   const reminderShiftDays = Math.min(Math.max(reminderCount - 1, 0), 2);
 
@@ -1174,7 +1159,6 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
           setCurrentStepIndex(0);
           setMode("overview");
           dispatch(revertReviewChanges());
-          // fetch happens via useFocusEffect (mode === "overview")
         }}
         onCancel={() => setShowExitModal(false)}
       />

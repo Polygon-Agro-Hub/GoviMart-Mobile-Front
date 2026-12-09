@@ -678,7 +678,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
                     placeholderTextColor="#9CA3AF"
                     value={inputCode}
                     onChangeText={(text) => {
-                      // Always store the code in UPPERCASE
                       setInputCode(text.toUpperCase());
                       if (errorMessage) setErrorMessage(null);
                     }}

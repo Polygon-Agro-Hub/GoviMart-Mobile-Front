@@ -68,8 +68,8 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
     savedCard?.cardHolder && savedCard.cardHolder !== "Cardholder"
       ? savedCard.cardHolder
       : userProfile?.firstName
-      ? `${userProfile.firstName} ${userProfile.lastName || ""}`.trim()
-      : "Samantha Kularathna";
+        ? `${userProfile.firstName} ${userProfile.lastName || ""}`.trim()
+        : "Samantha Kularathna";
 
   const cardLast4 = savedCard?.last4 || "4821";
   const expiryMonth = savedCard?.expiryMonth || "08";
@@ -90,8 +90,8 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
       const couponCartTotal = Math.max(
         0,
         (orderContext?.packageTotal || 0) +
-          (orderContext?.productTotal || 0) -
-          (orderContext?.discount || 0)
+        (orderContext?.productTotal || 0) -
+        (orderContext?.discount || 0)
       );
       const res = await orderService.checkCoupon({
         coupon: payload.checkoutDetails.couponCode,
@@ -110,7 +110,7 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
         Alert.alert(
           "Coupon Unavailable",
           res.data?.message ||
-            "The coupon has already reached its maximum number of uses.",
+          "The coupon has already reached its maximum number of uses.",
           [{ text: "OK", onPress: () => navigation.goBack() }]
         );
         return false;
@@ -120,7 +120,7 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
       Alert.alert(
         "Coupon Unavailable",
         couponErr?.response?.data?.message ||
-          "The coupon has already reached its maximum number of uses.",
+        "The coupon has already reached its maximum number of uses.",
         [{ text: "OK", onPress: () => navigation.goBack() }]
       );
       return false;
@@ -145,8 +145,8 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
         flowType === "review_package"
           ? `Polygon Package Order Payment - ${invoiceNumber || ""}`
           : flowType === "order_confirmation"
-          ? `Polygon Order Price Difference - ${invoiceNumber || ""}`
-          : "Polygon Order Payment";
+            ? `Polygon Order Price Difference - ${invoiceNumber || ""}`
+            : "Polygon Order Payment";
 
       const targetOrderId =
         reviewPayload?.processOrderId ||
@@ -280,8 +280,8 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
         Alert.alert(
           "Payment Failed",
           err?.response?.data?.message ||
-            err?.message ||
-            "Unable to process payment with saved card. You can try with another card.",
+          err?.message ||
+          "Unable to process payment with saved card. You can try with another card.",
           [
             { text: "Cancel", style: "cancel" },
             {
@@ -312,8 +312,8 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
         flowType === "review_package"
           ? `Polygon Package Order Payment - ${invoiceNumber || ""}`
           : flowType === "order_confirmation"
-          ? `Polygon Order Price Difference - ${invoiceNumber || ""}`
-          : "Polygon Order Payment";
+            ? `Polygon Order Price Difference - ${invoiceNumber || ""}`
+            : "Polygon Order Payment";
 
       const targetOrderId =
         reviewPayload?.processOrderId ||
@@ -337,8 +337,8 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
       Alert.alert(
         "Gateway Error",
         err?.response?.data?.message ||
-          err?.message ||
-          "Could not launch card payment sheet. Please try again."
+        err?.message ||
+        "Could not launch card payment sheet. Please try again."
       );
     } finally {
       setSubmitting(false);
@@ -456,8 +456,8 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
       Alert.alert(
         "Order Creation Notice",
         err?.response?.data?.message ||
-          err?.message ||
-          "Payment was received, but order finalization encountered a delay. Please check Order History."
+        err?.message ||
+        "Payment was received, but order finalization encountered a delay. Please check Order History."
       );
     }
   };
@@ -475,7 +475,7 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
         } else if (payment.failure?.reason) {
           failureReason = payment.failure.reason;
         }
-      } catch {}
+      } catch { }
     }
 
     if (failureReason) {
@@ -489,12 +489,12 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       {/* ─── HEADER ──────────────────────────────────────────────────────── */}
-     
-       <CustomHeader
+
+      <CustomHeader
         navigation={navigation}
-        title= {flowType === "review_package" || flowType === "order_confirmation"
-            ? "Confirm Order Payment"
-            : "Place My Order"}
+        title={flowType === "review_package" || flowType === "order_confirmation"
+          ? "Confirm Order Payment"
+          : "Place My Order"}
         showBackButton={true}
         onBackPress={() => navigation.goBack()}
       />
@@ -828,13 +828,11 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
             flexDirection: "row",
             justifyContent: "center",
             alignItems: "center",
-             shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-
-    // Android shadow
-    elevation: 6,
+            shadowColor: "#000000",
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.15,
+            shadowRadius: 8,
+            elevation: 6,
           }}
         >
           {submitting && submittingType === "another" ? (

@@ -83,13 +83,17 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
   const [alertType, setAlertType] = useState<"error" | "success">("error");
 
   const inputRef = useRef<TextInput>(null);
-
   const resendLockRef = useRef(false);
   const verifyLockRef = useRef(false);
   const verifiedRef = useRef(false);
   const autoSubmittedRef = useRef<string>("");
   const lastUsedClipboardRef = useRef<string>("");
   const appStateRef = useRef(AppState.currentState);
+    const scrollRef = useRef<ScrollView>(null);
+  const rootRef = useRef<View>(null);
+  const verifyWrapRef = useRef<View>(null);
+  const scrollYRef = useRef(0);
+  const keyboardTopRef = useRef(0);
 
   const checkClipboardForOtp = useCallback(async () => {
     try {
@@ -158,11 +162,7 @@ const ForgotPasswordOTPScreen: React.FC<Props> = ({ route, navigation }) => {
     return () => sub.remove();
   }, [checkClipboardForOtp, isRateLimited, isVerifying]);
 
-  const scrollRef = useRef<ScrollView>(null);
-  const rootRef = useRef<View>(null);
-  const verifyWrapRef = useRef<View>(null);
-  const scrollYRef = useRef(0);
-  const keyboardTopRef = useRef(0);
+
 
   const ensureVisible = useCallback(() => {
     verifyWrapRef.current?.measureInWindow((_x, y, _w, h) => {

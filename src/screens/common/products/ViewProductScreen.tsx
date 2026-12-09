@@ -119,27 +119,20 @@ const ViewProduct: React.FC<Props> = ({ navigation, route }) => {
   const minQuantity = toUnit(kgStartValue, unit);
   const maxQuantity = kgMaxQuantity != null ? toUnit(kgMaxQuantity, unit) : null;
   const stepSize = toUnit(kgChangeBy, unit);
-
-  // ---------- LIVE VALUES (update with quantity) ----------
   const currentKg = toKg(quantity, unit);
-
   const currentWeightDisplay = `${quantity} ${unit}`;
   const currentEffectivePrice = effectiveUnitPrice * currentKg;
-
   const formattedCurrentPrice = formatPrice(currentEffectivePrice);
-
   const comPrice = product?.comPrice != null ? Number(product.comPrice) : null;
   const discountedPrice =
     product?.discountedPrice != null
       ? Number(product.discountedPrice)
       : Number(product?.normalPrice) || 0;
 
-
   const discountSaving =
     comPrice != null && discountedPrice != null && comPrice > discountedPrice
       ? (comPrice - discountedPrice) * currentKg
       : null;
-
 
   const showCartMessage = (message: string) => {
     setToastMessage(message);

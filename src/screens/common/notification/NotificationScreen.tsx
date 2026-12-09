@@ -196,7 +196,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
     (state: RootState) => state.auth.userProfile?.buyerType || "Retail",
   );
   const isRetail = buyerType.toLowerCase() === "retail";
-
   const [notifications, setNotifications] = useState<UiNotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -483,7 +482,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        // Only check isFinalized (0 = can review, 1 = already finalized)
         if (item.isFinalized) {
           showAlert(
             "Already Finalized!",
@@ -565,7 +563,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           );
           return;
         }
-        // ─────────────────────────────
 
         if (item.isPaid) {
           showAlert(
@@ -1004,7 +1001,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           onScroll={({ nativeEvent }) => {
             if (isCloseToBottom(nativeEvent)) loadMore();
           }}
-          // If the loaded content doesn't fill the screen, load the next page
           onContentSizeChange={(_w, h) => {
             if (hasMore && h < listHeightRef.current) loadMore();
           }}

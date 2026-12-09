@@ -1,5 +1,5 @@
 import React from "react";
-import { TouchableOpacity, StyleSheet, StyleProp, ViewStyle } from "react-native";
+import { TouchableOpacity, StyleProp, ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 interface AddButtonProps {
@@ -26,8 +26,17 @@ const AddButton: React.FC<AddButtonProps> = ({
       activeOpacity={0.85}
       onPress={onPress}
       style={[
-        styles.button,
         {
+          position: "absolute",
+          bottom: 24,
+          right: 20,
+          justifyContent: "center",
+          alignItems: "center",
+          elevation: 6,
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.25,
+          shadowRadius: 4,
           width: size,
           height: size,
           borderRadius: size / 2,
@@ -40,20 +49,5 @@ const AddButton: React.FC<AddButtonProps> = ({
     </TouchableOpacity>
   );
 };
-
-const styles = StyleSheet.create({
-  button: {
-    position: "absolute",
-    bottom: 24,
-    right: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    elevation: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-  },
-});
 
 export default AddButton;

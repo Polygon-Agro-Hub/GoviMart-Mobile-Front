@@ -472,7 +472,6 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
           pushNotificationService.registerPushToken().catch(() => { });
         }
 
-        // Fetch this logged-in user's cart from backend
         try {
           const dbCartRes = await cartService.getUserCart();
           if (dbCartRes.data?.status && dbCartRes.data?.data) {
@@ -691,7 +690,6 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
                 <TextInput
                   value={identifier}
                   onChangeText={(text) => {
-                    // Strips "+", spaces and hyphens for phone numbers
                     const clean = normalizeIdentifier(text);
                     setIdentifier(clean);
                     if (identifierError) {

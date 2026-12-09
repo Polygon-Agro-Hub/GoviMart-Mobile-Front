@@ -145,15 +145,12 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
     }, [navigation, redirectTo]),
   );
 
-  // ---------- Form state ----------
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
-
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -161,8 +158,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
     currentPassword.trim() !== "" &&
     newPassword.trim() !== "" &&
     confirmNewPassword.trim() !== "";
-
-  // AlertModal states
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");

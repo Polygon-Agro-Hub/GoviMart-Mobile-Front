@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { View, Text, StyleSheet, Animated } from "react-native";
+import { View, Text, Animated } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useIsConnectionUnstable } from "@/services/network/connectionStatus.service";
 
@@ -78,8 +78,14 @@ export const UnstableConnectionBanner: React.FC<UnstableConnectionBannerProps> =
   return (
     <Animated.View
       style={[
-        styles.wrapper,
         {
+          width: "100%",
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+          paddingHorizontal: 16,
+          paddingTop: 3,
+          paddingBottom: 5,
           maxHeight,
           opacity: anim,
           transform: [{ translateY }],
@@ -87,55 +93,43 @@ export const UnstableConnectionBanner: React.FC<UnstableConnectionBannerProps> =
         style,
       ]}
     >
-      <View style={styles.pillContainer}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: "#181D24",
+          borderRadius: 9999,
+          paddingHorizontal: 15,
+          paddingVertical: 8,
+          maxWidth: "100%",
+        }}
+      >
         {/* Blinking Warning Icon Only */}
         <Animated.View style={{ opacity: iconOpacity }}>
           <Ionicons
             name="warning"
             size={16}
             color="#FF9A00"
-            style={styles.icon}
+            style={{ marginRight: 8 }}
           />
         </Animated.View>
 
         {/* Refined clean text */}
-        <Text style={styles.text} numberOfLines={1}>
+        <Text
+          style={{
+            color: "#FFFFFF",
+            fontSize: 12.2,
+            fontWeight: "600",
+            letterSpacing: 0.1,
+          }}
+          numberOfLines={1}
+        >
           {message}
         </Text>
       </View>
     </Animated.View>
   );
 };
-
-const styles = StyleSheet.create({
-  wrapper: {
-    width: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-    paddingHorizontal: 16,
-    paddingTop: 3,
-    paddingBottom: 5,
-  },
-  pillContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#181D24",
-    borderRadius: 9999,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    maxWidth: "100%",
-  },
-  icon: {
-    marginRight: 8,
-  },
-  text: {
-    color: "#FFFFFF",
-    fontSize: 12.2,
-    fontWeight: "600",
-    letterSpacing: 0.1,
-  },
-});
 
 export default UnstableConnectionBanner;

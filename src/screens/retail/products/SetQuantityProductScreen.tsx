@@ -33,8 +33,6 @@ const AVATAR_SIZE = 80;
 const AVATAR_GAP = 16;
 const TEXT_MAX_WIDTH = 170;
 
-
-
 const ProductAvatar: React.FC<{ product: ProductInfo }> = ({ product }) => (
   <View
     className="rounded-full bg-[#F5F5F5] items-center justify-center overflow-hidden"
@@ -58,7 +56,6 @@ const ProductRow: React.FC<{
   price: string;
 }> = ({ product, subtitle, price }) => {
   const { width: screenWidth } = useWindowDimensions();
-
 
   const textWidth = Math.min(
     TEXT_MAX_WIDTH,
@@ -120,14 +117,10 @@ const formatPrice = (value: number | string) =>
 
 const formatQty = (qtyKg: number) => `${parseFloat(String(qtyKg))} kg`;
 
-
-
 const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
   const rawFrom = route.params?.fromProduct;
   const rawTo = route.params?.toProduct;
   const stepIndex = route.params?.stepIndex ?? 0;
-
-
   const paymentMethod: string = String(route.params?.paymentMethod || "")
     .trim()
     .toLowerCase();

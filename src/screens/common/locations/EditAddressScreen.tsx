@@ -145,13 +145,10 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
   const [allCities, setAllCities] = useState<CityResult[]>([]);
   const [loadingCities, setLoadingCities] = useState(false);
   const [saving, setSaving] = useState(false);
-
   const [cityLocked, setCityLocked] = useState(false);
   const [loadingEligibility, setLoadingEligibility] = useState(true);
-
   const titleOptions = ["Mr", "Mrs", "Ms", "Rev"];
   const buildingTypes = ["House", "Apartment"];
-
   const [saveAddressAsError, setSaveAddressAsError] = useState("");
   const [titleError, setTitleError] = useState("");
   const [billingNameError, setBillingNameError] = useState("");
@@ -264,7 +261,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
     }, [])
   );
 
-  // String Helpers
   const stripLeadingSpace = (text: string) => text.replace(/^\s+/, "");
 
   const capitalizeWords = (text: string) =>
@@ -275,7 +271,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
     return /^0\d{9}$/.test(clean);
   };
 
-  // Field Level Blur & Change Handlers
   const handleRequiredFieldBlur = (
     value: string,
     setError: (msg: string) => void,
@@ -669,7 +664,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
     </View>
   );
 
-  // UPDATE BUTTON HANDLER
   const handleUpdateAddress = async () => {
     let hasError = false;
     let alertTitle = "Required";
@@ -986,7 +980,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
           error={saveAddressAsError}
         />
 
-        {/* TITLE + BILLING NAME */}
         <View style={{ flexDirection: "row", gap: 5, width: "100%", overflow: "hidden" }}>
           {/* TITLE */}
           <View style={{ flex: 0.65, minWidth: 0 }}>
@@ -1128,7 +1121,7 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
           error={mobileNumber2Error}
         />
 
-        {/* BUILDING TYPE (Only for non-wholesale users) */}
+        {/* BUILDING TYPE  */}
         {!isWholesale && (
           <View style={{ marginBottom: buildingTypeError ? 4 : 12 }}>
             <TouchableOpacity

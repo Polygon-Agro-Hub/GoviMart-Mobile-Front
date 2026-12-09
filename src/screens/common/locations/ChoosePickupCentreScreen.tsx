@@ -1,4 +1,4 @@
-import React, { useState, useEffect} from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -65,11 +65,9 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
   const [selectedCity, setSelectedCity] = useState("");
   const [loading, setLoading] = useState(true);
   const [pickupCentres, setPickupCentres] = useState<PickupCentre[]>([]);
-
   const [selectedCentre, setSelectedCentre] = useState<PickupCentre | null>(
     null,
   );
-
   const userProfile = useSelector((state: RootState) => state.auth.userProfile);
 
   useEffect(() => {
@@ -339,7 +337,7 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
               borderRadius: 16,
               padding: 16,
               flexDirection: "row",
-              alignItems: "center", 
+              alignItems: "center",
             }}
           >
             {/* Map Pin Icon Circle — Vertically Centered */}
@@ -424,7 +422,7 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
           style={{
             height: 52,
             borderRadius: 26,
-            backgroundColor: selectedCentre ? "#000000" : "#8799A3", 
+            backgroundColor: selectedCentre ? "#000000" : "#8799A3",
             justifyContent: "center",
             alignItems: "center",
             shadowColor: "#000",

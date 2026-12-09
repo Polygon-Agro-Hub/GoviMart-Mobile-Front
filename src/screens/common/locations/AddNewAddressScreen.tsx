@@ -113,17 +113,13 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
   const [allCities, setAllCities] = useState<CityResult[]>([]);
   const [loadingCities, setLoadingCities] = useState(false);
   const [saving, setSaving] = useState(false);
-
   const [hasDeliveredOrder, setHasDeliveredOrder] = useState<boolean | null>(
     null,
   );
   const [cityLocked, setCityLocked] = useState(false);
   const [loadingEligibility, setLoadingEligibility] = useState(true);
-
   const titleOptions = ["Mr", "Mrs", "Ms", "Rev"];
   const buildingTypes = ["House", "Apartment"];
-
-  // Error States
   const [saveAddressAsError, setSaveAddressAsError] = useState("");
   const [titleError, setTitleError] = useState("");
   const [billingNameError, setBillingNameError] = useState("");

@@ -41,7 +41,6 @@ const normalizeToKg = (product: ProductType): NormalizedProduct => {
       ? parseFloat(String(product.changeby))
       : rawStartValue;
 
-
   const qtyKg =
     rawStartValue > 10
       ? Number((rawStartValue / 1000).toFixed(3))
@@ -52,11 +51,7 @@ const normalizeToKg = (product: ProductType): NormalizedProduct => {
       : Number(rawChangeBy.toFixed(3));
 
   const perKgPrice = parseFloat(String((product as any).pkgBasePrice || "0")) || 0;
-
-
   const totalPrice = Number((perKgPrice * qtyKg).toFixed(2));
-
-
   const weightDisplay = `${qtyKg} kg`;
 
   return {

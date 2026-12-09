@@ -49,15 +49,12 @@ type AlaCarteItem = {
   originalPrice?: number;
 };
 
-
 const EXTRA_SPACE = 100;
-
 
 const getPackageUnitPrice = (pkg: PackageItem): number =>
   Number(pkg.productPrice ?? pkg.unitPrice ?? 0) +
   Number(pkg.packingFee ?? 0) +
   Number(pkg.serviceFee ?? 0);
-
 
 const groupPackages = (list: PackageItem[]): PackageItem[] => {
   const map = new Map<string, PackageItem>();
@@ -138,8 +135,6 @@ const SummaryRow: React.FC<{
   </View>
 );
 
-
-
 const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   navigation,
   route,
@@ -164,16 +159,13 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     isPickup: passedIsPickup,
   } = (route.params || {}) as any;
 
-
   const hasAlaCarte = Boolean(
     passedHasAlaCarte ||
     passedHasAlacart ||
     (passedAlaCarte && passedAlaCarte.length > 0),
   );
 
-
   const serviceFee = Number(passedServiceFee ?? 0);
-
   const couponDiscount = Number(passedCouponDiscount ?? 0);
   const isPickup = Boolean(passedIsPickup);
   const isFreeDeliveryCoupon = Boolean(passedIsFreeDeliveryCoupon);
@@ -262,7 +254,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   const [loading, setLoading] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");

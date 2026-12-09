@@ -33,7 +33,7 @@ const Splash: React.FC = () => {
           const loginTime = parseInt(loginTimeStr, 10);
           const currentTime = Date.now();
           const elapsed = currentTime - loginTime;
-          const sessionDurationMs = 30 * 24 * 60 * 60 * 1000; // 30 days (matches 30d access token)
+          const sessionDurationMs = 30 * 24 * 60 * 60 * 1000;
 
           // If within the 30-day session window, automatically log in
           if (elapsed < sessionDurationMs) {

@@ -22,10 +22,7 @@ import orderService from "@/services/order/order.service";
 import { AlertModal } from "@/component/common/AlertModal";
 import LoadingPage from "@/component/common/LoadingPage";
 
-
 type Props = StackScreenProps<RootStackParamList, "OrderCancelConfirmation">;
-
-
 
 type PackageItem = {
   id: string;
@@ -49,17 +46,12 @@ type AlaCarteItem = {
   originalPrice?: number;
 };
 
-
-
-
 const EXTRA_SPACE = 100;
-
 
 const getPackageUnitPrice = (pkg: PackageItem): number =>
   Number(pkg.productPrice ?? pkg.unitPrice ?? 0) +
   Number(pkg.packingFee ?? 0) +
   Number(pkg.serviceFee ?? 0);
-
 
 const groupPackages = (list: PackageItem[]): PackageItem[] => {
   const map = new Map<string, PackageItem>();
@@ -77,7 +69,6 @@ const groupPackages = (list: PackageItem[]): PackageItem[] => {
   });
   return Array.from(map.values());
 };
-
 
 const formatPrice = (value: number | string | null | undefined): string => {
   const num = Number(value ?? 0);
@@ -111,7 +102,6 @@ const SectionCard: React.FC<{ title: string; children: React.ReactNode }> = ({
   </View>
 );
 
-
 const SummaryRow: React.FC<{
   label: string;
   value: string;
@@ -140,8 +130,6 @@ const SummaryRow: React.FC<{
     </Text>
   </View>
 );
-
-
 
 const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const {
@@ -175,8 +163,6 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
   // DASH service fee (only passed for orderApp = "Dash")
   const serviceFee = Number(passedServiceFee ?? 0);
-
-  // Coupon / delivery details passed from the review screen
   const couponDiscount = Number(passedCouponDiscount ?? 0);
   const isPickup = Boolean(passedIsPickup);
   const isFreeDeliveryCoupon = Boolean(passedIsFreeDeliveryCoupon);
@@ -194,11 +180,7 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
         : [],
     [passedPackages],
   );
-
-
   const [alaCarteItems, setAlaCarteItems] = useState<AlaCarteItem[]>([]);
-
-
   const [alaCarteLoading, setAlaCarteLoading] = useState<boolean>(
     hasAlaCarte && Boolean(orderId),
   );
@@ -270,7 +252,6 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const [loading, setLoading] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
@@ -286,14 +267,12 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
     }
   };
 
-
   const scrollRef = useRef<ScrollView>(null);
   const rootRef = useRef<View>(null);
   const scrollYRef = useRef(0);
   const keyboardOpenRef = useRef(false);
   const confirmWrapRef = useRef<View>(null);
   const scrollWrapRef = useRef<View>(null);
-
 
   const ensureVisible = useCallback(() => {
 
@@ -312,7 +291,6 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
     });
   }, []);
 
-
   useEffect(() => {
     const showSub = Keyboard.addListener("keyboardDidShow", (e) => {
       keyboardOpenRef.current = true;
@@ -324,7 +302,6 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
           setKeyboardHeight(Math.max(0, ry + rh - kbTop));
         });
       }, 100);
-      // wait for the layout to shrink, then scroll
       setTimeout(ensureVisible, 300);
     });
     const hideSub = Keyboard.addListener("keyboardDidHide", () => {
@@ -344,7 +321,6 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
     [confirmText],
   );
 
-
   const packagesCount = packages.reduce(
     (sum, p) => sum + (Number(p.qty) || 0),
     0,
@@ -356,8 +332,6 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
   );
   const alaCarteTotal = alaCarteItems.reduce((sum, i) => sum + i.price, 0);
 
-  // Order total = packages + ala carte - coupon + delivery fee (0 when a
-  // free-delivery coupon is applied) + DASH service fee
   const calculatedOrderTotal = Math.max(
     0,
     packagesTotal +
@@ -367,41 +341,33 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
     serviceFee,
   );
 
-
   const processOrderTotal =
     packagesTotal + alaCarteTotal > 0
       ? calculatedOrderTotal
       : Number(passedProcessOrderTotal ?? passedTotalPaid ?? 0);
 
-
-
   const method = (paymentMethod || "").toLowerCase();
-
 
   const totalPaidCredit = Math.min(
     Number(passedTotalPaidCredit ?? 0),
     processOrderTotal,
   );
 
-
   const remainingAfterCredit = Math.max(0, processOrderTotal - totalPaidCredit);
-
 
   const isFullyPaidByCredit =
     processOrderTotal > 0 && remainingAfterCredit === 0;
-
 
   const totalPaidCard = isFullyPaidByCredit
     ? 0
     : Math.min(Number(passedTotalPaidCard ?? 0), remainingAfterCredit);
 
 
-  const totalCardDue = isFullyPaidByCredit
+ const totalCardDue = isFullyPaidByCredit
     ? 0
     : method === "card"
       ? Math.max(0, remainingAfterCredit - totalPaidCard)
       : 0;
-
 
   const totalCashDue = isFullyPaidByCredit
     ? 0

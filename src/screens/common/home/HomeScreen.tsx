@@ -256,21 +256,17 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [longNameMap, setLongNameMap] = useState<Record<string, boolean>>({});
-
   const scrollRef = useRef<ScrollView>(null);
   const searchBarY = useRef(0);
   const [searchStuck, setSearchStuck] = useState(false);
-
   const handleScroll = useCallback((e: any) => {
     const y = e.nativeEvent.contentOffset.y;
     const stuck = searchBarY.current > 0 && y >= searchBarY.current - 1;
     setSearchStuck((prev) => (prev === stuck ? prev : stuck));
   }, []);
-
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const [expandedItemId, setExpandedItemId] = useState<number | null>(null);
   const [addingItemId, setAddingItemId] = useState<number | null>(null);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);

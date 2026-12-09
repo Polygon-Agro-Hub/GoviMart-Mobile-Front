@@ -104,7 +104,6 @@ const formatScheduleTime = (raw: any): string | null => {
 const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
   const orderId = route.params?.orderId;
   const userProfile = useSelector((state: RootState) => state.auth?.userProfile);
-
   const [order, setOrder] = useState<any>(null);
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
 
@@ -157,7 +156,7 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
       (a, i) => a + (i.todayNormalPrice ?? i.todayPrice ?? i.price),
       0,
     );
-    // net = current effective price
+
     const itemsNet = cartItems.reduce(
       (a, i) => a + (i.todayPrice ?? i.price),
       0,
@@ -522,7 +521,6 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
           order?.returnReason ||
           "Customer did not picked up the order during the day.";
 
-        // Scheduled pickup date + time from the order itself
         const pickupReturnTime =
           scheduleDateLabel !== "N/A"
             ? `${scheduleDateLabel}, ${scheduleTimeLabel}`
@@ -1489,13 +1487,6 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
           const isOrderReturned =
             status === "Return" || status === "Return Received";
 
-          // ─── CARD PAYMENT BREAKDOWN ───────────────────────────────────────
-          // "Paid with Card" = money REALLY received by card.
-          // "Pay with Card"  = card amount still to be paid, e.g. a product
-          //                    price increased on an order that was already
-          //                    fully paid by credit. isPaid can be 1 only
-          //                    because credit covered the old total, so it
-          //                    must never make the extra amount "paid".
           const cardPaidAmount = isOrderReturned
             ? isCardOrder
               ? Math.max(0, orderFullTotal - creditPaid)

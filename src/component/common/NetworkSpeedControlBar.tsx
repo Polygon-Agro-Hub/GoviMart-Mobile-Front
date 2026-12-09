@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   Animated,
-  StyleSheet,
   ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -25,7 +24,6 @@ const NetworkSpeedControlBar: React.FC = () => {
     networkSimulator.getActiveRequestsCount()
   );
   const [isCollapsed, setIsCollapsed] = useState(false);
-
   const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -73,67 +71,174 @@ const NetworkSpeedControlBar: React.FC = () => {
 
   if (isCollapsed) {
     return (
-      <View style={styles.collapsedContainer}>
+      <View
+        style={{
+          alignItems: "flex-end",
+          marginHorizontal: 16,
+          marginTop: 4,
+          marginBottom: 4,
+        }}
+      >
         <TouchableOpacity
           activeOpacity={0.8}
-          style={styles.collapsedPill}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            backgroundColor: "#FFFFFF",
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: "#E5E7EB",
+            shadowColor: "#000",
+            shadowOpacity: 0.04,
+            shadowRadius: 3,
+            elevation: 2,
+            gap: 6,
+          }}
           onPress={() => setIsCollapsed(false)}
         >
           <View
-            style={[
-              styles.statusDot,
-              {
-                backgroundColor:
-                  currentProfile.id === "normal"
-                    ? "#10B981"
-                    : currentProfile.id === "offline"
-                      ? "#EF4444"
-                      : "#F59E0B",
-              },
-            ]}
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor:
+                currentProfile.id === "normal"
+                  ? "#10B981"
+                  : currentProfile.id === "offline"
+                    ? "#EF4444"
+                    : "#F59E0B",
+            }}
           />
-          <Text style={styles.collapsedText}>
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: "600",
+              color: "#374151",
+            }}
+          >
             Net: {currentProfile.shortLabel}
           </Text>
           {activeRequests > 0 && (
-            <View style={styles.activeBadge}>
-              <Text style={styles.activeBadgeText}>{activeRequests}</Text>
+            <View
+              style={{
+                backgroundColor: "#F59E0B",
+                borderRadius: 10,
+                paddingHorizontal: 5,
+                paddingVertical: 1,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 9,
+                  fontWeight: "700",
+                  color: "#FFFFFF",
+                }}
+              >
+                {activeRequests}
+              </Text>
             </View>
           )}
-          <Ionicons name="chevron-down" size={14} color="#6B7280" style={{ marginLeft: 4 }} />
+          <Ionicons
+            name="chevron-down"
+            size={14}
+            color="#6B7280"
+            style={{ marginLeft: 4 }}
+          />
         </TouchableOpacity>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View
+      style={{
+        marginHorizontal: 16,
+        marginTop: 8,
+        marginBottom: 8,
+        backgroundColor: "#FFFFFF",
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+        padding: 10,
+        shadowColor: "#000",
+        shadowOpacity: 0.05,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 3,
+      }}
+    >
       {/* Header Row */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerTitleWrap}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: 8,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+          }}
+        >
           <View
-            style={[
-              styles.statusDot,
-              {
-                backgroundColor:
-                  currentProfile.id === "normal"
-                    ? "#10B981"
-                    : currentProfile.id === "offline"
-                      ? "#EF4444"
-                      : "#F59E0B",
-              },
-            ]}
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor:
+                currentProfile.id === "normal"
+                  ? "#10B981"
+                  : currentProfile.id === "offline"
+                    ? "#EF4444"
+                    : "#F59E0B",
+            }}
           />
-          <Text style={styles.headerTitle}>Network Speed Control</Text>
-          <Text style={styles.headerSubtitle}>(Global Simulation)</Text>
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: "700",
+              color: "#111827",
+            }}
+          >
+            Network Speed Control
+          </Text>
+          <Text
+            style={{
+              fontSize: 10,
+              color: "#9CA3AF",
+            }}
+          >
+            (Global Simulation)
+          </Text>
         </View>
 
         <TouchableOpacity
           onPress={() => setIsCollapsed(true)}
-          style={styles.collapseBtn}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 2,
+            paddingHorizontal: 6,
+            paddingVertical: 2,
+            borderRadius: 6,
+            backgroundColor: "#F3F4F6",
+          }}
           activeOpacity={0.7}
         >
-          <Text style={styles.collapseBtnText}>Hide</Text>
+          <Text
+            style={{
+              fontSize: 11,
+              color: "#4B5563",
+              fontWeight: "600",
+            }}
+          >
+            Hide
+          </Text>
           <Ionicons name="chevron-up" size={14} color="#6B7280" />
         </TouchableOpacity>
       </View>
@@ -142,7 +247,11 @@ const NetworkSpeedControlBar: React.FC = () => {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.buttonsRow}
+        contentContainerStyle={{
+          flexDirection: "row",
+          gap: 6,
+          paddingVertical: 2,
+        }}
       >
         {(Object.keys(NETWORK_PROFILES) as NetworkProfileId[]).map((key) => {
           const profile = NETWORK_PROFILES[key];
@@ -152,16 +261,21 @@ const NetworkSpeedControlBar: React.FC = () => {
               key={key}
               activeOpacity={0.8}
               onPress={() => selectProfile(key)}
-              style={[
-                styles.profileButton,
-                isSelected && styles.profileButtonActive,
-              ]}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 8,
+                backgroundColor: isSelected ? "#111827" : "#F3F4F6",
+                borderWidth: 1,
+                borderColor: isSelected ? "#111827" : "#E5E7EB",
+              }}
             >
               <Text
-                style={[
-                  styles.profileButtonText,
-                  isSelected && styles.profileButtonTextActive,
-                ]}
+                style={{
+                  fontSize: 11,
+                  fontWeight: "600",
+                  color: isSelected ? "#FFFFFF" : "#4B5563",
+                }}
               >
                 {profile.shortLabel}
               </Text>
@@ -171,192 +285,76 @@ const NetworkSpeedControlBar: React.FC = () => {
       </ScrollView>
 
       {/* Description & Status Text */}
-      <View style={styles.statusRow}>
-        <Text style={styles.descriptionText} numberOfLines={1}>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginTop: 6,
+          marginBottom: 4,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 10,
+            color: "#6B7280",
+            flex: 1,
+          }}
+          numberOfLines={1}
+        >
           {currentProfile.description}
         </Text>
         {activeRequests > 0 ? (
-          <Text style={styles.requestCountText}>
+          <Text
+            style={{
+              fontSize: 10,
+              fontWeight: "700",
+              color: "#D97706",
+              marginLeft: 6,
+            }}
+          >
             Active: {activeRequests} call{activeRequests > 1 ? "s" : ""}
           </Text>
         ) : (
-          <Text style={styles.idleText}>Idle</Text>
+          <Text
+            style={{
+              fontSize: 10,
+              color: "#9CA3AF",
+              marginLeft: 6,
+            }}
+          >
+            Idle
+          </Text>
         )}
       </View>
 
       {/* Live Animated Progress Bar */}
-      <View style={styles.progressBarTrack}>
+      <View
+        style={{
+          height: 3,
+          backgroundColor: "#F3F4F6",
+          borderRadius: 2,
+          overflow: "hidden",
+          marginTop: 2,
+        }}
+      >
         <Animated.View
-          style={[
-            styles.progressBarFill,
-            {
-              width: progressWidth,
-              backgroundColor:
-                currentProfile.id === "normal"
-                  ? "#10B981"
-                  : currentProfile.id === "offline"
-                    ? "#EF4444"
-                    : "#F59E0B",
-              opacity: activeRequests > 0 ? 1 : 0,
-            },
-          ]}
+          style={{
+            height: "100%",
+            borderRadius: 2,
+            width: progressWidth,
+            backgroundColor:
+              currentProfile.id === "normal"
+                ? "#10B981"
+                : currentProfile.id === "offline"
+                  ? "#EF4444"
+                  : "#F59E0B",
+            opacity: activeRequests > 0 ? 1 : 0,
+          }}
         />
       </View>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 8,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    padding: 10,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  headerTitleWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  headerTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#111827",
-  },
-  headerSubtitle: {
-    fontSize: 10,
-    color: "#9CA3AF",
-  },
-  collapseBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: "#F3F4F6",
-  },
-  collapseBtnText: {
-    fontSize: 11,
-    color: "#4B5563",
-    fontWeight: "600",
-  },
-  buttonsRow: {
-    flexDirection: "row",
-    gap: 6,
-    paddingVertical: 2,
-  },
-  profileButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: "#F3F4F6",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-  },
-  profileButtonActive: {
-    backgroundColor: "#111827",
-    borderColor: "#111827",
-  },
-  profileButtonText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#4B5563",
-  },
-  profileButtonTextActive: {
-    color: "#FFFFFF",
-  },
-  statusRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 6,
-    marginBottom: 4,
-  },
-  descriptionText: {
-    fontSize: 10,
-    color: "#6B7280",
-    flex: 1,
-  },
-  requestCountText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#D97706",
-    marginLeft: 6,
-  },
-  idleText: {
-    fontSize: 10,
-    color: "#9CA3AF",
-    marginLeft: 6,
-  },
-  progressBarTrack: {
-    height: 3,
-    backgroundColor: "#F3F4F6",
-    borderRadius: 2,
-    overflow: "hidden",
-    marginTop: 2,
-  },
-  progressBarFill: {
-    height: "100%",
-    borderRadius: 2,
-  },
-  collapsedContainer: {
-    alignItems: "flex-end",
-    marginHorizontal: 16,
-    marginTop: 4,
-    marginBottom: 4,
-  },
-  collapsedPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    shadowColor: "#000",
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
-    gap: 6,
-  },
-  collapsedText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#374151",
-  },
-  activeBadge: {
-    backgroundColor: "#F59E0B",
-    borderRadius: 10,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  activeBadgeText: {
-    fontSize: 9,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-});
 
 export default NetworkSpeedControlBar;

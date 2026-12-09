@@ -11,12 +11,9 @@ interface Props {
     initialIsAdded?: boolean;
     onIncrease: () => void;
     onDecrease: () => void;
-
     onAddToCart: () => Promise<void> | void;
     onUpdateCart: () => Promise<void> | void;
     onRemoveFromCart: () => Promise<void> | void;
-
-    // onViewCart: () => void;
 }
 
 const ProductBottomCart: React.FC<Props> = ({
@@ -31,7 +28,6 @@ const ProductBottomCart: React.FC<Props> = ({
     onAddToCart,
     onUpdateCart,
     onRemoveFromCart,
-    // onViewCart,
 }) => {
     const [isAdded, setIsAdded] = useState(initialIsAdded);
     const [hasChanges, setHasChanges] = useState(false);
@@ -59,7 +55,6 @@ const ProductBottomCart: React.FC<Props> = ({
             setHasChanges(true);
         }
     };
-    const stepValue = step ?? 1;
 
     const decrease = () => {
         onDecrease();
@@ -70,14 +65,12 @@ const ProductBottomCart: React.FC<Props> = ({
 
     const handleAdd = async () => {
         await onAddToCart();
-
         setIsAdded(true);
         setHasChanges(false);
     };
 
     const handleUpdate = async () => {
         await onUpdateCart();
-
         setHasChanges(false);
     };
 
@@ -105,7 +98,6 @@ const ProductBottomCart: React.FC<Props> = ({
                 paddingHorizontal: 16,
                 borderTopWidth: 1,
                 borderTopColor: "#ECECEC",
-
                 shadowColor: "#000",
                 shadowOpacity: 0.12,
                 shadowRadius: 8,
@@ -140,7 +132,6 @@ const ProductBottomCart: React.FC<Props> = ({
                             backgroundColor: "#000",
                             justifyContent: "center",
                             alignItems: "center",
-
                             shadowColor: "#000",
                             shadowOffset: { width: 0, height: 2 },
                             shadowOpacity: 0.15,
@@ -165,7 +156,6 @@ const ProductBottomCart: React.FC<Props> = ({
                             backgroundColor: "#000",
                             justifyContent: "center",
                             alignItems: "center",
-
                             shadowColor: "#000",
                             shadowOffset: { width: 0, height: 2 },
                             shadowOpacity: 0.15,
@@ -242,7 +232,6 @@ const ProductBottomCart: React.FC<Props> = ({
                             backgroundColor: "#000",
                             justifyContent: "center",
                             alignItems: "center",
-
                             shadowColor: "#000",
                             shadowOffset: { width: 0, height: 2 },
                             shadowOpacity: 0.15,
@@ -271,7 +260,6 @@ const ProductBottomCart: React.FC<Props> = ({
                         borderRadius: 28,
                         justifyContent: "center",
                         alignItems: "center",
-
                         shadowColor: "#000",
                         shadowOffset: { width: 0, height: 3 },
                         shadowOpacity: 0.2,
@@ -301,7 +289,6 @@ const ProductBottomCart: React.FC<Props> = ({
                         justifyContent: "center",
                         alignItems: "center",
                         backgroundColor: hasChanges ? "#000" : "#D9D9D9",
-
                         shadowColor: "#000",
                         shadowOffset: { width: 0, height: 3 },
                         shadowOpacity: 0.2,
