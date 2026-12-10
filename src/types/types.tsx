@@ -218,6 +218,9 @@ export type RootStackParamList = {
       image?: string;
       qty: number;
       unitPrice: number;
+      serviceFee?: number;
+      packingFee?: number;
+      packageFee?: number;
     }>;
     alaCarteItems?: Array<{
       id: string;
@@ -252,6 +255,9 @@ export type RootStackParamList = {
       image?: string;
       qty: number;
       unitPrice: number;
+      serviceFee?: number;
+      packingFee?: number;
+      packageFee?: number;
     }>;
     alaCarteItems?: Array<{
       id: string;

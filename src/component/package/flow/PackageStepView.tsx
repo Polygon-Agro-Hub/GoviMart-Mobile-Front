@@ -9,7 +9,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { PackageMeta } from "@/store/packageReviewSlice";
 import { ReviewProduct } from "@/types/types";
-import { formatPrice, toDisplayProduct } from "../../../utils/reviewPackageUtils";
+import { formatPrice, getOverviewPackagePrice, toDisplayProduct } from "../../../utils/reviewPackageUtils";
 import { PriceRow } from "../common/PriceRow";
 import { RowDivider } from "../common/RowDivider";
 import { ProgressDots } from "../common/ProgressDots";
@@ -60,7 +60,7 @@ export const PackageStepView: React.FC<PackageStepViewProps> = ({
   const packingFee = pkg.packingFee;
   const discountPerUnit = pkg.discountPerUnit ?? 0;
   const originalPackagePrice = pkg.unitPrice + discountPerUnit;
-  const totalFor1Package = pkg.unitPrice + packingFee + serviceFee + diff;
+  const totalFor1Package = getOverviewPackagePrice(pkg) + diff;
   const totalForNPackages = totalFor1Package * pkg.qty;
 
   const categoryCounts: Record<string, number> = {};

@@ -34,6 +34,7 @@ type PackageItem = {
   unitPrice?: number;
   packingFee?: number;
   serviceFee?: number;
+  packageFee?: number;
 };
 
 type AlaCarteItem = {
@@ -48,10 +49,16 @@ type AlaCarteItem = {
 
 const EXTRA_SPACE = 100;
 
-const getPackageUnitPrice = (pkg: PackageItem): number =>
-  Number(pkg.productPrice ?? pkg.unitPrice ?? 0) +
-  Number(pkg.packingFee ?? 0) +
-  Number(pkg.serviceFee ?? 0);
+const getPackageUnitPrice = (pkg: PackageItem): number => {
+  if (pkg.packageFee != null && !isNaN(Number(pkg.packageFee))) {
+    return Number(pkg.packageFee);
+  }
+  return (
+    Number(pkg.productPrice ?? pkg.unitPrice ?? 0) +
+    Number(pkg.packingFee ?? 0) +
+    Number(pkg.serviceFee ?? 0)
+  );
+};
 
 const groupPackages = (list: PackageItem[]): PackageItem[] => {
   const map = new Map<string, PackageItem>();

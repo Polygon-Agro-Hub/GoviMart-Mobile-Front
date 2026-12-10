@@ -326,6 +326,12 @@ export const useReviewData = ({
               dbIdMap[pkgKey] = pkg.orderPackageId;
               if (pkg.isLock === 1) anyLocked = true;
 
+              const rawPackageFee = pkg.packageTotalUnit ?? pkg.packageFee;
+              const parsedPackageFee =
+                rawPackageFee != null && rawPackageFee !== ""
+                  ? parseFloat(rawPackageFee)
+                  : NaN;
+
               newMeta.push({
                 id: pkgKey,
                 name: pkg.packageName || "Custom Package",
@@ -337,6 +343,9 @@ export const useReviewData = ({
                 unitPrice: num(pkg.unitPrice),
                 serviceFee: num(pkg.serviceFee),
                 packingFee: num(pkg.packingFee),
+                packageFee: !isNaN(parsedPackageFee)
+                  ? parsedPackageFee
+                  : undefined,
                 discountPerUnit: num(pkg.discountPerUnit),
               });
 

@@ -41,6 +41,7 @@ import {
   addDays,
   formatScheduleLabel,
   formatWeightDisplay,
+  getOverviewPackagePrice,
   buildConfirmPayload as buildConfirmPayloadUtil,
 } from "../../../utils/reviewPackageUtils";
 import { FinalCancelView } from "../../../component/package/overview/FinalCancelView";
@@ -381,8 +382,7 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
 
 
   const overviewFullTotal = packagesMeta.reduce(
-    (sum, pkg) =>
-      sum + (pkg.unitPrice + pkg.packingFee + pkg.serviceFee) * pkg.qty,
+    (sum, pkg) => sum + getOverviewPackagePrice(pkg) * pkg.qty,
     0,
   );
 
@@ -725,6 +725,7 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
       unitPrice: p.unitPrice,
       serviceFee: p.serviceFee,
       packingFee: p.packingFee,
+      packageFee: p.packageFee,
     }));
     const alacarts = Object.values(alacartSelection).map((item) => ({
       id: String(item.id),
@@ -752,8 +753,7 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
     const totalPaidCredit = creditPaid || 0;
     const totalGrandFromPackages =
       pkgs.reduce(
-        (s, p) =>
-          s + p.qty * (p.unitPrice + (p.serviceFee || 0) + (p.packingFee || 0)),
+        (s, p) => s + p.qty * getOverviewPackagePrice(p),
         0,
       ) + alacarts.reduce((s, i) => s + i.price, 0);
     const processOrderTotal =
