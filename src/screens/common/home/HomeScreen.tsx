@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, RouteProp } from "@react-navigation/native";
 import {
   RootStackParamList,
   ProductType,
@@ -69,9 +69,11 @@ import { CATEGORIES, CATEGORY_IMAGES, DisplayType } from "@/constants/home";
 export type { ProductType, PackageType } from "@/types/types";
 
 type HomeNavigationProp = StackNavigationProp<RootStackParamList, "Home">;
+type HomeRouteProp = RouteProp<RootStackParamList, "Home">;
 
 interface HomeProps {
   navigation: HomeNavigationProp;
+  route: HomeRouteProp;
 }
 
 interface AddTimeSnapshot {
@@ -209,7 +211,7 @@ const ProductGridSkeleton = () => {
   );
 };
 
-const Home: React.FC<HomeProps> = ({ navigation }) => {
+const Home: React.FC<HomeProps> = ({ navigation, route }) => {
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
   const userToken = useSelector(
@@ -658,6 +660,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
   useEffect(() => {
     fetchBanners();
+    if (route.params?.categoryId) return;
     if (isRetail) {
       setSelectedCategoryId("Packages");
       fetchPackages();
@@ -666,6 +669,18 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
       getSelectedCategoryProducts("Vegetables", buyerType);
     }
   }, [buyerType, isRetail]);
+
+  useEffect(() => {
+    const requestedCategory = route.params?.categoryId;
+    if (!requestedCategory) return;
+    const targetCategory =
+      requestedCategory === "Packages" && !isRetail
+        ? "Vegetables"
+        : requestedCategory;
+    navigation.setParams({ categoryId: undefined });
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    getSelectedCategoryProducts(targetCategory, buyerType);
+  }, [route.params?.categoryId, buyerType, isRetail, navigation]);
 
 
   useEffect(() => {

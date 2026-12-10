@@ -111,7 +111,7 @@ export type RootStackParamList = {
   SignUp: { nearestCity?: string; cityId?: number } | undefined;
   PrivacyPolicy: undefined;
   TermsConditions:undefined;
-  Home: undefined;
+  Home: { categoryId?: string } | undefined;
   SignUpOTP: {
     phoneCode: string;
     phoneNumber: string;

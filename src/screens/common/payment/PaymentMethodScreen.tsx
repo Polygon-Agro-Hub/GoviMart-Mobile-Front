@@ -520,12 +520,15 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
   const [creditBalance, setCreditBalance] = useState<number>(0);
   const [cashLimit, setCashLimit] = useState<number | null>(null);
+  const [isLimitLoading, setIsLimitLoading] = useState<boolean>(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentType>("cash");
   const [useCredit, setUseCredit] = useState(false);
 
   const isImmediateFinalize = orderContext?.isFinalizeImdt === 1;
+  const isZeroCreditLimit = cashLimit !== null && cashLimit <= 0;
   const isExceedCashLimit = cashLimit !== null && totalAmount >= cashLimit;
-  const isCashDisabled = isImmediateFinalize || isExceedCashLimit;
+  const isCashDisabled =
+    isImmediateFinalize || isZeroCreditLimit || isExceedCashLimit;
 
   const hasPackageInCart =
     (cartPackages?.length || 0) > 0 ||
@@ -546,10 +549,18 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               const deliveredRes =
                 await orderService.getDeliveredOrdersTotal(userId);
               if (deliveredRes.data && deliveredRes.data.data) {
-                const limit = parseFloat(
-                  deliveredRes.data.data.creditBalance || 2000,
-                );
-                setCashLimit(limit);
+                const rawLimit =
+                  deliveredRes.data.data.creditLimit ??
+                  deliveredRes.data.data.creditBalance;
+                const parsedLimit =
+                  rawLimit !== undefined &&
+                  rawLimit !== null &&
+                  rawLimit !== ""
+                    ? Number(rawLimit)
+                    : NaN;
+                setCashLimit(Number.isFinite(parsedLimit) ? parsedLimit : 0);
+              } else {
+                setCashLimit(0);
               }
             } catch (limitErr) {
               console.log(
@@ -562,6 +573,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         }
       } catch (err) {
         console.log("Error loading account details:", err);
+      } finally {
+        setIsLimitLoading(false);
       }
     };
     fetchBalanceAndLimit();
@@ -811,8 +824,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleConfirm = async () => {
-    // 0. Strict guard against duplicate submissions
-    if (isConfirming || (submitting && !unconfirmedState)) return;
+    // 0. Strict guard against duplicate submissions or unresolved credit limit
+    if (isLimitLoading || isConfirming || (submitting && !unconfirmedState)) return;
 
     // 1. Strict guard: NEVER proceed or enter payment flow if session is expired or navigating away
     const isExpired =
@@ -1786,7 +1799,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             icon="money-bill-wave"
             iconColor="#00B83D"
             selected={paymentMethod === "cash"}
-            disabled={isCashDisabled}
+            disabled={isCashDisabled || isLimitLoading}
             onPress={() => setPaymentMethod("cash")}
           />
 
@@ -1835,13 +1848,15 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               >
                 {isImmediateFinalize ? (
                   "Immediate Finalization requires card payment."
+                ) : isZeroCreditLimit ? (
+                  "Cash on delivery payment is not available right now. Please use Online Payment."
                 ) : (
                   <>
                     Cash payment is not available for orders equal or greater
                     than{" "}
                     <Text style={{ fontWeight: "700", color: "#991B1B" }}>
                       Rs.{" "}
-                      {(cashLimit || 2000).toLocaleString("en-US", {
+                      {(cashLimit ?? 2000).toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
@@ -1942,7 +1957,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           totalAmount={totalAmount}
           submitting={submitting}
           loading={isConfirming}
-          disabled={isSessionExpired || remainingSeconds <= 0}
+          disabled={isSessionExpired || remainingSeconds <= 0 || isLimitLoading}
           onConfirm={handleConfirm}
         />
       </ScrollView>

@@ -1,5 +1,12 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, ScrollView, Alert, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Alert,
+  RefreshControl,
+  TouchableOpacity,
+} from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSelector, useDispatch } from "react-redux";
@@ -628,6 +635,41 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     }
   };
 
+  const renderSectionHeader = (
+    title: string,
+    categoryId: "Packages" | "Vegetables",
+    marginTop: number,
+  ) => (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        marginTop,
+        marginBottom: 12,
+      }}
+    >
+      <Text style={{ fontSize: 15, fontWeight: "700" }}>{title}</Text>
+      <TouchableOpacity
+        onPress={() => navigation.navigate("Home", { categoryId })}
+        activeOpacity={0.7}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <Text
+          style={{
+            fontSize: 14,
+            color: "#FF9114",
+            textDecorationLine: "underline",
+            textAlign: "right",
+            fontWeight: "bold",
+          }}
+        >
+          Add More
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   return (
     <View
       style={{
@@ -697,17 +739,11 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
               {/* Package Section */}
               {packages.length > 0 && (
                 <>
-                  <Text
-                    style={{
-                      fontSize: 15,
-                      fontWeight: "700",
-                      marginBottom: 12,
-                      marginTop: 6,
-                    }}
-                  >
-                    Packages ({totalPackageQuantity.toString().padStart(2, "0")}
-                    )
-                  </Text>
+                  {renderSectionHeader(
+                    `Packages (${totalPackageQuantity.toString().padStart(2, "0")})`,
+                    "Packages",
+                    6,
+                  )}
 
                   {packages.map((item) => (
                     <PackageCartCard
@@ -724,17 +760,11 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
               {/* Product Section */}
               {products.length > 0 && (
                 <>
-                  <Text
-                    style={{
-                      fontSize: 15,
-                      fontWeight: "700",
-                      marginTop: packages.length > 0 ? 20 : 6,
-                      marginBottom: 12,
-                    }}
-                  >
-                    Ala Carte Items (
-                    {products.length.toString().padStart(2, "0")})
-                  </Text>
+                  {renderSectionHeader(
+                    `Ala Carte Items (${products.length.toString().padStart(2, "0")})`,
+                    "Vegetables",
+                    packages.length > 0 ? 20 : 6,
+                  )}
 
                   {sortedProducts.map((item) => (
                     <ProductCartCard

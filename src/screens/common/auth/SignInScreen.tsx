@@ -11,6 +11,7 @@ import {
   BackHandler,
   Platform,
   Modal,
+  Keyboard,
 } from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { useFocusEffect } from "@react-navigation/native";
@@ -76,7 +77,15 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view
 import socketService from "@/services/socket/socket.service";
 import pushNotificationService from "@/services/notification/pushNotification.service";
 import { AlertModal } from "@/component/common/AlertModal";
-import { PHONE_RULES } from "@/utils/phoneValidation";
+import GlobalSearchModal from "@/component/common/GlobalSearchModal";
+import {
+  countries,
+  getFlagUrl,
+  getPhoneMaxLength,
+  cleanPhoneInput,
+  validatePhone,
+  liveValidatePhone,
+} from "@/utils/phoneValidation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const SCREEN_HEIGHT = Dimensions.get("window").height;
@@ -88,138 +97,44 @@ interface LoginProps {
   navigation: LoginNavigationProp;
 }
 
-const isValidEmail = (emailStr: string): boolean => {
-  if (!emailStr) return false;
-  const trimmed = emailStr.trim();
-  if (
-    trimmed.includes(" ") ||
-    trimmed.includes("..") ||
-    trimmed.startsWith(".") ||
-    trimmed.endsWith(".")
-  ) {
-    return false;
-  }
-  const emailRegex =
-    /^[a-zA-Z0-9]+([._%+-][a-zA-Z0-9]+)*@([a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9]\.)*[a-zA-Z0-9][a-zA-Z0-9-]{1,}[a-zA-Z0-9]\.[a-zA-Z]{2,}(?:\.[a-zA-Z]{2,})?$/;
-  return emailRegex.test(trimmed);
+const PHONE_PLACEHOLDERS: Record<string, string> = {
+  "+94": "7XXXXXXXX",
+  "+84": "XXXXXXXXX",
+  "+855": "XXXXXXXX",
+  "+880": "1XXXXXXXXX",
+  "+91": "XXXXXXXXXX",
+  "+31": "6XXXXXXXX",
 };
 
-const COUNTRY_DIAL_CODES = [
-  { dial: "855", code: "+855", name: "Cambodia", example: "855XXXXXXXX" },
-  { dial: "880", code: "+880", name: "Bangladesh", example: "880XXXXXXXXXX" },
-  { dial: "94", code: "+94", name: "Sri Lanka", example: "947XXXXXXXX" },
-  { dial: "84", code: "+84", name: "Vietnam", example: "84XXXXXXXXX" },
-  { dial: "91", code: "+91", name: "India", example: "91XXXXXXXXXX" },
-  { dial: "31", code: "+31", name: "Netherlands", example: "316XXXXXXXX" },
-];
-
-const normalizeIdentifier = (val: string): string => {
-  const trimmed = (val || "").trim();
-  if (!trimmed) return "";
-  if (trimmed.includes("@") || /[a-zA-Z]/.test(trimmed)) {
-    return trimmed.replace(/\s/g, "");
-  }
-  return trimmed.replace(/[\s\-+]/g, "");
-};
-
-const validateIdentifier = (
+const parseRememberedPhone = (
   val: string,
-): { isValid: boolean; error?: string } => {
-  const trimmed = val.trim();
-  if (!trimmed) {
-    return { isValid: false, error: "Mobile number or email is required" };
-  }
+): { phoneCode: string; phoneNumber: string } | null => {
+  const cleanDigits = (val || "").trim().replace(/[\s\-+]/g, "");
+  if (!cleanDigits || !/^\d+$/.test(cleanDigits)) return null;
 
-  if (trimmed.includes("@") || /[a-zA-Z]/.test(trimmed)) {
-    if (!isValidEmail(trimmed)) {
-      return { isValid: false, error: "Please enter a valid email address" };
-    }
-    return { isValid: true };
-  }
-
-  const cleanPhone = trimmed.replace(/[\s-]/g, "");
-  const numWithoutPlus = cleanPhone.replace(/^\+/, "");
-
-  if (!/^\d+$/.test(numWithoutPlus)) {
-    return {
-      isValid: false,
-      error: "Please enter a valid mobile number or email address",
-    };
-  }
-
-
-  if (numWithoutPlus.startsWith("0")) {
-    return {
-      isValid: false,
-      error: "Please enter mobile number with country code (e.g. 947XXXXXXXX)",
-    };
-  }
-  if (numWithoutPlus.startsWith("7") && numWithoutPlus.length === 9) {
-    return {
-      isValid: false,
-      error: "Please enter mobile number with country code (e.g. 947XXXXXXXX)",
-    };
-  }
-
-
-  const matched = COUNTRY_DIAL_CODES.find((c) =>
-    numWithoutPlus.startsWith(c.dial),
+  const sortedCountries = [...countries].sort(
+    (a, b) => b.dialCode.length - a.dialCode.length,
   );
-
-  if (!matched) {
-    return {
-      isValid: false,
-      error:
-        "Please enter mobile number with a valid country code (e.g. 947XXXXXXXX)",
-    };
-  }
-
-  const nationalNumber = numWithoutPlus.slice(matched.dial.length);
-  const rule = PHONE_RULES[matched.code];
-
-  if (!nationalNumber) {
-    return {
-      isValid: false,
-      error: `Please enter mobile number after country code ${matched.dial} (e.g. ${matched.example})`,
-    };
-  }
-
-
-  if (matched.dial === "94") {
-    if (!nationalNumber.startsWith("7")) {
+  for (const country of sortedCountries) {
+    const dialDigits = country.dialCode.replace(/[^0-9]/g, "");
+    if (
+      cleanDigits.startsWith(dialDigits) &&
+      cleanDigits.length > dialDigits.length
+    ) {
       return {
-        isValid: false,
-        error: "Sri Lanka mobile number must start with 7 (e.g. 947XXXXXXXX)",
+        phoneCode: country.dialCode,
+        phoneNumber: cleanPhoneInput(
+          cleanDigits.slice(dialDigits.length),
+          country.dialCode,
+        ),
       };
     }
-    if (nationalNumber.length !== 9) {
-      return {
-        isValid: false,
-        error:
-          "Sri Lanka mobile number must be 9 digits after 94 (e.g. 947XXXXXXXX)",
-      };
-    }
-    return { isValid: true };
   }
 
-
-  if (rule) {
-    if (nationalNumber.length !== rule.maxLength) {
-      return {
-        isValid: false,
-        error: `${matched.name} mobile number must be ${rule.maxLength} digits after ${matched.dial} (e.g. ${matched.example})`,
-      };
-    }
-    if (!rule.regex.test(nationalNumber)) {
-      return {
-        isValid: false,
-        error: rule.error,
-      };
-    }
-    return { isValid: true };
-  }
-
-  return { isValid: true };
+  return {
+    phoneCode: "+94",
+    phoneNumber: cleanPhoneInput(cleanDigits, "+94"),
+  };
 };
 
 const formatSubmittedDate = (dateStr?: string | null) => {
@@ -294,9 +209,11 @@ const extractDocName = (url?: string | null) => {
 const Login: React.FC<LoginProps> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const scrollViewRef = useRef<ScrollView>(null);
-  const [identifier, setIdentifier] = useState("");
+  const [phoneCode, setPhoneCode] = useState("+94");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [isPhoneCodeModalOpen, setIsPhoneCodeModalOpen] = useState(false);
   const [password, setPassword] = useState("");
-  const [identifierError, setIdentifierError] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -315,7 +232,10 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
   } | null>(null);
   const dispatch = useDispatch();
 
-  const isValid = identifier.trim() !== "" && password.trim() !== "";
+  const isValid =
+    phoneCode.trim() !== "" &&
+    phoneNumber.trim() !== "" &&
+    password.trim() !== "";
 
   useFocusEffect(
     useCallback(() => {
@@ -337,11 +257,10 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
             );
             const storedPassword =
               await SecureStore.getItemAsync("rememberedPassword");
-            const normalizedStored = normalizeIdentifier(
-              storedIdentifier || "",
-            );
-            if (normalizedStored) {
-              setIdentifier(normalizedStored);
+            const parsedPhone = parseRememberedPhone(storedIdentifier || "");
+            if (parsedPhone) {
+              setPhoneCode(parsedPhone.phoneCode);
+              setPhoneNumber(parsedPhone.phoneNumber);
             }
             if (storedPassword) {
               setPassword(storedPassword.replace(/\s/g, ""));
@@ -350,7 +269,11 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
             dispatch(
               setRememberMeDetails({
                 rememberMe: true,
-                rememberedDetails: { identifier: normalizedStored },
+                rememberedDetails: {
+                  identifier: parsedPhone
+                    ? `${parsedPhone.phoneCode.replace(/[^0-9]/g, "")}${parsedPhone.phoneNumber}`
+                    : undefined,
+                },
               }),
             );
           }
@@ -405,16 +328,13 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
   const handleSignIn = async () => {
     let hasError = false;
 
-    const normalizedIdentifier = normalizeIdentifier(identifier);
-
-    const idRes = validateIdentifier(normalizedIdentifier);
-    if (!idRes.isValid) {
-      setIdentifierError(
-        idRes.error || "Please enter a valid mobile number or email address",
-      );
+    const cleanLocal = cleanPhoneInput(phoneNumber, phoneCode);
+    const phoneErr = validatePhone(phoneCode, cleanLocal);
+    if (phoneErr) {
+      setPhoneError(phoneErr);
       hasError = true;
     } else {
-      setIdentifierError("");
+      setPhoneError("");
     }
 
     if (!password.trim()) {
@@ -425,6 +345,9 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
     }
 
     if (hasError) return;
+
+    const dialDigits = phoneCode.replace(/[^0-9]/g, "");
+    const normalizedIdentifier = `${dialDigits}${cleanLocal}`;
 
     setLoading(true);
     try {
@@ -675,68 +598,82 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
 
           {/* Form Fields Section */}
           <View className="space-y-4">
-            {/* Input 1: Mobile / Email */}
+            {/* Input 1: Country Code + Mobile Number */}
             <View>
-              <View
-                style={{ height: 50 }}
-                className={`w-full bg-white border rounded-full flex-row items-center px-5 ${identifierError
-                    ? "border-red-500 bg-red-50/10"
-                    : "border-[#E4EBF2]"
-                  }`}
-              >
-                <View className="mr-3">
-                  <FontAwesome5 name="user-alt" size={20} color="black" />
+              <View className="flex-row items-center gap-x-3">
+                {/* Country Code Picker */}
+                <TouchableOpacity
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setIsPhoneCodeModalOpen(true);
+                  }}
+                  activeOpacity={0.8}
+                  style={{ height: 50, minWidth: 96 }}
+                  className="bg-white border border-[#000000] rounded-full px-4 flex-row items-center justify-between"
+                >
+                  <Text className="text-[14px] font-medium text-black">
+                    {phoneCode}
+                  </Text>
+                  <Ionicons
+                    name="chevron-down"
+                    size={16}
+                    color="#6B7280"
+                    style={{ marginLeft: 6 }}
+                  />
+                </TouchableOpacity>
+
+                {/* Mobile Number Input */}
+                <View
+                  style={{ height: 50 }}
+                  className={`flex-1 bg-white border rounded-full flex-row items-center px-5 ${phoneError
+                      ? "border-red-500 bg-red-50/10"
+                      : "border-[#000000]"
+                    }`}
+                >
+                  <View className="mr-3">
+                    <FontAwesome5 name="phone-alt" size={16} color="black" />
+                  </View>
+                  <TextInput
+                    value={phoneNumber}
+                    onChangeText={(text) => {
+                      const clean = cleanPhoneInput(text, phoneCode);
+                      setPhoneNumber(clean);
+                      if (phoneError) {
+                        setPhoneError(liveValidatePhone(phoneCode, clean));
+                      }
+                    }}
+                    onBlur={() => {
+                      if (phoneNumber.trim()) {
+                        setPhoneError(validatePhone(phoneCode, phoneNumber));
+                      }
+                    }}
+                    placeholder={PHONE_PLACEHOLDERS[phoneCode] || "7XXXXXXXX"}
+                    placeholderTextColor="black"
+                    keyboardType="number-pad"
+                    maxLength={getPhoneMaxLength(phoneCode)}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    spellCheck={false}
+                    style={{
+                      flex: 1,
+                      paddingTop: 0,
+                      paddingBottom: 0,
+                      paddingVertical: 0,
+                      fontSize: 14,
+                      color: "#000000",
+                      ...(Platform.OS === "android"
+                        ? {
+                          height: 50,
+                          textAlignVertical: "center",
+                          includeFontPadding: false,
+                        }
+                        : { alignSelf: "center" }),
+                    }}
+                    className="flex-1 text-[14px] text-black"
+                  />
                 </View>
-                <TextInput
-                  value={identifier}
-                  onChangeText={(text) => {
-                    const clean = normalizeIdentifier(text);
-                    setIdentifier(clean);
-                    if (identifierError) {
-                      const res = validateIdentifier(clean);
-                      if (res.isValid || !clean) {
-                        setIdentifierError("");
-                      }
-                    }
-                  }}
-                  onBlur={() => {
-                    if (identifier.trim()) {
-                      const res = validateIdentifier(identifier);
-                      if (!res.isValid) {
-                        setIdentifierError(
-                          res.error ||
-                          "Please enter a valid mobile number or email address",
-                        );
-                      } else {
-                        setIdentifierError("");
-                      }
-                    }
-                  }}
-                  placeholder="947XXXXXXXX / youremail@gmail.com"
-                  placeholderTextColor="black"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  spellCheck={false}
-                  style={{
-                    flex: 1,
-                    paddingTop: 0,
-                    paddingBottom: 0,
-                    paddingVertical: 0,
-                    fontSize: 14,
-                    color: "#000000",
-                    ...(Platform.OS === "android"
-                      ? {
-                        height: 50,
-                        textAlignVertical: "center",
-                        includeFontPadding: false,
-                      }
-                      : { alignSelf: "center" }),
-                  }}
-                  className="flex-1 text-[14px] text-black"
-                />
               </View>
-              {identifierError ? (
+              {phoneError ? (
                 <View className="flex-row items-center mt-1.5 px-4">
                   <MaterialIcons
                     name="error"
@@ -748,52 +685,10 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
                     className="flex-1 text-red-500 text-xs"
                     style={{ lineHeight: 16 }}
                   >
-                    {identifierError}
+                    {phoneError}
                   </Text>
                 </View>
               ) : null}
-
-              {/* Username Tip Component */}
-              <View
-                style={{
-                  backgroundColor: "#F8FAFC",
-                  borderRadius: 20,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  marginTop: 8,
-                  flexDirection: "row",
-                  alignItems: "center",
-                }}
-              >
-                <MaterialCommunityIcons
-                  name="lightbulb-on-outline"
-                  size={16}
-                  color="#64748B"
-                  style={{ marginRight: 6 }}
-                />
-                <Text
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: "600",
-                    color: "#475569",
-                    marginRight: 6,
-                  }}
-                >
-                  Username :
-                </Text>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      fontSize: 10.5,
-                      color: "#64748B",
-                      lineHeight: 14.5,
-                    }}
-                  >
-                    Mobile number requires country code{"\n"}
-                    (e.g. 947XXXXXXXX) or use email address
-                  </Text>
-                </View>
-              </View>
             </View>
 
             {/* Input 2: Password */}
@@ -802,7 +697,7 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
                 style={{ height: 50 }}
                 className={`w-full bg-white border rounded-full flex-row items-center px-5 ${passwordError
                     ? "border-red-500 bg-red-50/10"
-                    : "border-[#E4EBF2]"
+                    : "border-[#000000]"
                   }`}
               >
                 <View className="mr-3 ml-1">
@@ -921,6 +816,61 @@ const Login: React.FC<LoginProps> = ({ navigation }) => {
           </View>
         </View>
       </KeyboardAwareScrollView>
+
+      {/* Country Code Modal */}
+      <GlobalSearchModal
+        visible={isPhoneCodeModalOpen}
+        onClose={() => setIsPhoneCodeModalOpen(false)}
+        title="Select Country Code"
+        searchPlaceholder="Search country..."
+        noResultsText="No results found"
+        data={countries.map((c) => ({
+          label: `${c.name} (${c.dialCode})`,
+          value: c.dialCode,
+          code: c.code,
+          dialCode: c.dialCode,
+          name: c.name,
+          flag: getFlagUrl(c.code),
+        }))}
+        selectedItems={phoneCode ? [phoneCode] : []}
+        onSelect={(items) => {
+          if (items.length > 0) {
+            const newCode = items[0];
+            const trimmed = cleanPhoneInput(phoneNumber, newCode);
+            setPhoneCode(newCode);
+            setPhoneNumber(trimmed);
+            setPhoneError(trimmed ? liveValidatePhone(newCode, trimmed) : "");
+          }
+          setIsPhoneCodeModalOpen(false);
+        }}
+        searchKeys={["name", "dialCode"]}
+        renderItem={(item, isSelected, _index, isLast, onPress) => (
+          <TouchableOpacity
+            onPress={() => onPress(item.value)}
+            activeOpacity={0.7}
+            className={`px-5 py-3.5 flex-row justify-between items-center ${!isLast ? "border-b border-gray-100" : ""
+              }`}
+          >
+            <View className="flex-row items-center gap-x-3">
+              <Image
+                source={{ uri: item.flag }}
+                style={{ width: 24, height: 18, borderRadius: 2 }}
+              />
+              <Text className="text-base text-gray-800 font-semibold">
+                {item.name}
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-x-2">
+              <Text className="text-base text-gray-500 font-bold">
+                {item.dialCode}
+              </Text>
+              {isSelected && (
+                <MaterialIcons name="check" size={20} color="#21202B" />
+              )}
+            </View>
+          </TouchableOpacity>
+        )}
+      />
 
       {/* Alert Modal */}
       <AlertModal
