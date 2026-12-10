@@ -65,10 +65,8 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
         backgroundColor: "#FFFFFF",
       }}
     >
-      {/* ─── CUSTOM HEADER WITH BACK BUTTON ONLY ─────────────────────── */}
       <CustomHeader title="" showBackButton={true} navigation={navigation} />
 
-      {/* ─── CONTENT ────────────────────────────────────────────────── */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -76,7 +74,7 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
           paddingBottom: 110,
         }}
       >
-        {/* ─── TITLE ──────────────────────────────────────────────── */}
+
         <Text
           style={{
             textAlign: "center",
@@ -90,7 +88,6 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
           How would you like to receive{"\n"}your order?
         </Text>
 
-        {/* ─── DESCRIPTION ────────────────────────────────────────── */}
         <Text
           style={{
             textAlign: "center",
@@ -105,7 +102,6 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
           centre or get it delivered to your location.
         </Text>
 
-        {/* ─── PICKUP CARD ────────────────────────────────────────── */}
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => setDeliveryMethod("pickup")}
@@ -258,7 +254,6 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
           </View>
         </TouchableOpacity>
 
-        {/* ─── DELIVERY CARD ──────────────────────────────────────── */}
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => setDeliveryMethod("delivery")}
@@ -412,7 +407,6 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
           </View>
         </TouchableOpacity>
 
-        {/* ─── SAFE & RELIABLE BANNER ─────────────────────────────── */}
         <View
           style={{
             marginTop: 28,
@@ -464,7 +458,7 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
         </View>
       </ScrollView>
 
-      {/* ─── CONTINUE BUTTON ────────────────────────────────────────── */}
+
       <View
         style={{
           position: "absolute",

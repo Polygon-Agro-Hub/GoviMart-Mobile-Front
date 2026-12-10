@@ -9,7 +9,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { PackageMeta } from "@/store/packageReviewSlice";
 import { ReviewProduct } from "@/types/types";
-import { formatPrice, toDisplayProduct } from "../../../utils/reviewPackageUtils";
+import { formatPrice, getOverviewPackagePrice, toDisplayProduct } from "../../../utils/reviewPackageUtils";
 import { PriceRow } from "../common/PriceRow";
 import { RowDivider } from "../common/RowDivider";
 import { ProgressDots } from "../common/ProgressDots";
@@ -54,25 +54,15 @@ export const PackageStepView: React.FC<PackageStepViewProps> = ({
     (s, p) => s + p.price * p.quantity,
     0,
   );
-  // diff = extra cost / saving the user caused by changing/replacing items
   const diff = currentSum - templateSum;
 
   const serviceFee = pkg.serviceFee;
   const packingFee = pkg.packingFee;
-
-  // Discount Received = definepackage.price - marketplacepackages.productPrice
   const discountPerUnit = pkg.discountPerUnit ?? 0;
-
-  // Original Package = definepackage.price (productPrice + discount)
   const originalPackagePrice = pkg.unitPrice + discountPerUnit;
-
-  // Full Total (1 package) = productPrice + packingFee + serviceFee (+ changes)
-  const totalFor1Package = pkg.unitPrice + packingFee + serviceFee + diff;
+  const totalFor1Package = getOverviewPackagePrice(pkg) + diff;
   const totalForNPackages = totalFor1Package * pkg.qty;
 
-  // Count how many products fall under each category within
-  // THIS package only, so the header shown on every card in
-  // that category reflects the correct group size.
   const categoryCounts: Record<string, number> = {};
   products.forEach((p) => {
     const key = p.category || "Other";
@@ -117,9 +107,6 @@ export const PackageStepView: React.FC<PackageStepViewProps> = ({
             key={`pkg-${pkg.id}-item-${product.itemId || product.productId || product.id}-idx-${index}`}
           >
             <ProductReviewCard
-              // display-only copy: price shown = price x quantity.
-              // excludedWarning is cleared here so the card does not
-              // draw it inside itself; it is rendered below the card.
               product={{
                 ...toDisplayProduct(product),
                 excludedWarning: undefined,
@@ -127,12 +114,10 @@ export const PackageStepView: React.FC<PackageStepViewProps> = ({
               categoryCount={categoryCounts[product.category || "Other"]}
               onIncrease={() => updateProductQuantity(pkg.id, product.id, 1)}
               onDecrease={() => updateProductQuantity(pkg.id, product.id, -1)}
-              // these use the ORIGINAL product (per-kg price)
               onChangeProduct={() => onChangeProduct(pkg.id, product)}
               onResetToOriginal={() => onResetToOriginal(pkg.id, product.id)}
             />
 
-            {/* Exclude warning: shown UNDER the card, outside it */}
             {!!product.excludedWarning && (
               <View className="mx-5 mt-2 mb-3 flex-row items-start">
                 <Ionicons

@@ -3,19 +3,11 @@ import { View, Text, TouchableOpacity, Image } from "react-native";
 import { ProductType } from "@/types/types";
 import { Ionicons } from "@expo/vector-icons";
 
-// Same price display types coming from the backend
-// (marketplaceitems.displayType) as used on the Home screen:
 // "AP&SP&D" -> Actual Price (struck through) + Sale Price + Discount% badge
 // "AP&SP"   -> Actual Price (struck through) + Sale Price, no badge
 // "D&AP"    -> Discount% badge + Actual Price (normal price), no struck-through price
 type DisplayType = "AP&SP&D" | "D&AP" | "AP&SP";
 
-/**
- * startValue / changeby are always stored in kg in the DB.
- * unitType (from the DB column) just controls the display label.
- * discountedPrice (fallback normalPrice) is the PER-KG rate — the
- * displayed price is that rate multiplied by the quantity in kg.
- */
 const normalizeToKg = (product: ProductType) => {
   const rawUnit = (product.unitType || "kg").toLowerCase();
 
@@ -28,7 +20,6 @@ const normalizeToKg = (product: ProductType) => {
   const qtyKg = Number(rawStartValue.toFixed(3));
   const stepKg = Number(rawChangeBy.toFixed(3));
 
-  // Per-kg rates as stored in the DB
   const perKgNormalPrice = parseFloat(String(product.normalPrice || "0")) || 0;
   const perKgDiscountedPrice =
     product.discountedPrice != null &&
@@ -36,14 +27,12 @@ const normalizeToKg = (product: ProductType) => {
       ? parseFloat(String(product.discountedPrice))
       : 0;
 
-  // Displayed prices = per-kg rate * quantity in kg
   const totalNormalPrice = Number((perKgNormalPrice * qtyKg).toFixed(2));
   const totalDiscountedPrice =
     perKgDiscountedPrice > 0
       ? Number((perKgDiscountedPrice * qtyKg).toFixed(2))
       : totalNormalPrice;
 
-  // Label built straight from the DB's unitType column: "g" -> grams, else kg (or pre-computed weightDisplay)
   const weightDisplay =
     (product as any).weightDisplay ||
     (rawUnit === "g" ? `${Math.round(qtyKg * 1000)} g` : `${qtyKg} kg`);
@@ -63,7 +52,6 @@ export const AlacartProductCard: React.FC<{
   product: ProductType;
   selected: boolean;
   onToggle: () => void;
-  /** When true the product is disabled (isEnable=0): red border, faded, no-longer-available label, button greyed out */
   disabled?: boolean;
 }> = ({ product, selected, onToggle, disabled = false }) => {
   const { totalNormalPrice, totalDiscountedPrice, weightDisplay } =
@@ -75,7 +63,6 @@ export const AlacartProductCard: React.FC<{
       maximumFractionDigits: 2,
     });
 
-  // --- Discount logic, mirrored from Home.tsx ---
   const hasDiscount =
     totalDiscountedPrice > 0 && totalDiscountedPrice < totalNormalPrice;
 
@@ -104,8 +91,7 @@ export const AlacartProductCard: React.FC<{
       ? totalDiscountedPrice
       : totalNormalPrice;
 
-  // Determine card border color:
-  // disabled => red, selected => orange, default => transparent
+
   const borderColor = disabled
     ? "#FF383C"
     : selected
@@ -133,17 +119,15 @@ export const AlacartProductCard: React.FC<{
           opacity: disabled ? 0.75 : 1,
         }}
       >
-        {/* Discount % badge, top-left — same placement style as Home */}
-        {/* Discount % badge, top-left: always a circle, font shrinks for longer text */}
+
         {!disabled && showDiscountBadge && discountPercent != null ? (
           (() => {
             const label = `${discountPercent}%`;
-            const SIZE = 38; // always a circle
+            const SIZE = 38;
 
-            // Smaller font for longer text so it always fits inside the circle
-            let fontSize = 11;                       // "5%", "12%"
-            if (label.length === 4) fontSize = 10;   // "4.5%"
-            if (label.length >= 5) fontSize = 9;     // "4.55%"
+            let fontSize = 11;
+            if (label.length === 4) fontSize = 10;
+            if (label.length >= 5) fontSize = 9;
 
             return (
               <View
@@ -219,7 +203,6 @@ export const AlacartProductCard: React.FC<{
           </Text>
         </View>
 
-        {/* Disabled: "No longer available" label OR Weight / Unit */}
         {disabled ? (
           <Text
             style={{
@@ -238,8 +221,6 @@ export const AlacartProductCard: React.FC<{
               {weightDisplay}
             </Text>
 
-            {/* Struck-through normal price, shown only when a discount applies
-                            and displayType calls for it */}
             {showStruckNormalPrice && (
               <Text className="text-[#000000] text-[11px] line-through text-center mt-0.5">
                 Rs. {formatPrice(totalNormalPrice)}

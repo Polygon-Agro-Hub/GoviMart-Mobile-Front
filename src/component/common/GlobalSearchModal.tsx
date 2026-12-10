@@ -52,7 +52,6 @@ const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   const prevVisibleRef = useRef(visible);
 
-  // Initialize selected values and reset search ONLY when opening modal
   useEffect(() => {
     if (visible && !prevVisibleRef.current) {
       setSelectedValues(selectedItems);
@@ -64,7 +63,6 @@ const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const dataKey = JSON.stringify(data);
   const searchKeysKey = JSON.stringify(searchKeys);
 
-  // Filter data based on search
   useEffect(() => {
     if (!showSearch || !searchValue.trim()) {
       setFilteredData(data);

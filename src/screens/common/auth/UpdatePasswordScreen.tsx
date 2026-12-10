@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StatusBar,
-  Platform,
   Alert,
   ActivityIndicator,
   Keyboard,
@@ -47,8 +46,6 @@ type FieldName = "current" | "new" | "confirm";
 const SAME_PASSWORD_ERROR =
   "New password cannot be the same as your current password. Please choose a different password.";
 
-// Space (px) to keep between the focused field and the keyboard,
-// so the fields / Update button below it stay visible.
 const EXTRA_SPACE: Record<FieldName, number> = {
   current: 40,
   new: 80,
@@ -62,7 +59,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
   const dispatch = useDispatch();
   const { customerId, name, number, redirectTo } = route.params || {};
 
-  // ---------- Keyboard / scroll handling ----------
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const scrollRef = useRef<ScrollView>(null);
@@ -75,8 +71,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
   const newWrapRef = useRef<View>(null);
   const confirmWrapRef = useRef<View>(null);
 
-  // Scroll only as much as needed so the focused field sits just above
-  // the keyboard (not at the top of the screen).
   const ensureVisible = useCallback(() => {
     const field = focusedFieldRef.current;
     const target =
@@ -100,7 +94,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
 
   const handleFocus = (field: FieldName) => {
     focusedFieldRef.current = field;
-    // if keyboard is already open (switching fields), adjust now
     if (keyboardOpenRef.current) {
       setTimeout(ensureVisible, 150);
     }
@@ -111,9 +104,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
       keyboardOpenRef.current = true;
       keyboardTopRef.current = e.endCoordinates.screenY;
 
-      // Measure how much the keyboard REALLY covers the screen. If Android
-      // already resized the window, the overlap is 0 and no extra padding
-      // is added (prevents the long white space).
       const kbTop = e.endCoordinates.screenY;
       setTimeout(() => {
         rootRef.current?.measureInWindow((_rx, ry, _rw, rh) => {
@@ -121,7 +111,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
         });
       }, 100);
 
-      // wait for bottom padding to render, then scroll
       setTimeout(ensureVisible, 300);
     });
 
@@ -136,7 +125,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
     };
   }, [ensureVisible]);
 
-  // ---------- Back handling ----------
   useFocusEffect(
     useCallback(() => {
       const handleBack = () => {
@@ -157,15 +145,12 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
     }, [navigation, redirectTo]),
   );
 
-  // ---------- Form state ----------
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
-
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -173,8 +158,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
     currentPassword.trim() !== "" &&
     newPassword.trim() !== "" &&
     confirmNewPassword.trim() !== "";
-
-  // AlertModal states
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
@@ -203,8 +186,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
       newErrors.currentPassword = "Password cannot contain spaces";
     }
 
-    // New password (shared util). The "same as current" check sits between
-    // the empty/space checks and the strength checks.
     const isEmptyOrHasSpace = !newPassword || /\s/.test(newPassword);
 
     if (
@@ -233,14 +214,12 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
   };
 
   const redirectToSignIn = async () => {
-    // 1. Best-effort server logout (don't block on failure)
     try {
       await authService.logout();
     } catch (err) {
       console.log("Server logout failed, proceeding with local logout:", err);
     }
 
-    // 2. Clear all local session data
     try {
       await tokenStorage.clearTokens();
       await AsyncStorage.multiRemove([
@@ -252,11 +231,9 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
       console.error("Local storage clear error:", err);
     }
 
-    // 3. Reset redux state
     dispatch(clearCart());
     dispatch(logoutSuccess());
 
-    // 4. Go to sign in and wipe the navigation history
     navigation.reset({
       index: 0,
       routes: [{ name: "Login" }],
@@ -343,8 +320,6 @@ const UpdatePassword: React.FC<UpdatePasswordProps> = ({
         contentContainerStyle={{
           flexGrow: 1,
           justifyContent: "space-between",
-          // Manually lift content above the keyboard (works in production
-          // builds even with edge-to-edge enabled).
           paddingBottom: 24 + keyboardHeight,
         }}
       >

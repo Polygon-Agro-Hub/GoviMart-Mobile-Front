@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,7 +7,6 @@ import {
   Animated,
   Image,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { StackScreenProps } from "@react-navigation/stack";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store";
@@ -42,7 +41,6 @@ const normalizeToKg = (product: ProductType): NormalizedProduct => {
       ? parseFloat(String(product.changeby))
       : rawStartValue;
 
-  // startValue / changeby: always normalize to kg for replace item flow
   const qtyKg =
     rawStartValue > 10
       ? Number((rawStartValue / 1000).toFixed(3))
@@ -51,14 +49,9 @@ const normalizeToKg = (product: ProductType): NormalizedProduct => {
     rawChangeBy > 10
       ? Number((rawChangeBy / 1000).toFixed(3))
       : Number(rawChangeBy.toFixed(3));
-console.log("RAW", product.id, "pkgBasePrice =", (product as any).pkgBasePrice, Object.keys(product));
-  // Per-kg rate, straight from the DB — never mutated.
+
   const perKgPrice = parseFloat(String((product as any).pkgBasePrice || "0")) || 0;
-
-  // Total price for the current quantity — computed ONCE, here.
   const totalPrice = Number((perKgPrice * qtyKg).toFixed(2));
-
-  // Always show unit kg and value in kg for replacement items
   const weightDisplay = `${qtyKg} kg`;
 
   return {
@@ -66,10 +59,10 @@ console.log("RAW", product.id, "pkgBasePrice =", (product as any).pkgBasePrice, 
     unitType: "kg",
     startValue: qtyKg.toString(),
     changeby: stepKg.toString(),
-    perKgPrice, // rate per kg, for any live recompute
-    normalPrice: perKgPrice.toString(), // rate, NOT pre-multiplied
-    discountedPrice: perKgPrice, // rate, NOT pre-multiplied
-    totalPrice, // <-- use THIS for display, not discountedPrice
+    perKgPrice,
+    normalPrice: perKgPrice.toString(),
+    discountedPrice: perKgPrice,
+    totalPrice,
     weightDisplay,
   };
 };
@@ -117,14 +110,13 @@ const ReplaceProduct: React.FC<Props> = ({ navigation, route }) => {
     return () => loop.stop();
   }, [pulseAnim]);
 
-  // Fetch replacement products filtered strictly by productTypeId and user's buyerType
+
   const fetchReplacementsByProductType = async () => {
     setLoadingProducts(true);
     try {
       let productsList: any[] = [];
 
       if (targetProductTypeId) {
-        // 1. Query by productTypeId using producttypes table, filtered by user buyerType
         const res = await productService.getProductsByProductType(
           targetProductTypeId,
           buyerType,
@@ -141,7 +133,6 @@ const ReplaceProduct: React.FC<Props> = ({ navigation, route }) => {
         }
       }
 
-      // 2. Fallback to category query if productTypeId is empty or returned 0
       if (productsList.length === 0 && fromProduct?.category) {
         const cleanCategory = fromProduct.category
           .toLowerCase()
@@ -161,7 +152,6 @@ const ReplaceProduct: React.FC<Props> = ({ navigation, route }) => {
         }
       }
 
-      // Exclude fromProduct itself
       const fromIdStr = String(fromProduct?.id || "").toLowerCase();
       const fromNameStr = String(fromProduct?.name || "").toLowerCase();
 
@@ -191,7 +181,6 @@ const ReplaceProduct: React.FC<Props> = ({ navigation, route }) => {
     fetchReplacementsByProductType();
   }, [targetProductTypeId, buyerType]);
 
-  // Real-time Replacement Products update via Socket.IO
   useEffect(() => {
     const unsubscribe = socketService.onCatalogUpdate((data) => {
       console.log(
@@ -324,14 +313,10 @@ const ReplaceProduct: React.FC<Props> = ({ navigation, route }) => {
               Object.keys(alacartSelection).length === 0
                 ? "#7F919C"
                 : "#000000",
-
-            // iOS shadow (X 0, Y 2, Blur 4, #000000 @ 20%)
             shadowColor: "#000000",
             shadowOffset: { width: 0, height: 2 },
             shadowOpacity: 0.2,
             shadowRadius: 4,
-
-            // Android shadow
             elevation: 6,
           }}
         >

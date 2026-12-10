@@ -292,7 +292,6 @@ const CameraAccess: React.FC<CameraAccessProps> = ({
                 </View>
               </LinearGradient>
             </TouchableOpacity>
-
           </View>
         </View>
       </ScrollView>

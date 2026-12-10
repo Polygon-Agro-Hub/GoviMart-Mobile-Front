@@ -73,7 +73,7 @@ export const BRDocumentUploader: React.FC<BRDocumentUploaderProps> = ({
 
     try {
       setCompressing(true);
-      // Resize to max 1600px width (standard clear document size) and compress as JPEG 0.7
+      // Resize to max 1600px width and compress as JPEG 0.7
       const manipResult = await ImageManipulator.manipulateAsync(
         file.uri,
         [{ resize: { width: 1600 } }],
@@ -131,7 +131,7 @@ export const BRDocumentUploader: React.FC<BRDocumentUploaderProps> = ({
         // Automatically compress images to reduce file size and avoid payload limits
         const processedFile = await compressImageIfNeeded(rawFile);
 
-        const maxBytes = 4.5 * 1024 * 1024; // 4.5MB
+        const maxBytes = 4.5 * 1024 * 1024; 
         if (processedFile.size && processedFile.size > maxBytes) {
           Alert.alert(
             "File Too Large",

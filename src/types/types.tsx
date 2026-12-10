@@ -111,7 +111,7 @@ export type RootStackParamList = {
   SignUp: { nearestCity?: string; cityId?: number } | undefined;
   PrivacyPolicy: undefined;
   TermsConditions:undefined;
-  Home: undefined;
+  Home: { categoryId?: string } | undefined;
   SignUpOTP: {
     phoneCode: string;
     phoneNumber: string;
@@ -218,6 +218,9 @@ export type RootStackParamList = {
       image?: string;
       qty: number;
       unitPrice: number;
+      serviceFee?: number;
+      packingFee?: number;
+      packageFee?: number;
     }>;
     alaCarteItems?: Array<{
       id: string;
@@ -252,6 +255,9 @@ export type RootStackParamList = {
       image?: string;
       qty: number;
       unitPrice: number;
+      serviceFee?: number;
+      packingFee?: number;
+      packageFee?: number;
     }>;
     alaCarteItems?: Array<{
       id: string;

@@ -10,6 +10,7 @@ export interface PackageMeta {
   unitPrice: number;
   serviceFee: number;
   packingFee: number;
+  packageFee?: number;
   discountPerUnit?: number; // definepackage.price - marketplacepackages.productPrice
 }
 

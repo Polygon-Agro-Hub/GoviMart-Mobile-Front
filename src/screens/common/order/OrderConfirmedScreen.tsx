@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
   BackHandler,
 } from "react-native";
-import { Ionicons, FontAwesome6 } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import cardStorageService, {
   SavedCard,
 } from "@/services/payment/cardStorageService";
@@ -44,18 +44,14 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   const userProfile = useSelector((state: RootState) => state.auth.userProfile);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-
-  // Payment info fetched from the backend invoice (credit / money paid / paymentMethod)
   const [apiPayment, setApiPayment] = useState<{
     creditPaid: number;
     moneyPaid: number;
     paymentMethod?: string;
   } | null>(null);
-
   const orderContext = route.params?.orderContext;
   const invoiceNo = route.params?.invoiceNumber || "INV-PENDING";
   const passedTotal = route.params?.total;
-
   const [savedCard, setSavedCard] = useState<SavedCard | null>(
     (orderContext as any)?.savedCard || null
   );
@@ -72,14 +68,13 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         .then((card) => {
           if (isMounted && card) setSavedCard(card);
         })
-        .catch(() => {});
+        .catch(() => { });
       return () => {
         isMounted = false;
       };
     }
   }, [userProfile?.id, savedCard]);
 
-  // Fetch the saved invoice so we know how much was paid using credit
   React.useEffect(() => {
     const orderId = route.params?.orderId;
     const processOrderId = (route.params as any)?.processOrderId;
@@ -124,15 +119,12 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     minute: "2-digit",
   });
 
-  // ─── SCHEDULE DATE RESOLUTION ──────────────────────────────────────────────
   const calcOrders = orderContext?.checkoutDetails?.calculatedOrders || [];
   let displayScheduleDate = "As Scheduled";
   if (calcOrders.length > 0) {
-    // Recurring schedule: display the 1st scheduled order date
     displayScheduleDate =
       calcOrders[0].date || (calcOrders[0] as any).dateStr || "As Scheduled";
   } else if (orderContext?.checkoutDetails?.deliveryDate) {
-    // One Time order delivery date
     displayScheduleDate = orderContext.checkoutDetails.deliveryDate;
   } else if (route.params?.deliveryDate || route.params?.scheduleDate) {
     displayScheduleDate =
@@ -146,7 +138,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     route.params?.timeSlot ||
     "08:00 AM - 12:00 PM";
 
-  // ─── TOTALS & BREAKDOWN ────────────────────────────────────────────────────
   const packageTotal = orderContext?.packageTotal || 0;
   const productTotal = orderContext?.productTotal || 0;
   const discount = orderContext?.discount || 0;
@@ -167,19 +158,19 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
 
   const couponDiscount =
     orderContext?.couponDiscount !== undefined &&
-    Number(orderContext?.couponDiscount) > 0
+      Number(orderContext?.couponDiscount) > 0
       ? parseFloat(String(orderContext.couponDiscount)) || 0
       : orderContext?.couponValue !== undefined &&
-          Number(orderContext?.couponValue) > 0
+        Number(orderContext?.couponValue) > 0
         ? parseFloat(String(orderContext.couponValue)) || 0
         : orderContext?.checkoutDetails?.couponValue !== undefined &&
-            Number(orderContext?.checkoutDetails?.couponValue) > 0
+          Number(orderContext?.checkoutDetails?.couponValue) > 0
           ? parseFloat(String(orderContext.checkoutDetails.couponValue)) || 0
           : orderContext?.appliedCoupon?.discount !== undefined &&
-              Number(orderContext?.appliedCoupon?.discount) > 0
+            Number(orderContext?.appliedCoupon?.discount) > 0
             ? parseFloat(String(orderContext.appliedCoupon.discount)) || 0
             : route.params?.couponValue !== undefined &&
-                Number(route.params?.couponValue) > 0
+              Number(route.params?.couponValue) > 0
               ? parseFloat(String(route.params.couponValue)) || 0
               : 0;
 
@@ -189,35 +180,34 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
       : orderContext?.grandTotal !== undefined
         ? orderContext.grandTotal
         : Math.max(
-            0,
-            packageTotal +
-              productTotal -
-              discount -
-              couponDiscount +
-              (isFreeDeliveryCoupon ? 0 : deliveryFee),
-          );
+          0,
+          packageTotal +
+          productTotal -
+          discount -
+          couponDiscount +
+          (isFreeDeliveryCoupon ? 0 : deliveryFee),
+        );
 
-  // ─── CREDIT PAYMENT ────────────────────────────────────────────────────────
-  // Prefer the saved invoice value; fall back to what the order context carried.
+
   const creditPaid: number =
     apiPayment && apiPayment.creditPaid > 0
       ? apiPayment.creditPaid
       : parseFloat(
-          String(
-            (orderContext as any)?.creditPaid ??
-              (orderContext as any)?.checkoutDetails?.creditPaid ??
-              (route.params as any)?.creditPaid ??
-              0,
-          ),
-        ) || 0;
+        String(
+          (orderContext as any)?.creditPaid ??
+          (orderContext as any)?.checkoutDetails?.creditPaid ??
+          (route.params as any)?.creditPaid ??
+          0,
+        ),
+      ) || 0;
 
   const amountToPay = Math.max(0, Number(total) - creditPaid);
 
   const methodStr = String(
     apiPayment?.paymentMethod ||
-      (orderContext as any)?.paymentMethod ||
-      (route.params as any)?.paymentMethod ||
-      ""
+    (orderContext as any)?.paymentMethod ||
+    (route.params as any)?.paymentMethod ||
+    ""
   ).toLowerCase();
   const isCard = methodStr === "card" || methodStr === "payhere";
   const isCash = methodStr === "cash";
@@ -294,13 +284,13 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   const formatPhoneNumber = (rawPhone: any): string => {
     if (!rawPhone || rawPhone === "N/A") return "";
     let cleaned = String(rawPhone).trim();
-    // remove all leading + signs
+
     cleaned = cleaned.replace(/^\++/, "");
-    // if starts with 94 followed by number
+
     if (cleaned.startsWith("94")) {
       return `+94 ${cleaned.slice(2).trim()}`;
     }
-    // if starts with 0 (e.g. 0764512395)
+
     if (cleaned.startsWith("0")) {
       return `+94 ${cleaned.slice(1).trim()}`;
     }
@@ -317,7 +307,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     const targetInvoiceNo = route.params?.invoiceNumber || invoiceNo;
     let apiInvoice: any = null;
 
-    // Prefer processOrderId if available (guarantees exact delivery for Once a Week / Twice a Week)
     const targetQueryId = processOrderId || orderId;
 
     if (targetQueryId) {
@@ -392,34 +381,34 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         apiInvoice?.familyPackItems ||
         (orderCtx.packageInfo
           ? [
-              {
-                id: 1,
-                name: orderCtx.packageInfo.displayName || "Family Pack",
-                unitPrice: orderCtx.packageInfo.productPrice || packageTotal,
-                quantity: 1,
-                amount: orderCtx.packageInfo.productPrice || packageTotal,
-                packageDetails: orderCtx.packageInfo.packageDetails || [],
-              },
-            ]
+            {
+              id: 1,
+              name: orderCtx.packageInfo.displayName || "Family Pack",
+              unitPrice: orderCtx.packageInfo.productPrice || packageTotal,
+              quantity: 1,
+              amount: orderCtx.packageInfo.productPrice || packageTotal,
+              packageDetails: orderCtx.packageInfo.packageDetails || [],
+            },
+          ]
           : []),
       additionalItems:
         (apiInvoice?.additionalItems && apiInvoice.additionalItems.length > 0)
           ? apiInvoice.additionalItems
           : (orderCtx.additionalItems || []).map((item: any, idx: number) => {
-              const qtyNum = typeof item.quantity === "number" ? item.quantity : (parseFloat(item.qty || item.quantity) || 1);
-              const uPrice = typeof item.unitPrice === "number" ? item.unitPrice : (parseFloat(item.normalPrice || item.unitPrice) || 0);
-              const u = item.unit || "kg";
-              const factor = (u.toLowerCase() === "g" || u.toLowerCase() === "ml") ? 1 / 1000 : 1;
-              const calcAmount = Math.round(uPrice * qtyNum * factor * 100) / 100;
-              return {
-                id: item.id || idx + 1,
-                name: item.displayName || item.name || "Item",
-                unitPrice: uPrice,
-                quantity: qtyNum,
-                unit: u,
-                amount: item.amount || item.price || item.finalPrice || calcAmount,
-              };
-            }),
+            const qtyNum = typeof item.quantity === "number" ? item.quantity : (parseFloat(item.qty || item.quantity) || 1);
+            const uPrice = typeof item.unitPrice === "number" ? item.unitPrice : (parseFloat(item.normalPrice || item.unitPrice) || 0);
+            const u = item.unit || "kg";
+            const factor = (u.toLowerCase() === "g" || u.toLowerCase() === "ml") ? 1 / 1000 : 1;
+            const calcAmount = Math.round(uPrice * qtyNum * factor * 100) / 100;
+            return {
+              id: item.id || idx + 1,
+              name: item.displayName || item.name || "Item",
+              unitPrice: uPrice,
+              quantity: qtyNum,
+              unit: u,
+              amount: item.amount || item.price || item.finalPrice || calcAmount,
+            };
+          }),
       familyPackTotal:
         apiInvoice?.familyPackTotal !== undefined
           ? apiInvoice.familyPackTotal
@@ -442,7 +431,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         apiInvoice?.fullTotal !== undefined && apiInvoice?.fullTotal !== null
           ? apiInvoice.fullTotal
           : apiInvoice?.grandTotal !== undefined &&
-              apiInvoice?.grandTotal !== null
+            apiInvoice?.grandTotal !== null
             ? apiInvoice.grandTotal
             : orderCtx?.fullTotal !== undefined && orderCtx?.fullTotal !== null
               ? orderCtx.fullTotal
@@ -451,68 +440,68 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         apiInvoice?.fullTotal !== undefined && apiInvoice?.fullTotal !== null
           ? apiInvoice.fullTotal
           : apiInvoice?.grandTotal !== undefined &&
-              apiInvoice?.grandTotal !== null
+            apiInvoice?.grandTotal !== null
             ? apiInvoice.grandTotal
             : orderCtx?.fullTotal !== undefined && orderCtx?.fullTotal !== null
               ? orderCtx.fullTotal
               : total,
       billingInfo: apiInvoice?.billingInfo
         ? {
-            ...apiInvoice.billingInfo,
-            phone: formatPhoneNumber(apiInvoice.billingInfo.phone),
-          }
+          ...apiInvoice.billingInfo,
+          phone: formatPhoneNumber(apiInvoice.billingInfo.phone),
+        }
         : {
-            title: customerObj?.title || userProf.title || "",
-            fullName:
-              customerObj?.fullName ||
-              `${userProf.firstName || ""} ${userProf.lastName || ""}`.trim() ||
-              checkout.fullName ||
-              "Valued Customer",
-            email: customerObj?.email || userProf.email || "N/A",
-            phone: formatPhoneNumber(
-              customerObj?.phoneNumber ||
-                userProf.phoneNumber ||
-                checkout.phone1 ||
-                "N/A",
-            ),
-            buildingType: isApartment ? "Apartment" : "House",
-            houseNo: checkout.houseNo || "",
-            street: checkout.street || checkout.streetName || "",
-            city: checkout.cityName || checkout.city || "",
-            buildingNo: checkout.buildingNo || "",
-            apartmentName: checkout.buildingName || "",
-            flatNo: checkout.flatNumber || checkout.flatNo || "",
-            floorNo: checkout.floorNumber || checkout.floorNo || "",
-          },
+          title: customerObj?.title || userProf.title || "",
+          fullName:
+            customerObj?.fullName ||
+            `${userProf.firstName || ""} ${userProf.lastName || ""}`.trim() ||
+            checkout.fullName ||
+            "Valued Customer",
+          email: customerObj?.email || userProf.email || "N/A",
+          phone: formatPhoneNumber(
+            customerObj?.phoneNumber ||
+            userProf.phoneNumber ||
+            checkout.phone1 ||
+            "N/A",
+          ),
+          buildingType: isApartment ? "Apartment" : "House",
+          houseNo: checkout.houseNo || "",
+          street: checkout.street || checkout.streetName || "",
+          city: checkout.cityName || checkout.city || "",
+          buildingNo: checkout.buildingNo || "",
+          apartmentName: checkout.buildingName || "",
+          flatNo: checkout.flatNumber || checkout.flatNo || "",
+          floorNo: checkout.floorNumber || checkout.floorNo || "",
+        },
       pickupInfo: (() => {
         const apiPickup = apiInvoice?.pickupInfo;
         const localPickup = orderCtx.pickupCenter
           ? {
-              centerId: String(
-                orderCtx.pickupCenter.id ||
-                  orderCtx.pickupCenter.centerId ||
-                  "",
-              ),
-              centerName:
-                orderCtx.pickupCenter.centerName ||
-                orderCtx.pickupCenter.name ||
-                null,
-              contact01:
-                orderCtx.pickupCenter.contact01 ||
-                orderCtx.pickupCenter.phone1 ||
-                null,
-              address: {
-                street: orderCtx.pickupCenter.street || "",
-                city: orderCtx.pickupCenter.city || "",
-                district: orderCtx.pickupCenter.district || "",
-                province: orderCtx.pickupCenter.province || "",
-                country: "Sri Lanka",
-                zipCode:
-                  orderCtx.pickupCenter.zipcode ||
-                  orderCtx.pickupCenter.zipCode ||
-                  "",
-              },
-            }
+            centerId: String(
+              orderCtx.pickupCenter.id ||
+              orderCtx.pickupCenter.centerId ||
+              "",
+            ),
+            centerName:
+              orderCtx.pickupCenter.centerName ||
+              orderCtx.pickupCenter.name ||
+              null,
+            contact01:
+              orderCtx.pickupCenter.contact01 ||
+              orderCtx.pickupCenter.phone1 ||
+              null,
+            address: {
+              street: orderCtx.pickupCenter.street || "",
+              city: orderCtx.pickupCenter.city || "",
+              district: orderCtx.pickupCenter.district || "",
+              province: orderCtx.pickupCenter.province || "",
+              country: "Sri Lanka",
+              zipCode:
+                orderCtx.pickupCenter.zipcode ||
+                orderCtx.pickupCenter.zipCode ||
+                "",
+            },
+          }
           : undefined;
 
         const apiHasName =
@@ -540,7 +529,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
       );
       const targetFileName = `Invoice_${cleanInvoiceNumber}.pdf`;
 
-      // ─── ANDROID: let the user pick a folder (SAF) ───────────────────────
       if (Platform.OS === "android") {
         const { base64: pdfBase64 } = await Print.printToFileAsync({
           html: htmlContent,
@@ -573,7 +561,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         return;
       }
 
-      // ─── iOS: open the share sheet -> "Save to Files" lets user pick a folder
       const isAvailable = await Sharing.isAvailableAsync();
       if (!isAvailable) {
         Alert.alert(
@@ -588,7 +575,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         width: 595,
       });
 
-      // Give the PDF a proper name (Print's cache file has a random name)
       const namedUri = `${FileSystem.cacheDirectory}${targetFileName}`;
       await FileSystem.deleteAsync(namedUri, { idempotent: true });
       await FileSystem.copyAsync({ from: uri, to: namedUri });
@@ -606,15 +592,12 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     }
   };
 
-  // Creates a PDF whose file NAME is exactly `fileName` (expo-print's own file
-  // has a random name, and dialogTitle does not rename it).
   const createNamedPdf = async (
     htmlContent: string,
     fileName: string,
   ): Promise<string> => {
     const namedUri = `${FileSystem.cacheDirectory}${fileName}`;
 
-    // Preferred: print to a plain uri, then copy it to a correctly named file
     try {
       const { uri } = await Print.printToFileAsync({
         html: htmlContent,
@@ -630,7 +613,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
       );
     }
 
-    // Fallback (e.g. Expo Go sandbox): write the PDF ourselves under the right name
     const { base64: pdfBase64 } = await Print.printToFileAsync({
       html: htmlContent,
       width: 595,
@@ -694,7 +676,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         backgroundColor: "#FFFFFF",
       }}
     >
-      {/* ─── SCROLLABLE CONTENT (Main content centered in screen) ──────── */}
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -705,7 +687,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           paddingBottom: 28,
         }}
       >
-        {/* ─── ORDER PLACED TITLE ──────────────────────────────────── */}
+
         <Text
           style={{
             textAlign: "center",
@@ -717,7 +699,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           Order Placed!
         </Text>
 
-        {/* ─── CONFIRMED STAR BADGE (Previous original design) ────────── */}
+
         <View
           style={{
             alignSelf: "center",
@@ -744,7 +726,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           </Text>
         </View>
 
-        {/* Subtitle Description */}
+
         <Text
           style={{
             textAlign: "center",
@@ -760,7 +742,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           successfully. We'll deliver it as scheduled.
         </Text>
 
-        {/* ─── ORDER ID BOX ────────────────────────────────────────────── */}
+
         <View
           style={{
             borderWidth: 1,
@@ -804,7 +786,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           </Text>
         </View>
 
-        {/* ─── SCHEDULE DATE CARD ──────────────────────────────────────── */}
+
         <View
           style={{
             height: 59,
@@ -853,7 +835,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           </View>
         </View>
 
-        {/* ─── SCHEDULE TIME SLOT CARD ─────────────────────────────────── */}
+
         <View
           style={{
             height: 59,
@@ -902,7 +884,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           </View>
         </View>
 
-        {/* ─── ORDER SUMMARY CARD ──────────────────────────────────────── */}
+
         <Text
           style={{
             fontSize: 13,
@@ -926,7 +908,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             marginBottom: 14,
           }}
         >
-          {/* For Packages (only if > 0) */}
+
           {packageTotal > 0 && (
             <View
               style={{
@@ -946,7 +928,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {/* Ala Carte Items (only if > 0) */}
+
           {productTotal > 0 && (
             <View
               style={{
@@ -966,7 +948,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {/* Discount (only if > 0) */}
+
           {discount > 0 && (
             <View
               style={{
@@ -986,7 +968,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {/* Coupon Discount (only if > 0) */}
+
           {couponDiscount > 0 && (
             <View
               style={{
@@ -1006,7 +988,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {/* Delivery Fee (ONLY if > 0 - never show if 0) */}
+
           {deliveryFee > 0 && (
             <View
               style={{
@@ -1026,7 +1008,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {/* Free Delivery Coupon note */}
+
           {isFreeDeliveryCoupon && deliveryFee === 0 && (
             <View
               style={{
@@ -1046,7 +1028,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {/* Divider */}
+
           <View
             style={{
               height: 1,
@@ -1055,7 +1037,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             }}
           />
 
-          {/* Total */}
+
           <View
             style={{
               flexDirection: "row",
@@ -1085,7 +1067,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             </Text>
           </View>
 
-          {/* Paid using Polygon Wallet (only if > 0) */}
+
           {creditPaid > 0 && (
             <>
               <View
@@ -1137,7 +1119,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           )}
         </View>
 
-        {/* ─── DELIVERY NOTIFICATION BANNER ─────────────────────────────── */}
         <View
           style={{
             height: 38,
@@ -1174,7 +1155,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           </Text>
         </View>
 
-        {/* ─── DIRECT BACK TO HOME BUTTON ──────────────────────────────── */}
+
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={handleBackHome}
@@ -1203,7 +1184,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           </Text>
         </TouchableOpacity>
 
-        {/* ─── INVOICE BUTTONS (Download & Share) ───────────────────────── */}
+
         <View
           style={{
             flexDirection: "row",

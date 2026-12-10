@@ -17,32 +17,21 @@ import CustomHeader from "@/component/common/CustomHeader";
 
 type Props = StackScreenProps<RootStackParamList, "SetQauntity">;
 
-/* ---------------------------------------------------------
-   Types
---------------------------------------------------------- */
+
 
 type ProductInfo = {
   id: string;
   name: string;
-  icon?: string; // emoji fallback if no image
-  image?: string; // uri — takes priority over icon
+  icon?: string;
+  image?: string;
   unit: "kg";
-  baseQty: number; // qty (in kg) the price below refers to
+  baseQty: number;
   pricePerBaseQty: number;
 };
 
-/* ---------------------------------------------------------
-   Layout constants for the product rows
---------------------------------------------------------- */
-
-const ROW_SIDE_PADDING = 32; // space left/right of each row
-const AVATAR_SIZE = 80; // circle size
-const AVATAR_GAP = 16; // gap between circle and text
-const TEXT_MAX_WIDTH = 170; // width of the name/qty/price column
-
-/* ---------------------------------------------------------
-   Small presentational helpers
---------------------------------------------------------- */
+const AVATAR_SIZE = 80;
+const AVATAR_GAP = 16;
+const TEXT_MAX_WIDTH = 170;
 
 const ProductAvatar: React.FC<{ product: ProductInfo }> = ({ product }) => (
   <View
@@ -68,14 +57,13 @@ const ProductRow: React.FC<{
 }> = ({ product, subtitle, price }) => {
   const { width: screenWidth } = useWindowDimensions();
 
-  // Never wider than what fits on screen (keeps 32px margin each side)
   const textWidth = Math.min(
     TEXT_MAX_WIDTH,
     screenWidth - 64 - AVATAR_SIZE - AVATAR_GAP,
   );
 
   return (
-    // justify-center puts the image + text block in the middle of the screen
+
     <View className="flex-row items-center justify-center w-full">
       <ProductAvatar product={product} />
 
@@ -104,17 +92,15 @@ const SummaryRow: React.FC<{
 }> = ({ label, value, bold, valueColor }) => (
   <View className="flex-row justify-between items-center py-3">
     <Text
-      className={`flex-1 mr-4 text-[14px] ${
-        bold ? "font-bold text-black" : "text-[#6B6B6B]"
-      }`}
+      className={`flex-1 mr-4 text-[14px] ${bold ? "font-bold text-black" : "text-[#6B6B6B]"
+        }`}
       numberOfLines={2}
     >
       {label}
     </Text>
     <Text
-      className={`text-[14px] ${
-        bold ? "font-bold" : "font-semibold text-black"
-      }`}
+      className={`text-[14px] ${bold ? "font-bold" : "font-semibold text-black"
+        }`}
       style={[{ flexShrink: 0 }, valueColor ? { color: valueColor } : null]}
     >
       {value}
@@ -128,24 +114,13 @@ const formatPrice = (value: number | string) =>
     maximumFractionDigits: 2,
   });
 
-// Quantities are ALWAYS shown in kg. The unit type is never switched.
-const formatQty = (qtyKg: number) => `${parseFloat(String(qtyKg))} kg`;
 
-/* ---------------------------------------------------------
-   Screen
---------------------------------------------------------- */
+const formatQty = (qtyKg: number) => `${parseFloat(String(qtyKg))} kg`;
 
 const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
   const rawFrom = route.params?.fromProduct;
   const rawTo = route.params?.toProduct;
   const stepIndex = route.params?.stepIndex ?? 0;
-
-  // ---------------------------------------------------------------------
-  // Payment / delivery method — drives which "Please Note" copy is shown.
-  // Forwarded from ReviewPackage -> ReplaceProduct -> here via route.params.
-  // ---------------------------------------------------------------------
-  // Delivery method -> orders.delivaryMethod       ("Pickup" / "Delivery")
-  // Payment method  -> processorders.paymentMethod ("Cash" / "Card")
   const paymentMethod: string = String(route.params?.paymentMethod || "")
     .trim()
     .toLowerCase();
@@ -153,10 +128,10 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
     .trim()
     .toLowerCase();
 
-    const isPaid =
-  Number(route.params?.isPaid) === 1 || route.params?.isPaid === true;
+  const isPaid =
+    Number(route.params?.isPaid) === 1 || route.params?.isPaid === true;
 
-  // "pickup" (or "Pickup" from the DB) -> pickup. "home" / "delivery" -> delivery.
+
   const isPickup = deliveryMethod.includes("pickup");
   const isCard =
     paymentMethod.includes("card") ||
@@ -164,8 +139,7 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
     paymentMethod.includes("online");
 
   const fromProduct: ProductInfo = useMemo(() => {
-    // The package item quantity is always stored in kg, so it is used as-is.
-    // (No "> 10 means grams" guessing — with no max limit, 10+ kg is valid.)
+
     const rawQty =
       parseFloat(String(rawFrom?.quantity ?? rawFrom?.qty ?? 1)) || 1;
     const rawPrice = rawFrom?.price || 0;
@@ -181,17 +155,15 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
   }, [rawFrom]);
 
   const toProduct: ProductInfo = useMemo(() => {
-    // Prefer the true per-kg rate (perKgPrice, set by normalizeToKg in
-    // ReplaceProductScreen). Falling back to normalPrice/price only if
-    // perKgPrice wasn't provided.
+
     const priceVal =
       parseFloat(
         String(
           rawTo?.perKgPrice ??
-            rawTo?.normalPrice ??
-            rawTo?.price ??
-            rawTo?.pricePerBaseQty ??
-            0,
+          rawTo?.normalPrice ??
+          rawTo?.price ??
+          rawTo?.pricePerBaseQty ??
+          0,
         ),
       ) || 0;
 
@@ -202,14 +174,14 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
       image: rawTo?.image,
       unit: "kg",
       baseQty: 1,
-      pricePerBaseQty: priceVal, // per-kg rate
+      pricePerBaseQty: priceVal,
     };
   }, [rawTo]);
 
   const rawStepVal =
     rawTo?.changeby != null &&
-    String(rawTo.changeby).trim() !== "" &&
-    parseFloat(String(rawTo.changeby)) > 0
+      String(rawTo.changeby).trim() !== "" &&
+      parseFloat(String(rawTo.changeby)) > 0
       ? parseFloat(String(rawTo.changeby))
       : rawTo?.step != null && parseFloat(String(rawTo.step)) > 0
         ? parseFloat(String(rawTo.step))
@@ -217,8 +189,8 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
 
   const rawMinVal =
     rawTo?.startValue != null &&
-    String(rawTo.startValue).trim() !== "" &&
-    parseFloat(String(rawTo.startValue)) > 0
+      String(rawTo.startValue).trim() !== "" &&
+      parseFloat(String(rawTo.startValue)) > 0
       ? parseFloat(String(rawTo.startValue))
       : rawStepVal;
 
@@ -231,16 +203,13 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
       ? parseFloat((rawMinVal / 1000).toFixed(3))
       : parseFloat(rawMinVal.toFixed(3));
 
-  // NOTE: there is intentionally NO maximum quantity.
 
-  // Default quantity comes from the REPLACEMENT product's own startValue
-  // (minQty), not from the original product being replaced.
   const [quantity, setQuantity] = useState<number>(minQty);
 
   const fromUnitPrice = fromProduct.pricePerBaseQty;
   const fromPrice = fromUnitPrice * fromProduct.baseQty;
 
-  const toUnitPrice = toProduct.pricePerBaseQty; // per-kg rate
+  const toUnitPrice = toProduct.pricePerBaseQty;
   const toPrice = useMemo(
     () => Number((toUnitPrice * quantity).toFixed(2)),
     [toUnitPrice, quantity],
@@ -248,7 +217,6 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
 
   const balance = useMemo(() => fromPrice - toPrice, [fromPrice, toPrice]);
   const isCredit = balance >= 0;
-  // Treat anything that rounds to Rs. 0.00 as zero (avoids float noise)
   const isBalanceZero = Number(balance.toFixed(2)) === 0;
 
   const decrease = () =>
@@ -273,10 +241,10 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
       name: toProduct.name,
       icon: toProduct.icon || "🥗",
       image: toProduct.image,
-      price: toUnitPrice, // per-kg rate, so downstream qty*price math stays correct
+      price: toUnitPrice,
       quantity: quantity,
       minQuantity: minQty,
-      unit: "kg" as const, // unit type is always kg
+      unit: "kg" as const,
       step: step,
       productType: rawFrom?.productType || rawTo?.productTypeId,
       productTypeId: rawFrom?.productTypeId || rawTo?.productTypeId,
@@ -314,10 +282,7 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
 
   let noteContent: React.ReactNode;
 
-  // 1) Check PAYMENT first.
-  //    Card + paid   → credited / additional wording
-  //    Card + unpaid → "total amount you need to pay ... will be reduced/increased"
-  //    Cash          → then check DELIVERY: pickup or delivery
+
   if (isCard && isPaid) {
     noteContent = isCredit ? (
       <>
@@ -345,7 +310,7 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
       </>
     );
   }
-  
+
   return (
     <View className="flex-1 bg-white">
       <StatusBar backgroundColor="#FFFFFF" barStyle="dark-content" />
@@ -391,9 +356,8 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
               onPress={decrease}
               disabled={quantity <= minQty}
               activeOpacity={0.7}
-              className={`w-11 h-11 rounded-full items-center justify-center ${
-                quantity <= minQty ? "bg-[#EEEEEE]" : "bg-[#000000]"
-              }`}
+              className={`w-11 h-11 rounded-full items-center justify-center ${quantity <= minQty ? "bg-[#EEEEEE]" : "bg-[#000000]"
+                }`}
             >
               <Ionicons
                 name="remove"
@@ -457,14 +421,10 @@ const ChangeProductQuantity: React.FC<Props> = ({ navigation, route }) => {
           style={{
             height: 50,
             borderRadius: 40,
-
-            // iOS shadow (X 0, Y 2, Blur 4, #000000 @ 20%)
             shadowColor: "#000000",
             shadowOffset: { width: 0, height: 2 },
             shadowOpacity: 0.2,
             shadowRadius: 4,
-
-            // Android shadow
             elevation: 6,
           }}
         >

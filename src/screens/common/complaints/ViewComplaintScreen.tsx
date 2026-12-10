@@ -79,7 +79,6 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
   const [complaint, setComplaint] = useState<ComplaintDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Opened from Order Details => go back there, otherwise Complaint History
   const handleBack = useCallback(() => {
     if (fromOrderId) {
       navigation.navigate("OrderDetails", { orderId: fromOrderId } as any);
@@ -103,7 +102,6 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
         );
         if (response.data && response.data.status && response.data.data) {
           setComplaint(response.data.data);
-          console.log("fetched Conplaint details: ", response.data.data);
         } else {
           setComplaint(null);
         }
@@ -224,9 +222,8 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
           {/* Description */}
 
           <View
-            className={`px-1.5 py-[7px] ${
-              hasPhotos ? "border-b border-[#EEF0F2]" : ""
-            }`}
+            className={`px-1.5 py-[7px] ${hasPhotos ? "border-b border-[#EEF0F2]" : ""
+              }`}
           >
             <Text className="text-[13px] text-[#676771] mb-[4px]">
               Description
@@ -269,10 +266,6 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
             </View>
           )}
         </View>
-
-        {/* ================================================= */}
-        {/* STATUS TIMELINE CARD */}
-        {/* ================================================= */}
 
         <View className="border border-[#DCE2E8] rounded-2xl px-2.5 py-3.5 bg-white relative">
           {/* Connecting line */}
@@ -339,9 +332,8 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
 
           <View className="flex-row items-center min-h-[64px] mb-0">
             <View
-              className={`w-[35px] h-[35px] rounded-full justify-center items-center z-10 ${
-                isClosed ? "bg-black" : "bg-[#F0F1F4]"
-              }`}
+              className={`w-[35px] h-[35px] rounded-full justify-center items-center z-10 ${isClosed ? "bg-black" : "bg-[#F0F1F4]"
+                }`}
             >
               <Ionicons
                 name="chatbubble-ellipses"

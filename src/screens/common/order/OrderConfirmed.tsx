@@ -28,9 +28,8 @@ import cardStorageService, {
 import apiClient from "@/services/config-service/axio-config";
 import { ENDPOINTS } from "@/services/config-service/endpoints";
 import { getAuthHeader } from "@/services/config-service/auth-header";
+import { MONTH_NAMES } from "@/constants/days_month";
 
-// NOTE: add  OrderConfirmation: { orderId: number }  to RootStackParamList
-// NOTE: add  totalCardDue?: number  to the "OrderConfirmedOrderCancelScreen" params
 type OrderConfirmationNavigationProp = StackNavigationProp<
   RootStackParamList,
   "OrderConfirmation"
@@ -45,23 +44,7 @@ interface Props {
   route: OrderConfirmationRouteProp;
 }
 
-// ─── HELPERS ─────────────────────────────────────────────────────────────────
-const MONTHS_LONG = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-const CONFIRM_DEADLINE_HOUR = 18; 
+const CONFIRM_DEADLINE_HOUR = 18;
 const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 6:00 PM.";
 
 const isPastConfirmDeadline = (): boolean => {
@@ -69,22 +52,20 @@ const isPastConfirmDeadline = (): boolean => {
   return sl.getUTCHours() >= CONFIRM_DEADLINE_HOUR;
 };
 
-// "2026-08-04 05:30:00" -> "August 04, 2026" (reads digits literally, no TZ shift)
 const formatLongDate = (raw: any): string => {
   if (!raw) return "N/A";
   const str = raw instanceof Date ? raw.toISOString() : String(raw);
   const m = str.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
   if (!m) return "N/A";
-  return `${MONTHS_LONG[parseInt(m[2], 10) - 1]} ${m[3]}, ${m[1]}`;
+  return `${MONTH_NAMES[parseInt(m[2], 10) - 1]} ${m[3]}, ${m[1]}`;
 };
 
-// "July 20, 2026" and "11:00 AM" from a created date
 const formatPlacedAt = (raw: any): { date: string; time: string } => {
   if (!raw) return { date: "", time: "" };
   const d = new Date(raw);
   if (isNaN(d.getTime())) return { date: "", time: "" };
   return {
-    date: `${MONTHS_LONG[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`,
+    date: `${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`,
     time: d.toLocaleTimeString("en-US", {
       hour: "2-digit",
       minute: "2-digit",
@@ -97,12 +78,12 @@ const formatAmount = (amount: number | string) => {
     typeof amount === "number"
       ? amount
       : parseFloat(
-          String(amount || "")
-            .replace(/Rs\.?/gi, "")
-            .replace(/LKR/gi, "")
-            .replace(/,/g, "")
-            .trim(),
-        ) || 0;
+        String(amount || "")
+          .replace(/Rs\.?/gi, "")
+          .replace(/LKR/gi, "")
+          .replace(/,/g, "")
+          .trim(),
+      ) || 0;
   return n.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -111,7 +92,6 @@ const formatAmount = (amount: number | string) => {
 
 const num = (v: any) => parseFloat(String(v ?? 0)) || 0;
 
-// Same parser as ConfirmOrderDetailsScreen (handles "Rs. 1,200.00", null, etc.)
 const parsePriceValue = (value: unknown): number | null => {
   if (value == null || value === "") return null;
   if (typeof value === "number") return value;
@@ -125,7 +105,6 @@ const parsePriceValue = (value: unknown): number | null => {
   return isNaN(parsed) ? null : parsed;
 };
 
-// Same rules as the backend (isCardPayment in package-review.dao.js)
 const detectPayment = (order: any) => {
   const m = String(order?.paymentMethod || "")
     .trim()
@@ -141,7 +120,6 @@ const detectPayment = (order: any) => {
   return { m, paid, isCard, isCash: hasCash, hasCredit };
 };
 
-// ─── CARD BRAND BADGE ────────────────────────────────────────────────────────
 const CardBrand: React.FC<{ brand?: string }> = ({ brand }) => {
   const b = (brand || "").toLowerCase();
   if (b.includes("visa")) {
@@ -241,7 +219,6 @@ const Divider: React.FC<{ my?: number }> = ({ my = 8 }) => (
   <View style={{ height: 1, backgroundColor: "#E1E7EE", marginVertical: my }} />
 );
 
-// ─── SCREEN ──────────────────────────────────────────────────────────────────
 const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const orderId = route.params?.orderId;
 
@@ -254,21 +231,15 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const [submitting, setSubmitting] = useState<"confirm" | "cancel" | null>(
     null,
   );
-  // Recalculated total (today's marketplace prices) sent to the confirm call.
   const newTotalRef = useRef<number | null>(null);
-
   const [rawPackagesData, setRawPackagesData] = useState<any[]>([]);
   const [rawItemsData, setRawItemsData] = useState<any[]>([]);
-
-  // ── 6 PM confirm deadline ────────────────────────────────────────────────
-  // Starts from the current time and flips to true once 6:00 PM passes while
-  // the user is still on this screen (checked every 15 seconds).
   const [deadlinePassed, setDeadlinePassed] = useState<boolean>(
     isPastConfirmDeadline(),
   );
 
   useEffect(() => {
-    if (deadlinePassed) return; // already past 6 PM, nothing to watch
+    if (deadlinePassed) return;
     const id = setInterval(() => {
       if (isPastConfirmDeadline()) {
         setDeadlinePassed(true);
@@ -279,13 +250,8 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     return () => clearInterval(id);
   }, [deadlinePassed]);
 
-  // ── Success modal state ──────────────────────────────────────────────────
   const [showSuccessOverlay, setShowSuccessOverlay] = useState(false);
   const [successInvoiceNo, setSuccessInvoiceNo] = useState("");
-
-  // True from the moment the gateway reports success until the confirm API
-  // finishes. Kept in a ref too so the gateway modal's onClose (which fires
-  // right after onSuccess) can't reset the loading state mid-confirm.
   const [paymentProcessing, setPaymentProcessing] = useState(false);
   const paymentProcessingRef = useRef(false);
   const startPaymentProcessing = () => {
@@ -299,7 +265,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
   const userProfile = useSelector((state: RootState) => state.auth.userProfile);
 
-  // ── Payment Gateway & Saved Card State ───────────────────────────────────
   const [activeGateway, setActiveGateway] = useState<string>("payments_lk");
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
   const [checkoutSession, setCheckoutSession] =
@@ -310,10 +275,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     processOrderId?: string | number;
     newTotal?: number;
     isPaid?: number;
-    syncMoneyPaid?: boolean; // paid order + price increase: sync moneyPaid after confirm
+    syncMoneyPaid?: boolean;
   } | null>(null);
 
-  // Fetch active payment gateway
   useEffect(() => {
     const fetchActiveGateway = async () => {
       try {
@@ -331,14 +295,13 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     fetchActiveGateway();
   }, []);
 
-  // Fetch saved card for 1-click charge
   useEffect(() => {
     let isMounted = true;
     const loadCard = async () => {
       try {
         const card = await cardStorageService.getSavedCard(userProfile?.id);
         if (isMounted) setSavedCard(card);
-      } catch {}
+      } catch { }
     };
     loadCard();
     return () => {
@@ -366,7 +329,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
         if (packagesRes.data?.status) {
           setRawPackagesData(packagesRes.data.data || []);
-          // one package may appear on several rows -> group by id like OrderDetails
+
           const seen = new Map<string, { price: number; qty: number }>();
           (packagesRes.data.data as any[]).forEach((p) => {
             const key = String(p.packageId || p.displayName);
@@ -388,9 +351,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           const items = (itemsRes.data.data || []) as any[];
           setRawItemsData(items);
 
-          // Same rules as ConfirmOrderDetailsScreen.
-          // Only current marketplace values are used for the discount:
-          // if today normalPrice == discountedPrice, discount is 0.
           let currentGrossTotal = 0;
           let currentDiscountTotal = 0;
 
@@ -403,10 +363,10 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
             const mktNormal = parsePriceValue(it.marketNormalPrice);
             const mktDisc = parsePriceValue(it.marketDiscountedPrice);
 
-            // today's normal (undiscounted) price for this line
+
             const todayNormal =
               mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
-            // today's effective price: discounted if available, else normal
+
             const todayNet =
               mktDisc != null && mktDisc > 0
                 ? mktDisc * qtyInKg
@@ -427,7 +387,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
           setItemsTotal(currentGrossTotal);
           setItemsDiscount(currentDiscountTotal);
-          // Details screen treats prices as live whenever items exist
+
           setHasLiveItemPrices(items.length > 0);
         }
       } catch (err) {
@@ -439,7 +399,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     fetchData();
   }, [orderId]);
 
-  // ─── loading ───────────────────────────────────────────────────────────────
+
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
@@ -457,7 +417,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     );
   }
 
-  // ─── derived values ────────────────────────────────────────────────────────
   const invoiceNo =
     order?.invoiceNo || order?.invNo || order?.invoiceNumber || "N/A";
   const placed = formatPlacedAt(order?.createdAt);
@@ -474,9 +433,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
   const isFreeDeliveryCoupon = Boolean(
     isCouponApplied &&
-      order?.couponType &&
-      (String(order.couponType).toLowerCase().includes("free") ||
-        String(order.couponType).toLowerCase().includes("delivery")),
+    order?.couponType &&
+    (String(order.couponType).toLowerCase().includes("free") ||
+      String(order.couponType).toLowerCase().includes("delivery")),
   );
 
   const productDiscount = hasLiveItemPrices
@@ -491,8 +450,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       : order?.deliveryCharge,
   );
 
-  // DASH SERVICE FEE: orderApp = "Dash" AND isPackage = 0
-  // Service Fee = processorders.fullTotal - processorders.deliveryCharge - total(orderadditionalitems.price)
+
   const isPackageValue = order?.isPackage;
   const isZeroPackage =
     isPackageValue != null && String(isPackageValue).trim() !== ""
@@ -505,32 +463,32 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
   const fullTotalVal = num(order?.fullTotal ?? order?.total);
   const deliveryChargeForCalc = deliveryFee;
-  // Stored (order-time) additional items total
+
   const additionalItemsTotal =
     rawItemsData.length > 0
       ? rawItemsData.reduce(
-          (acc: number, it: any) => acc + (parsePriceValue(it.price) ?? 0),
-          0,
-        )
+        (acc: number, it: any) => acc + (parsePriceValue(it.price) ?? 0),
+        0,
+      )
       : itemsTotal;
 
   const serviceFee = isDashServiceFee
     ? Math.max(0, fullTotalVal - deliveryChargeForCalc - additionalItemsTotal)
     : 0;
-  // Delivery fee keeps its normal rules for every order
+
   const deliveryFeeCharged =
     !isPickup && !isFreeDeliveryCoupon ? deliveryFee : 0;
 
-  // Total is recalculated from live data. DB fullTotal is only a fallback.
+
   const hasLiveData = packagesTotal > 0 || itemsTotal > 0;
   const calculatedTotal = Math.max(
     0,
     packagesTotal +
-      itemsTotal -
-      productDiscount -
-      couponDiscount +
-      deliveryFeeCharged +
-      serviceFee,
+    itemsTotal -
+    productDiscount -
+    couponDiscount +
+    deliveryFeeCharged +
+    serviceFee,
   );
   const orderFullTotal = hasLiveData
     ? calculatedTotal
@@ -540,7 +498,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const creditPaid = num(order?.creditPaid);
   const isCardOrder = pay.isCard;
   const isCashOrder = pay.isCash;
-  // Credit already applied can never exceed the total
   const creditApplied = Math.min(creditPaid, orderFullTotal);
   const remaining = Math.max(0, orderFullTotal - creditApplied);
 
@@ -548,11 +505,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
   const isUnpaidCardOrder = isCardOrder && !pay.paid;
 
-  // ── PRICE INCREASE ON AN ALREADY-PAID ORDER ──────────────────────────────
-  // Example: order fully paid with credit (isPaid = 1), then today's price is
-  // Rs. 100 higher. That Rs. 100 must go straight to the payment gateway.
-  // Amount the customer already paid before today's price change (credit + card).
-  // Cash orders are never "pre-paid".
   const alreadyPaid =
     pay.paid && !isCashOrder
       ? num(order?.amount) > 0
@@ -566,7 +518,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       : 0;
   const hasExtraDue = extraDue >= 0.01;
 
-  // Single amount that must be collected through the gateway on confirm
   const gatewayAmount = isUnpaidCardOrder
     ? remaining
     : hasExtraDue
@@ -574,7 +525,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       : 0;
   const needsGateway = gatewayAmount >= 0.01;
 
-  // Card row in Payment Summary: don't count the price difference twice
   const cardRowAmount = hasExtraDue
     ? Math.max(0, remaining - extraDue)
     : remaining;
@@ -584,25 +534,22 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const cardLast4: string =
     savedCard?.last4 || order?.cardLast4 || order?.cardNumber || "";
 
-  // Keep the ref in sync so handleConfirm sends the same total shown on screen.
   newTotalRef.current = hasLiveData ? orderFullTotal : null;
 
   const busy = submitting !== null;
-  // Loading modal: hidden while the gateway checkout modal or the success
-  // modal is on screen so two native modals are never stacked.
+
   const isSubmitting =
     (submitting === "confirm" || paymentProcessing) &&
     !checkoutModalVisible &&
     !showSuccessOverlay;
 
-  // ─── handlers (defined after the derived values they use) ─────────────────
   const showSuccess = () => {
     setSuccessInvoiceNo(invoiceNo);
     setShowSuccessOverlay(true);
   };
 
   const handlePaymentSuccess = async (confirmPayload?: any) => {
-    // Show loading immediately, before anything else changes.
+
     startPaymentProcessing();
     setSubmitting("confirm");
     setCheckoutModalVisible(false);
@@ -617,22 +564,18 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     }
 
     try {
-      // syncMoneyPaid is a frontend-only flag, never sent to the API
+
       const { syncMoneyPaid, ...apiPayload } = payload;
 
-      // 1st call: confirm the order with live prices (unchanged backend flow)
+
       await orderService.confirmOrderWithLivePrices({
         ...apiPayload,
         isPaid: 1,
       });
 
-      // 2nd call (only for an already-paid order whose price increased):
-      // the order is now confirmed, so the backend's "already confirmed +
-      // isPaid = 1" branch sets amount = newTotal and
-      // moneyPaid = newTotal - creditPaid (the extra paid via gateway).
+
       if (syncMoneyPaid) {
-        // Best-effort: the payment and the 1st confirm already succeeded, so a
-        // failure of this moneyPaid sync must NOT show the error alert.
+
         try {
           await orderService.confirmOrderWithLivePrices({
             orderId: apiPayload.orderId,
@@ -669,7 +612,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handlePaymentCancel = () => {
-    if (paymentProcessingRef.current) return; // payment already succeeded
+    if (paymentProcessingRef.current) return;
     setCheckoutModalVisible(false);
     setCheckoutSession(null);
     setPendingConfirmPayload(null);
@@ -681,11 +624,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleConfirm = async () => {
-    if (submitting) return; // prevent double-tap
+    if (submitting) return;
 
-    // ── 6 PM deadline check (runs at the moment the user taps Confirm) ──
-    // Placed before any card charge or gateway call so nobody is charged for
-    // an order they can no longer confirm.
+
     if (isPastConfirmDeadline()) {
       setDeadlinePassed(true);
       Alert.alert("Time Expired", DEADLINE_MESSAGE, [{ text: "OK" }]);
@@ -706,7 +647,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     const processOrderId =
       order?.processOrderId || order?.proOrderId || order?.id || orderId;
 
-    // ── Unpaid card order OR paid order whose total increased -> gateway ──
     if (needsGateway) {
       const confirmPayload = {
         orderId: effectiveOrderId,
@@ -722,7 +662,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         ? `Polygon Order Price Difference - ${invoiceNo}`
         : `Polygon Order Payment - ${invoiceNo}`;
 
-      // If user has a saved card, go to "PlaceMyOrderCard" selection screen
       if (savedCard) {
         setSubmitting(null);
         navigation.navigate("PlaceMyOrderCard", {
@@ -739,7 +678,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       try {
         const adapter = PaymentGatewayFactory.getAdapter(activeGateway as any);
 
-        // Hosted Checkout Modal (no saved card)
         const session = await adapter.initiatePayment({
           orderId: String(processOrderId || effectiveOrderId),
           amount: gatewayAmount,
@@ -754,14 +692,13 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         Alert.alert(
           "Payment Error",
           err?.response?.data?.message ||
-            err?.message ||
-            "Failed to start payment. Please try again.",
+          err?.message ||
+          "Failed to start payment. Please try again.",
         );
       }
       return;
     }
 
-    // Direct confirm (Cash, already paid order with no price increase, or 100% credit covered)
     try {
       setSubmitting("confirm");
       if (orderId) {
@@ -789,8 +726,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     const processOrderId =
       order?.processOrderId || order?.proOrderId || order?.id || orderId;
 
-    // Group the same package (same key as the totals calculation) so a
-    // package ordered twice is ONE row with qty 2 (shown as "X2").
     const pkgMap = new Map<string, any>();
     rawPackagesData.forEach((p: any) => {
       const key = String(p.packageId || p.displayName || p.id || "pkg");
@@ -824,7 +759,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       const mktNormal = parsePriceValue(it.marketNormalPrice);
       const mktDiscounted = parsePriceValue(it.marketDiscountedPrice);
 
-      // Same rules as the totals calculation
       const todayNormal =
         mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
       const todayNet =
@@ -863,14 +797,11 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       processOrderTotal - totalPaidCredit,
     );
 
-    // Card money really paid BEFORE today's price change
-    // (already-paid amount minus the credit part). Never the price increase.
     const cardPaidBefore =
       pay.paid && !isCashMethod
         ? Math.max(0, alreadyPaid - totalPaidCredit)
         : 0;
 
-    // Card PAID: only real card money, never the unpaid price difference
     const totalPaidCard = Math.max(
       0,
       Math.min(
@@ -879,18 +810,12 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       ),
     );
 
-    // Card DUE:
-    //  - unpaid card order (isPaid = 0), plus
-    //  - price increase on an already-paid order (extraDue)
     const totalCardDue =
       (isCardOrOnline && !pay.paid ? remainingAfterCredit : 0) +
       (hasExtraDue ? extraDue : 0);
 
-    // Cash DUE
     const totalCashDue = isCashMethod && !pay.paid ? remainingAfterCredit : 0;
 
-    // Amount returned to the credit balance on cancel = the creditPaid column value
-    // (same rule as the server).
     let refundCreditAmount = 0;
     if (isCardOrOnline) {
       refundCreditAmount = totalPaidCredit;
@@ -925,7 +850,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       paymentMethod: order?.paymentMethod || "cash",
       refundCreditAmount,
       serviceFee,
-      // new: shown as rows on the cancel screen
       couponDiscount,
       deliveryFee,
       isFreeDeliveryCoupon,
@@ -1102,7 +1026,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
         {/* PAYMENT NOTICE */}
         {hasExtraDue ? (
-          // Already-paid order (credit / card) whose total went up today
           <View
             style={{
               backgroundColor: "#EEF3FF",
@@ -1447,8 +1370,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           )}
         </TouchableOpacity>
 
-        {/* Not disabled after 6 PM on purpose: tapping it shows the
-            "Sorry, you cannot confirm this order after 6:00 PM" alert. */}
+        {/* Not disabled after 6 PM on purpose */}
         <TouchableOpacity
           activeOpacity={0.8}
           disabled={busy}
@@ -1473,8 +1395,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Loading modal: blocks taps between payment completing and the
-          success modal / navigation. */}
+
       <Modal visible={isSubmitting} transparent animationType="fade">
         <View
           style={{
@@ -1524,8 +1445,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           onCancel={(_orderId) => handlePaymentCancel()}
           onClose={() => {
             setCheckoutModalVisible(false);
-            // onClose fires right after onSuccess: don't wipe the loading
-            // state / payload while the confirm call is still running.
             if (paymentProcessingRef.current) return;
             setCheckoutSession(null);
             setPendingConfirmPayload(null);

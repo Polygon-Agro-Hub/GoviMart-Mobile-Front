@@ -33,7 +33,6 @@ interface Props {
 const SaveCardInfoScreen: React.FC<Props> = ({ navigation }) => {
   const userProfile = useSelector((state: RootState) => state.auth?.userProfile);
   const userId = userProfile?.id || "current";
-
   const [cardScheme, setCardScheme] = useState<"visa" | "mastercard">("visa");
   const [saveSecurely, setSaveSecurely] = useState(true);
   const [initiating, setInitiating] = useState(false);
