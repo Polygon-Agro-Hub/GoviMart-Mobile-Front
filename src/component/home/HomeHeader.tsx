@@ -23,7 +23,6 @@ const HomeHeader: React.FC<HomeHeaderProps> = ({ onPressProfile, showUnstableBan
   const hasValidUserImage =
     Boolean(token && !imageError && user?.image && user.image.trim() !== "");
 
-  // Format display name: "Welcome, Guest!" if not logged in, or user name if logged in
   let displayName = "Welcome, Guest!";
   if (token && user) {
     const titlePrefix = user.title ? `${user.title}. ` : "";

@@ -1,11 +1,3 @@
-/**
- * Coupon Types and Theme Configurations
- * Matches design specifications:
- * - Percentage: Primary/Border #5B18AD, Background #FCFAFD
- * - Fixed Amount: Primary/Border #009D3F, Background #F5FFF8
- * - Free Delivery: Primary/Border #FF8F66, Background #FFF1E5
- */
-
 export type CouponType =
   | "Percentage"
   | "Fixed Amount"

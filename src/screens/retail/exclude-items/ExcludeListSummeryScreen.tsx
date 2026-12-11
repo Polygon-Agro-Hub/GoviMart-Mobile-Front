@@ -55,8 +55,6 @@ interface PreferCrop {
   image: string;
 }
 
-
-
 const ExcludeListSummery: React.FC<ExcludeListSummeryProps> = ({
   route,
   navigation,
@@ -65,13 +63,10 @@ const ExcludeListSummery: React.FC<ExcludeListSummeryProps> = ({
   const { customerId, name, title, phoneNumber, cusId, id, fromAccount } =
     route.params || {};
   const isFromAccount = fromAccount === true;
-
   const [excludeCrops, setExcludeCrops] = useState<ExcludeCrop[]>([]);
   const [preferCrops, setPreferCrops] = useState<PreferCrop[]>([]);
-
   const [selectedExcludeIds, setSelectedExcludeIds] = useState<number[]>([]);
   const [selectedPreferIds, setSelectedPreferIds] = useState<number[]>([]);
-
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<{
@@ -354,7 +349,6 @@ const ExcludeListSummery: React.FC<ExcludeListSummeryProps> = ({
           { headers: { Authorization: `Bearer ${token}` } }
         );
 
-        // Update local AsyncStorage profile
         const profileStr = await AsyncStorage.getItem("userProfile");
         if (profileStr) {
           const profileObj = JSON.parse(profileStr);

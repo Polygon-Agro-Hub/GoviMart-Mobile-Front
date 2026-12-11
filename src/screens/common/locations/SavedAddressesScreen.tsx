@@ -6,7 +6,7 @@ import {
     ScrollView,
     Alert,
 } from "react-native";
-import { FontAwesome6, Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RootStackParamList } from "@/types/types";
 import CustomHeader from "@/component/common/CustomHeader";
@@ -38,7 +38,6 @@ interface Address {
 
 const formatAddress = (item: any) => {
     const parts: string[] = [];
-    // Order: Building No, Building Name, Flat/Unit Number, Floor Number, House No, Street Name, City
     if (item.buildingNo && String(item.buildingNo).trim()) {
         parts.push(String(item.buildingNo).trim());
     }
@@ -152,14 +151,14 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
     };
 
     const handleView = (address: Address) => {
-        console.log("View address:", address);
+       
         navigation.navigate("ViewLocation", { latitude: Number(address.raw!.latitude), longitude: Number(address.raw!.longitude), title: address.title });
     };
 
     const handleEdit = (address: Address) => {
         if (!address) return;
         navigation.navigate("EditAddress", { address: address.raw || address });
-        console.log("Edit address:", address);
+       
     };
 
     return (
@@ -176,7 +175,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                 navigation={navigation}
             />
 
-            {/* ================= CONTENT ================= */}
+            {/*  CONTENT  */}
 
             {loading ? (
                 <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
@@ -191,7 +190,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                         paddingBottom: 30,
                     }}
                 >
-                    {/* ================= ADD ADDRESS ================= */}
+                    {/*  ADD ADDRESS */}
 
                     <TouchableOpacity
                         activeOpacity={0.85}
@@ -274,7 +273,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                         />
                     </TouchableOpacity>
 
-                    {/* ================= TITLE ================= */}
+                    {/*  TITLE  */}
 
                     <Text
                         style={{
@@ -287,7 +286,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                         Saved Addresses ({addresses.length === 0 ? "0" : String(addresses.length).padStart(2, "0")})
                     </Text>
 
-                    {/* ================= ADDRESS LIST ================= */}
+                    {/* ADDRESS LIST */}
 
                     {addresses.length > 0 ? (
                         addresses.map((item) => (
@@ -296,14 +295,10 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                 style={{
                                     width: "100%",
                                     borderRadius: 16,
-
                                     backgroundColor: "#FFFFFF",
-
                                     borderWidth: 1,
                                     borderColor: "#DCE2EA",
-
                                     marginBottom: 22,
-
                                     overflow: "hidden",
                                 }}
                             >
@@ -412,15 +407,13 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                     </View>
                                 </View>
 
-                                {/* ================= ACTION BAR ================= */}
+                                {/*  ACTION BAR  */}
 
                                 <View
                                     style={{
                                         height: 36,
-
                                         borderTopWidth: 1,
                                         borderTopColor: "#E8EBEF",
-
                                         flexDirection: "row",
                                         alignItems: "center",
                                     }}
@@ -433,7 +426,6 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                         style={{
                                             flex: 1,
                                             height: "100%",
-
                                             flexDirection: "row",
                                             alignItems: "center",
                                             justifyContent: "center",
@@ -475,7 +467,6 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                         style={{
                                             flex: 1,
                                             height: "100%",
-
                                             flexDirection: "row",
                                             alignItems: "center",
                                             justifyContent: "center",
@@ -517,7 +508,6 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                                         style={{
                                             flex: 1,
                                             height: "100%",
-
                                             flexDirection: "row",
                                             alignItems: "center",
                                             justifyContent: "center",
@@ -545,8 +535,7 @@ const SavedAddresses: React.FC<SavedAddressesProps> = ({
                         ))
                     ) : (
                         <View>
-                            <Text style={{ alignSelf: "center", justifyContent: "center", marginTop: "20%" }}>
-                                
+                            <Text style={{ alignSelf: "center", justifyContent: "center", marginTop: "20%" }}>                                
                                     <NoDataFound message={"No saved addresses found"} />
                             </Text>
                         </View>

@@ -5,7 +5,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  Modal,
   BackHandler,
 } from "react-native";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
@@ -94,13 +93,8 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
   const [packages, setPackages] = useState<Package[]>([]);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [packageModalVisible, setPackageModalVisible] = useState(false);
-
-  // Complaint linked to this order (null when none)
   const [complaint, setComplaint] = useState<any>(null);
-  // True until the complaint lookup for this focus has finished. The complaint
-  // button is hidden while true so the wrong status is never shown first.
   const [complaintLoading, setComplaintLoading] = useState(true);
   const [replyModalVisible, setReplyModalVisible] = useState(false);
 
@@ -109,20 +103,18 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
       typeof amount === "number"
         ? amount
         : parseFloat(
-            String(amount || "")
-              .replace(/Rs\.?/gi, "")
-              .replace(/LKR/gi, "")
-              .replace(/,/g, "")
-              .trim(),
-          ) || 0;
+          String(amount || "")
+            .replace(/Rs\.?/gi, "")
+            .replace(/LKR/gi, "")
+            .replace(/,/g, "")
+            .trim(),
+        ) || 0;
     return num.toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
   };
 
-  // Parses a price-ish value (number, "Rs. 1,200.00", null) into a plain
-  // number, or null if there's nothing there.
   const parsePriceValue = (value: unknown): number | null => {
     if (value == null || value === "") return null;
     if (typeof value === "number") return value;
@@ -179,8 +171,8 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
   const isPackageDispatched =
     packages.length > 0 &&
     packages.some((pkg) => {
-      const status = (pkg.packingStatus || "").trim();
-      return status.toLowerCase() === "dispatch";
+      const status = (pkg.packingStatus || "").trim().toLowerCase();
+      return status === "dispatch" || status === "dispatched";
     });
 
   const openPackageDetails = () => {
@@ -188,12 +180,10 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
     setPackageModalVisible(true);
   };
 
-  // ─── COMPLAINT BUTTON LOGIC ────────────────────────────────────────────────
 
   const invoiceNo =
     order?.invoiceNo || order?.invoiceNumber || order?.invNo || undefined;
 
-  // "Report an Issue": only Delivered / Picked up orders, within 24h of deliveredTime
   const normalizedOrderStatus = String(
     order?.processStatus || order?.status || "",
   )
@@ -205,8 +195,7 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
   );
 
   const canReportIssue = (() => {
-    // deliveredTime = processorders.deliveredTime (delivery) or
-    // pickuporders.handOverTime (pickup, mapped by the backend)
+
     const deliveredRaw = order?.deliveredTime;
     if (!isDeliveredOrPickedUp || !deliveredRaw) return false;
     const deliveredAt = new Date(deliveredRaw).getTime();
@@ -313,16 +302,24 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
                 : typeof p.productPrice === "number"
                   ? p.productPrice
                   : parseFloat(
-                      String(p.productPrice || "")
-                        .replace(/Rs\.?/i, "")
-                        .replace(/,/g, "")
-                        .trim(),
-                    ) || 0;
+                    String(p.productPrice || "")
+                      .replace(/Rs\.?/i, "")
+                      .replace(/,/g, "")
+                      .trim(),
+                  ) || 0;
             const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
 
             if (packageMap.has(key)) {
               const existing = packageMap.get(key)!;
               existing.quantity += qty;
+              const incomingStatus = (p.packingStatus || "").trim().toLowerCase();
+              if (
+                !existing.packingStatus ||
+                incomingStatus === "dispatch" ||
+                incomingStatus === "dispatched"
+              ) {
+                existing.packingStatus = p.packingStatus;
+              }
             } else {
               packageMap.set(key, {
                 id: packageMap.size + 1,
@@ -395,7 +392,7 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
     fetchAllOrderDetails();
   }, [orderId]);
 
-  // Look up the complaint when this screen gains focus (e.g. returning from Report Complaint)
+
   useFocusEffect(
     useCallback(() => {
       if (isInitialMount.current) {
@@ -440,10 +437,7 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
     "Delivered",
   ];
 
-  // Cancelled during REVIEW => Ordered > Processing > Cancelled
-  //   (orders.isPackage = 1 AND orders.isFinalizeImdt = 0)
-  // Cancelled during ORDER CONFIRMATION => Ordered > Cancelled
-  // NOTE: the column name is `isFinalizeImdt` (no "d"), matching the DB table.
+
   const isCancelledDuringReview = () =>
     Number(order?.isPackage) === 1 && Number(order?.isFinalizeImdt) === 0;
 
@@ -467,7 +461,7 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
     const returnReasonText =
       order?.returnNote || order?.returnReason || "Customer didn't answer.";
 
-    // --- PICKUP DELIVERY METHOD FLOW ---
+
     if (isPickup) {
       const PICKUP_STAGES = [
         "Ordered",
@@ -545,13 +539,13 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
           },
           ...(showProcessing
             ? [
-                {
-                  title: "Processing",
-                  date: processingTime,
-                  icon: "box-open",
-                  active: true,
-                },
-              ]
+              {
+                title: "Processing",
+                date: processingTime,
+                icon: "box-open",
+                active: true,
+              },
+            ]
             : []),
           {
             title: "Cancelled",
@@ -590,7 +584,7 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
       ];
     }
 
-    // --- DELIVERY FLOW ---
+
 
     const holdHistory: Array<{
       holdTime?: string | Date | null;
@@ -617,37 +611,37 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
         active: boolean;
         description?: string;
       }> = [
-        {
-          title: "Ordered",
-          date: orderTime || "Just now",
-          icon: "cart-shopping",
-          active: true,
-        },
-        {
-          title: "Processing",
-          date: processingTime,
-          icon: "box-open",
-          active: true,
-        },
-        {
-          title: "Out For Delivery",
-          date: outTime || updateTime,
-          icon: "dolly",
-          active: true,
-        },
-        {
-          title: "Collected",
-          date: collectedTime || updateTime,
-          icon: "truck",
-          active: true,
-        },
-        {
-          title: "On the way",
-          date: onTheWayTime || updateTime,
-          icon: "truck-fast",
-          active: true,
-        },
-      ];
+          {
+            title: "Ordered",
+            date: orderTime || "Just now",
+            icon: "cart-shopping",
+            active: true,
+          },
+          {
+            title: "Processing",
+            date: processingTime,
+            icon: "box-open",
+            active: true,
+          },
+          {
+            title: "Out For Delivery",
+            date: outTime || updateTime,
+            icon: "dolly",
+            active: true,
+          },
+          {
+            title: "Collected",
+            date: collectedTime || updateTime,
+            icon: "truck",
+            active: true,
+          },
+          {
+            title: "On the way",
+            date: onTheWayTime || updateTime,
+            icon: "truck-fast",
+            active: true,
+          },
+        ];
 
       holdHistory.forEach((hld) => {
         holdItems.push({
@@ -778,13 +772,13 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
         },
         ...(showProcessing
           ? [
-              {
-                title: "Processing",
-                date: processingTime,
-                icon: "box-open",
-                active: true,
-              },
-            ]
+            {
+              title: "Processing",
+              date: processingTime,
+              icon: "box-open",
+              active: true,
+            },
+          ]
           : []),
         {
           title: "Cancelled",
@@ -930,7 +924,6 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
               </Text>
             </View>
 
-            {/* Complaint buttons are hidden until the complaint lookup is done */}
 
             {/* 1) No complaint yet + Delivered/Picked up within 24h */}
             {!complaintLoading && !hasComplaint && canReportIssue && (
@@ -1573,9 +1566,9 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
           const handlingFee = parseFloat(order?.returnHandlingFee || 350);
           const deliveryFeeDeduction = parseFloat(
             order?.curDlvrCharge ||
-              order?.delivaryCharge ||
-              order?.deliveryCharge ||
-              300,
+            order?.delivaryCharge ||
+            order?.deliveryCharge ||
+            300,
           );
           const restoredCredit =
             totalPaidByCustomer > 0
@@ -1596,8 +1589,6 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
               ""
             ).toUpperCase() === "PICKUP";
 
-          // DASH SERVICE FEE: orderApp = "Dash" AND isPackage = 0
-          // Service Fee = processorders.fullTotal - processorders.deliveryCharge - total(orderadditionalitems.price)
           const isPackageValue = order?.isPackage;
           const isZeroPackage =
             isPackageValue != null && String(isPackageValue).trim() !== ""
@@ -1616,9 +1607,9 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
           );
           const serviceFee = isDashServiceFee
             ? Math.max(
-                0,
-                orderFullTotal - deliveryChargeForCalc - additionalItemsTotal,
-              )
+              0,
+              orderFullTotal - deliveryChargeForCalc - additionalItemsTotal,
+            )
             : 0;
 
           return (

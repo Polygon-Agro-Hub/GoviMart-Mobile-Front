@@ -1,15 +1,11 @@
 import React from "react";
 import {
     View,
-    Text,
-    TouchableOpacity,
     StatusBar,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import OpenStreetMap from "@/component/common/OpenStreetMap";
 import { RouteProp } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
-
 import { RootStackParamList } from "@/types/types";
 import CustomHeader from "@/component/common/CustomHeader";
 

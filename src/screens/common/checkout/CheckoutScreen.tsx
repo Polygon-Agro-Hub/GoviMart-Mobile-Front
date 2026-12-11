@@ -41,7 +41,6 @@ interface AddressItem {
 
 const formatAddress = (item: any) => {
   const parts: string[] = [];
-  // Order: Building No, Building Name, Flat/Unit Number, Floor Number, House No, Street Name, City
   if (item.buildingNo && String(item.buildingNo).trim()) {
     parts.push(String(item.buildingNo).trim());
   }
@@ -166,14 +165,6 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
     }, []),
   );
 
-  const formatAmount = (amount: number) => {
-    return amount.toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  };
-
-  // Dynamic delivery fee calculation based on selected address city
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
   const addressCity = (selectedAddress?.raw?.city || "").toLowerCase().trim();
 

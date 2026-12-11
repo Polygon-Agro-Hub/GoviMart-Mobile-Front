@@ -1,5 +1,12 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, ScrollView, Alert, RefreshControl } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Alert,
+  RefreshControl,
+  TouchableOpacity,
+} from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSelector, useDispatch } from "react-redux";
@@ -59,7 +66,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
   const [isNegativeCreditModalVisible, setIsNegativeCreditModalVisible] =
     useState(false);
   const [refreshing, setRefreshing] = useState(false);
-
   const isCartSyncingRef = React.useRef(false);
   const deletedProductIdsRef = React.useRef<Set<number>>(new Set());
   const deletedPackageIdsRef = React.useRef<Set<number>>(new Set());
@@ -69,7 +75,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
   const productSyncTimersRef = React.useRef<
     Record<number, ReturnType<typeof setTimeout>>
   >({});
-
   const productsRef = React.useRef(products);
   const packagesRef = React.useRef(packages);
   React.useEffect(() => {
@@ -92,7 +97,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     );
   }, [packages]);
 
-  // Clear debounce timers on unmount
   React.useEffect(() => {
     return () => {
       Object.values(packageSyncTimersRef.current).forEach(clearTimeout);
@@ -100,14 +104,12 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     };
   }, []);
 
-  // ─── FETCH & SYNC DB CART + CHECK AVAILABILITY ─────────────────────────────
   const syncAndCheckCart = useCallback(
     async (force = false) => {
       try {
         if (!force && isCartSyncingRef.current) return;
 
         if (token) {
-          // For logged-in users, getUserCart() is the single source of truth.
           const dbCartRes = await cartService.getUserCart();
           if (isCartSyncingRef.current && !force) return;
 
@@ -118,7 +120,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
             const rawProducts = dbCartRes.data.data.products || [];
             const rawPackages = dbCartRes.data.data.packages || [];
 
-            // Filter out any items that the user just deleted in this session
             const dbProducts = rawProducts.filter(
               (p: any) =>
                 !deletedProductIdsRef.current.has(p.id) &&
@@ -138,7 +139,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
             );
           }
         } else {
-          // For guest / unauthenticated users, check availability of local Redux items
           const productIds = productsRef.current.map((p) => p.id);
           const packageIds = packagesRef.current.map((p) => p.id);
 
@@ -164,7 +164,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     [dispatch, token],
   );
 
-  // ─── REAL-TIME SOCKET SUBSCRIPTION FOR PRODUCT/PACKAGE STATUS ──────────────
   React.useEffect(() => {
     socketService.connect();
     const unsubscribe = socketService.onCatalogUpdate((data) => {
@@ -521,7 +520,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
       if (!deletedProductIdsRef.current.has(prodId) && !deletedProductIdsStateRef.current.includes(prodId)) {
         const prod = productsRef.current.find((p) => p.id === prodId);
         if (prod && token) {
-          promises.push(cartService.syncCartProduct(prodId, prod.weight, prod.unit).catch(() => {}));
+          promises.push(cartService.syncCartProduct(prodId, prod.weight, prod.unit).catch(() => { }));
         }
       }
     });
@@ -532,7 +531,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
       if (!deletedPackageIdsRef.current.has(pkgId) && !deletedPackageIdsStateRef.current.includes(pkgId)) {
         const pkg = packagesRef.current.find((p) => p.id === pkgId);
         if (pkg && token) {
-          promises.push(cartService.syncCartPackage(pkgId, pkg.quantity).catch(() => {}));
+          promises.push(cartService.syncCartPackage(pkgId, pkg.quantity).catch(() => { }));
         }
       }
     });
@@ -543,11 +542,6 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
       await Promise.all(promises);
     }
   };
-
-  const hasOneTimePackage = packages.some((p) => {
-    const type = (p.packageType || "").trim().toLowerCase();
-    return type === "one time" || type === "one-time" || type.includes("one");
-  });
 
   const handleCheckout = async () => {
     let resolvedCartId = cartId;
@@ -628,19 +622,53 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     };
 
     if (packages.length > 0) {
-  // Packages always use "Finalize Immediately", so the PackageConfirmation
-  // screen (Finalize / Review choice) is skipped.
-  navigation.navigate("OrderDeliveryMethod", {
-    orderContext: {
-      ...(orderContext as any),
-      isFinalizeImdt: 1,
-    },
-  });
-} else {
-  // À la carte only: no package option needed
-  navigation.navigate("OrderDeliveryMethod", { orderContext });
-}
+
+      navigation.navigate("OrderDeliveryMethod", {
+        orderContext: {
+          ...(orderContext as any),
+          isFinalizeImdt: 1,
+        },
+      });
+    } else {
+
+      navigation.navigate("OrderDeliveryMethod", { orderContext });
+    }
   };
+
+  const renderSectionHeader = (
+    title: string,
+    categoryId: "Packages" | "Vegetables",
+    marginTop: number,
+  ) => (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        marginTop,
+        marginBottom: 12,
+      }}
+    >
+      <Text style={{ fontSize: 15, fontWeight: "700" }}>{title}</Text>
+      <TouchableOpacity
+        onPress={() => navigation.navigate("Home", { categoryId })}
+        activeOpacity={0.7}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <Text
+          style={{
+            fontSize: 14,
+            color: "#FF9114",
+            textDecorationLine: "underline",
+            textAlign: "right",
+            fontWeight: "bold",
+          }}
+        >
+          Add More
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <View
@@ -711,17 +739,11 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
               {/* Package Section */}
               {packages.length > 0 && (
                 <>
-                  <Text
-                    style={{
-                      fontSize: 15,
-                      fontWeight: "700",
-                      marginBottom: 12,
-                      marginTop: 6,
-                    }}
-                  >
-                    Packages ({totalPackageQuantity.toString().padStart(2, "0")}
-                    )
-                  </Text>
+                  {renderSectionHeader(
+                    `Packages (${totalPackageQuantity.toString().padStart(2, "0")})`,
+                    "Packages",
+                    6,
+                  )}
 
                   {packages.map((item) => (
                     <PackageCartCard
@@ -738,17 +760,11 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
               {/* Product Section */}
               {products.length > 0 && (
                 <>
-                  <Text
-                    style={{
-                      fontSize: 15,
-                      fontWeight: "700",
-                      marginTop: packages.length > 0 ? 20 : 6,
-                      marginBottom: 12,
-                    }}
-                  >
-                    Ala Carte Items (
-                    {products.length.toString().padStart(2, "0")})
-                  </Text>
+                  {renderSectionHeader(
+                    `Ala Carte Items (${products.length.toString().padStart(2, "0")})`,
+                    "Vegetables",
+                    packages.length > 0 ? 20 : 6,
+                  )}
 
                   {sortedProducts.map((item) => (
                     <ProductCartCard

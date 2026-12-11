@@ -60,7 +60,6 @@ const DateInaccurateScreen: React.FC<Props> = ({
       >
         {/* Main Content Area */}
         <View className="items-center justify-center pt-8">
-          {/* WhatsApp-style Clock Alert Badge */}
           <View className="w-24 h-24 rounded-full bg-[#FFF5E9] items-center justify-center mb-6">
             <MaterialCommunityIcons
               name="clock-alert-outline"
@@ -100,7 +99,7 @@ const DateInaccurateScreen: React.FC<Props> = ({
 
         {/* Action Buttons Area */}
         <View className="w-full pt-4">
-          {/* Primary: Adjust Date (Opens OS Date & Time Settings) */}
+          {/* Primary: Adjust Date */}
           <TouchableOpacity
             onPress={onAdjustDate}
             activeOpacity={0.8}

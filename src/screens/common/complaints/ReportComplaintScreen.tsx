@@ -49,18 +49,13 @@ interface ComplaintCategory {
 }
 
 const MAX_IMAGES = 6;
-
-// Space (px) to keep between the Description box and the top of the keyboard.
 const DESC_EXTRA_SPACE = 24;
-
-// Category auto-selected when the screen is opened from Order Details
 const ORDER_COMPLAINT_CATEGORY = "complain about my order";
 
 const ReportComplaint: React.FC<ReportComplaintProps> = ({
   navigation,
   route,
 }) => {
-  // Params passed from Order Details (both optional)
   const params = (route?.params || {}) as {
     orderId?: number;
     invoiceNo?: string;
@@ -68,7 +63,6 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
   const orderId = params.orderId;
   const invoiceNo = params.invoiceNo;
   const isOrderComplaint = !!invoiceNo;
-
   const { width: windowWidth } = useWindowDimensions();
   const CONTAINER_PADDING = 16;
   const IMAGE_GAP = 10;
@@ -92,21 +86,18 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [processingImages, setProcessingImages] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
   const [alertType, setAlertType] = useState<"success" | "error">("error");
-
   const scrollRef = useRef<ScrollView>(null);
   const rootRef = useRef<View>(null);
   const descWrapRef = useRef<View>(null);
   const scrollYRef = useRef(0);
   const keyboardTopRef = useRef(0);
   const keyboardOpenRef = useRef(false);
-  const processingRef = useRef(false); // blocks double taps instantly
+  const processingRef = useRef(false);
 
-  // Where to go when the user leaves this screen
   const goBackToPrevious = useCallback(() => {
     if (orderId) {
       navigation.goBack();
@@ -117,8 +108,6 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
 
   const categoryLocked = isOrderComplaint && !!selectedCategoryId;
 
-  // Scroll only as much as needed so the Description box sits just above
-  // the keyboard.
   const ensureVisible = useCallback(() => {
     descWrapRef.current?.measureInWindow((_x, y, _w, h) => {
       const limit = keyboardTopRef.current - DESC_EXTRA_SPACE;
@@ -194,7 +183,6 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
     fetchCategories();
   }, []);
 
-  // Auto-select "Complain about my order" when opened from Order Details
   useEffect(() => {
     if (!isOrderComplaint || categories.length === 0) return;
     const found = categories.find(
@@ -271,16 +259,13 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
       mediaTypes: ["images"],
       allowsMultipleSelection: true,
       selectionLimit: remainingSlots,
-      quality: 1, // picker quality: raw from library so compressImageUnder5MB compresses up to 50%
+      quality: 1,
     });
 
     if (result.canceled || !result.assets?.length) return;
 
-    // Defensively enforce remainingSlots (max 6 photos total)
     const selectedAssets = result.assets.slice(0, remainingSlots);
 
-    // 2) Convert (HEIC -> JPEG) and compress each image up to 50%
-    //    One by one, so multiple heavy photos don't spike memory.
     processingRef.current = true;
     setProcessingImages(true);
 
@@ -308,7 +293,6 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
         }
       }
 
-      // 3) Error if any image could not be processed
       if (failedCount > 0) {
         setImageError("Could not process some images.");
         showAlert(
@@ -348,7 +332,6 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
       return;
     }
 
-    // Validate only the customer's own text (the invoice prefix is added below)
     if (!complain.trim() || complain.trim().length < 3) {
       Alert.alert(
         "Required",
@@ -360,9 +343,6 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
     try {
       setSubmitting(true);
 
-      // Prefix line + line break (new line) + customer text:
-      //   Complaint regarding Invoice No : [INV_NO]
-      //   <customer text>
       const description = invoiceNo
         ? `Complaint regarding Invoice No : ${invoiceNo}\n${complain.trim()}`
         : complain.trim();
@@ -396,7 +376,7 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
         Alert.alert(
           "Error",
           response.data?.message ||
-            "Failed to submit complaint. Please try again.",
+          "Failed to submit complaint. Please try again.",
         );
       }
     } catch (error: any) {
@@ -506,7 +486,7 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
           </View>
         </View>
 
-        {/* INVOICE PILL (only when opened from Order Details) */}
+        {/* INVOICE PILL  */}
         {invoiceNo ? (
           <View style={{ alignItems: "center", marginTop: 14 }}>
             <View
@@ -541,7 +521,7 @@ const ReportComplaint: React.FC<ReportComplaintProps> = ({
           of your complaint below.
         </Text>
 
-        {/* CATEGORY (hidden when opened from Order Details and auto-selected) */}
+        {/* CATEGORY  */}
         {!categoryLocked && (
           <View
             style={{

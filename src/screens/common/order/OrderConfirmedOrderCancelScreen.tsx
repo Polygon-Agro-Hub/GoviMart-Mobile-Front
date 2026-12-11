@@ -14,7 +14,6 @@ import {
   ScrollView,
   TextInput,
   Keyboard,
-  Alert,
 } from "react-native";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { StackScreenProps } from "@react-navigation/stack";
@@ -23,24 +22,10 @@ import orderService from "@/services/order/order.service";
 import { AlertModal } from "@/component/common/AlertModal";
 import LoadingPage from "@/component/common/LoadingPage";
 
-/*
-  NOTE: add these to the "OrderConfirmedOrderCancelScreen" params in
-  RootStackParamList:
-    serviceFee?: number;
-    hasAlaCarte?: boolean;
-    couponDiscount?: number;        // money-off coupon (not free delivery)
-    deliveryFee?: number;           // original delivery fee (0 for pickup)
-    isFreeDeliveryCoupon?: boolean; // true => "Delivery Fee Coupon Applied!"
-    isPickup?: boolean;
-*/
 type Props = StackScreenProps<
   RootStackParamList,
   "OrderConfirmedOrderCancelScreen"
 >;
-
-/* ---------------------------------------------------------
-   Types
---------------------------------------------------------- */
 
 type PackageItem = {
   id: string;
@@ -48,8 +33,8 @@ type PackageItem = {
   icon?: string;
   image?: string;
   qty: number;
-  productPrice?: number; // price stored on the order (order-time)
-  unitPrice?: number; // fallback only - make sure caller passes order-time value
+  productPrice?: number;
+  unitPrice?: number;
   packingFee?: number;
   serviceFee?: number;
 };
@@ -59,27 +44,18 @@ type AlaCarteItem = {
   name: string;
   icon?: string;
   image?: string;
-  weight: string; // e.g. "500 g", "2 kg"
+  weight: string;
   price: number;
-  originalPrice?: number; // shown struck-through if discounted
+  originalPrice?: number;
 };
 
-/* ---------------------------------------------------------
-   Helpers
---------------------------------------------------------- */
-
-// Space (px) kept between the confirm box and the visible bottom area
-// (this leaves room for the fixed "Cancel Order" button).
 const EXTRA_SPACE = 100;
 
-// Package price = (productPrice | unitPrice) + packingFee + serviceFee
 const getPackageUnitPrice = (pkg: PackageItem): number =>
   Number(pkg.productPrice ?? pkg.unitPrice ?? 0) +
   Number(pkg.packingFee ?? 0) +
   Number(pkg.serviceFee ?? 0);
 
-// The same package passed more than once is merged into ONE row with the
-// quantities added together (so it can be shown as "X2").
 const groupPackages = (list: PackageItem[]): PackageItem[] => {
   const map = new Map<string, PackageItem>();
   list.forEach((p) => {
@@ -97,7 +73,7 @@ const groupPackages = (list: PackageItem[]): PackageItem[] => {
   return Array.from(map.values());
 };
 
-// 1250 -> "1,250.00", 1234567.5 -> "1,234,567.50"
+
 const formatPrice = (value: number | string | null | undefined): string => {
   const num = Number(value ?? 0);
   if (!isFinite(num)) return "0.00";
@@ -130,11 +106,6 @@ const SectionCard: React.FC<{ title: string; children: React.ReactNode }> = ({
   </View>
 );
 
-// Flat summary row with a divider line underneath (matches the design)
-//  - light: regular-weight order breakdown rows (For Packages, Delivery Fee ...)
-//  - bold:  Total row
-//  - default: semi-bold payment rows (Total Pay with Card (Due) ...)
-//  - valueClassName: overrides the value text style (e.g. green coupon message)
 const SummaryRow: React.FC<{
   label: string;
   value: string;
@@ -143,22 +114,19 @@ const SummaryRow: React.FC<{
   valueClassName?: string;
 }> = ({ label, value, bold, light, valueClassName }) => (
   <View
-    className={`flex-row justify-between items-center py-3 border-b ${
-      light ? "border-[#ECECEC]" : "border-[#D9D9D9]"
-    }`}
+    className={`flex-row justify-between items-center py-3 border-b ${light ? "border-[#ECECEC]" : "border-[#D9D9D9]"
+      }`}
   >
     <Text
-      className={`text-[14px] ${light ? "text-[#4B4F6B]" : "text-black"} ${
-        bold ? "font-bold" : light ? "" : "font-semibold"
-      }`}
+      className={`text-[14px] ${light ? "text-[#4B4F6B]" : "text-black"} ${bold ? "font-bold" : light ? "" : "font-semibold"
+        }`}
     >
       {label}
     </Text>
     <Text
       className={
         valueClassName ??
-        `text-[14px] ${light ? "text-[#4B4F6B]" : "text-black"} ${
-          bold ? "font-bold" : light ? "" : "font-semibold"
+        `text-[14px] ${light ? "text-[#4B4F6B]" : "text-black"} ${bold ? "font-bold" : light ? "" : "font-semibold"
         }`
       }
     >
@@ -166,10 +134,6 @@ const SummaryRow: React.FC<{
     </Text>
   </View>
 );
-
-/* ---------------------------------------------------------
-   Screen
---------------------------------------------------------- */
 
 const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   navigation,
@@ -188,35 +152,28 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     processOrderTotal: passedProcessOrderTotal,
     paymentMethod,
     refundCreditAmount: passedRefundCreditAmount,
-    serviceFee: passedServiceFee, // DASH: 0 / undefined when not a Dash order
+    serviceFee: passedServiceFee,
     couponDiscount: passedCouponDiscount,
     deliveryFee: passedDeliveryFee,
     isFreeDeliveryCoupon: passedIsFreeDeliveryCoupon,
     isPickup: passedIsPickup,
   } = (route.params || {}) as any;
 
-  // Order has ala carte items check
   const hasAlaCarte = Boolean(
     passedHasAlaCarte ||
-      passedHasAlacart ||
-      (passedAlaCarte && passedAlaCarte.length > 0),
+    passedHasAlacart ||
+    (passedAlaCarte && passedAlaCarte.length > 0),
   );
 
-  // DASH service fee (only passed for orderApp = "Dash")
   const serviceFee = Number(passedServiceFee ?? 0);
-
-  // Coupon / delivery details passed from the confirmation screen
   const couponDiscount = Number(passedCouponDiscount ?? 0);
   const isPickup = Boolean(passedIsPickup);
   const isFreeDeliveryCoupon = Boolean(passedIsFreeDeliveryCoupon);
   const deliveryFee = isPickup ? 0 : Number(passedDeliveryFee ?? 0);
-  // Free-delivery coupon => nothing is charged for delivery
   const deliveryFeeCharged = isFreeDeliveryCoupon ? 0 : deliveryFee;
-  // Show the Delivery Fee row for delivery orders (not for pickup)
   const showDeliveryRow =
     !isPickup && (isFreeDeliveryCoupon || deliveryFee > 0);
 
-  // Duplicates are merged here, so it works no matter how the caller sends them
   const packages: PackageItem[] = useMemo(
     () =>
       passedPackages && passedPackages.length > 0
@@ -225,19 +182,13 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     [passedPackages],
   );
 
-  // Passed ala carte items may carry live marketplace prices, so they are NOT
-  // used while we wait for the order-time prices from the server.
-  // They are only used as a fallback if the fetch fails.
   const [alaCarteItems, setAlaCarteItems] = useState<AlaCarteItem[]>([]);
 
-  // True until the order-time ala carte items are loaded (or the fetch fails).
-  // The summary stays hidden meanwhile so it never flashes wrong numbers.
   const [alaCarteLoading, setAlaCarteLoading] = useState<boolean>(
     hasAlaCarte && Boolean(orderId),
   );
   const [pageLoading, setPageLoading] = useState<boolean>(true);
 
-  // Fetch directly from orderadditionalitems table ONLY when this order has ala carte items
   useEffect(() => {
     let isMounted = true;
 
@@ -277,7 +228,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
           });
           setAlaCarteItems(items);
         } else if (passedAlaCarte && passedAlaCarte.length > 0) {
-          // Fallback: server returned nothing usable
           setAlaCarteItems(passedAlaCarte);
         }
       } catch (err) {
@@ -298,15 +248,12 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     return () => {
       isMounted = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasAlaCarte, orderId, processOrderId]);
 
   const [confirmText, setConfirmText] = useState("");
   const [loading, setLoading] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  // AlertModal States
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
@@ -322,7 +269,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     }
   };
 
-  // Keyboard / scroll refs
   const scrollRef = useRef<ScrollView>(null);
   const rootRef = useRef<View>(null);
   const scrollYRef = useRef(0);
@@ -330,11 +276,8 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   const confirmWrapRef = useRef<View>(null);
   const scrollWrapRef = useRef<View>(null);
 
-  // Scroll only as much as needed so the confirm box sits just above the
-  // fixed bottom button (not at the top of the screen).
   const ensureVisible = useCallback(() => {
-    // The scroll area's bottom edge = top of the keyboard, because the
-    // whole content area is lifted by `keyboardHeight`.
+
     scrollWrapRef.current?.measureInWindow((_sx, sy, _sw, sh) => {
       const areaBottom = sy + sh;
       confirmWrapRef.current?.measureInWindow((_x, y, _w, h) => {
@@ -350,21 +293,17 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     });
   }, []);
 
-  // Track keyboard height
   useEffect(() => {
     const showSub = Keyboard.addListener("keyboardDidShow", (e) => {
       keyboardOpenRef.current = true;
       setKeyboardVisible(true);
-      // Measure how much the keyboard REALLY covers the screen. If Android already
-      // resized the window, the overlap is 0 and no extra padding is added
-      // (this prevents the long white space).
+
       const kbTop = e.endCoordinates.screenY;
       setTimeout(() => {
         rootRef.current?.measureInWindow((_rx, ry, _rw, rh) => {
           setKeyboardHeight(Math.max(0, ry + rh - kbTop));
         });
       }, 100);
-      // wait for the layout to shrink, then scroll
       setTimeout(ensureVisible, 300);
     });
     const hideSub = Keyboard.addListener("keyboardDidHide", () => {
@@ -384,7 +323,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     [confirmText],
   );
 
-  // Total package count = sum of quantities (e.g. 2 + 1 = 3)
   const packagesCount = packages.reduce(
     (sum, p) => sum + (Number(p.qty) || 0),
     0,
@@ -396,74 +334,51 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   );
   const alaCarteTotal = alaCarteItems.reduce((sum, i) => sum + i.price, 0);
 
-  // Order total = packages + ala carte - coupon + delivery fee (0 when a
-  // free-delivery coupon is applied) + DASH service fee
   const calculatedOrderTotal = Math.max(
     0,
     packagesTotal +
-      alaCarteTotal -
-      couponDiscount +
-      deliveryFeeCharged +
-      serviceFee,
+    alaCarteTotal -
+    couponDiscount +
+    deliveryFeeCharged +
+    serviceFee,
   );
 
-  // The items list (order-time prices) is the single source of truth, so the
-  // list and the summary always match. Passed totals are only a fallback when
-  // there are no items to sum.
   const processOrderTotal =
     packagesTotal + alaCarteTotal > 0
       ? calculatedOrderTotal
       : Number(passedProcessOrderTotal ?? passedTotalPaid ?? 0);
 
-  /* ---------------------------------------------------------
-     Payment breakdown
-     An order can be split: Credit + Card, or Credit + Cash.
-     Each part is shown on its own line.
-       - Credit:     as passed (DB creditPaid) - historical, not price based.
-       - Card PAID:  as passed (actual payment) - historical.
-       - Card DUE:   derived from the order-time total (the card is only
-                     charged when the customer confirms the order).
-       - Cash DUE:   derived from the order-time total.
-  --------------------------------------------------------- */
+
 
   const method = (paymentMethod || "").toLowerCase();
 
-  // Credit can never exceed the order total
   const totalPaidCredit = Math.min(
     Number(passedTotalPaidCredit ?? 0),
     processOrderTotal,
   );
 
-  // Amount left after credit has been applied
   const remainingAfterCredit = Math.max(0, processOrderTotal - totalPaidCredit);
 
-  // Fully covered by credit -> no card / cash line at all
   const isFullyPaidByCredit =
     processOrderTotal > 0 && remainingAfterCredit === 0;
 
-  // Card PAID
   const totalPaidCard = isFullyPaidByCredit
     ? 0
     : Math.min(Number(passedTotalPaidCard ?? 0), remainingAfterCredit);
 
-  // Card DUE (card order that is not paid yet) - derived, not passed
   const totalCardDue = isFullyPaidByCredit
     ? 0
     : method === "card"
       ? Math.max(0, remainingAfterCredit - totalPaidCard)
       : 0;
 
-  // Cash DUE - derived, not passed
   const totalCashDue = isFullyPaidByCredit
     ? 0
     : method.includes("cash") || method === "cod"
       ? remainingAfterCredit
       : 0;
 
-  // Only the credit that was already paid goes back to the credit balance.
-  // The card amount is NOT refunded as credit (the card is only charged when
-  // the customer confirms the order).
-  // Capped so it can never exceed the order total.
+
   const refundCreditAmount = Math.min(
     passedRefundCreditAmount !== undefined
       ? Number(passedRefundCreditAmount)
@@ -490,7 +405,7 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
       setAlertTitle("Cancellation Failed");
       setAlertMessage(
         err?.response?.data?.message ||
-          "Unable to cancel your order at this moment. Please try again or contact support.",
+        "Unable to cancel your order at this moment. Please try again or contact support.",
       );
       setAlertType("error");
       setAlertVisible(true);
@@ -657,8 +572,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
               </SectionCard>
             )}
 
-            {/* Totals Summary (flat rows with dividers) - shown only after
-                order-time items are loaded so wrong numbers never flash */}
             {!alaCarteLoading && (
               <View className="mx-5 mt-6">
                 {/* ── Order breakdown ── */}
@@ -796,7 +709,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
                 autoCorrect={false}
                 className="mt-4 border rounded-full px-4 py-3 text-[14px] text-center font-semibold border-[#E11D48] text-black"
                 onFocus={() => {
-                  // if keyboard is already open, adjust now
                   if (keyboardOpenRef.current) setTimeout(ensureVisible, 150);
                 }}
               />
@@ -806,17 +718,15 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
 
         {/* Fixed bottom action */}
         <View
-          className={`px-5 bg-white ${
-            keyboardVisible ? "pt-2 pb-2" : "pt-3 pb-5"
-          }`}
+          className={`px-5 bg-white ${keyboardVisible ? "pt-2 pb-2" : "pt-3 pb-5"
+            }`}
         >
           <TouchableOpacity
             onPress={onCancelOrder}
             disabled={!canCancel}
             activeOpacity={0.85}
-            className={`rounded-full py-4 items-center ${
-              canCancel ? "bg-[#E11D48]" : "bg-[#7F919C]"
-            }`}
+            className={`rounded-full py-4 items-center ${canCancel ? "bg-[#E11D48]" : "bg-[#7F919C]"
+              }`}
             style={{
               shadowColor: "#000000",
               shadowOpacity: 0.2,

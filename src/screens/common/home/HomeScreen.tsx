@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, RouteProp } from "@react-navigation/native";
 import {
   RootStackParamList,
   ProductType,
@@ -51,7 +51,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import HomeHeader from "@/component/home/HomeHeader";
 import AuthPromptModal from "@/component/common/AuthPromptModal";
-import HomeBannerSlider from "@/component/home/HomeBannerSlider";
+import HomeBannerSlider, {
+  BANNER_WIDTH,
+  BANNER_HEIGHT,
+} from "@/component/home/HomeBannerSlider";
 import ReadyToConfirmBanner, {
   ReadyToConfirmOrderData,
   getTimeElapsedFrom8AM,
@@ -69,9 +72,11 @@ import { CATEGORIES, CATEGORY_IMAGES, DisplayType } from "@/constants/home";
 export type { ProductType, PackageType } from "@/types/types";
 
 type HomeNavigationProp = StackNavigationProp<RootStackParamList, "Home">;
+type HomeRouteProp = RouteProp<RootStackParamList, "Home">;
 
 interface HomeProps {
   navigation: HomeNavigationProp;
+  route: HomeRouteProp;
 }
 
 interface AddTimeSnapshot {
@@ -81,7 +86,6 @@ interface AddTimeSnapshot {
   price: number;
 }
 
-// Card heights: 2-line (long) names get the taller card, everything else the shorter one
 const CARD_HEIGHT_LONG_NAME = 240;
 const CARD_HEIGHT_DEFAULT = 220;
 
@@ -122,15 +126,15 @@ const BannerSkeleton = () => {
 
   return (
     <View className="mx-6 mt-4">
-      <Animated.View
-        style={{
-          width: width - 48,
-          height: 160,
-          borderRadius: 20,
-          backgroundColor: "#E5E5EA",
-          opacity: pulseAnim,
-        }}
-      />
+     <Animated.View
+  style={{
+    width: BANNER_WIDTH,
+    height: BANNER_HEIGHT,
+    borderRadius: 20,
+    backgroundColor: "#E5E5EA",
+    opacity: pulseAnim,
+  }}
+/>
       <View className="flex-row justify-center items-center gap-1.5 mt-3">
         {[1, 2, 3].map((_, index) => (
           <View key={index} className="w-1.5 h-1.5 rounded-full bg-[#E5E5EA]" />
@@ -210,7 +214,7 @@ const ProductGridSkeleton = () => {
   );
 };
 
-const Home: React.FC<HomeProps> = ({ navigation }) => {
+const Home: React.FC<HomeProps> = ({ navigation, route }) => {
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
   const userToken = useSelector(
@@ -256,25 +260,18 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Tracks which cards have a name that wraps to 2 lines (key: `${type}-${id}`)
   const [longNameMap, setLongNameMap] = useState<Record<string, boolean>>({});
-
-  // ---- Sticky search bar support ----
   const scrollRef = useRef<ScrollView>(null);
   const searchBarY = useRef(0);
   const [searchStuck, setSearchStuck] = useState(false);
-
   const handleScroll = useCallback((e: any) => {
     const y = e.nativeEvent.contentOffset.y;
     const stuck = searchBarY.current > 0 && y >= searchBarY.current - 1;
     setSearchStuck((prev) => (prev === stuck ? prev : stuck));
   }, []);
-
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const [expandedItemId, setExpandedItemId] = useState<number | null>(null);
   const [addingItemId, setAddingItemId] = useState<number | null>(null);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
@@ -344,8 +341,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     }
 
     try {
-      // Wholesale orders get 2-day gap (today 12 -> 14)
-      // Retail orders get 3-day gap (today 12 -> 15)
       const currentBuyerType = userProfileRef.current?.buyerType || buyerType;
       const isWholesale =
         String(currentBuyerType || "")
@@ -378,7 +373,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
         }
       }
 
-      // No schedule order -> hide banner
       setReadyOrder(null);
     } catch (err) {
       console.warn("[HomeScreen] getScheduleOrders error:", err);
@@ -386,8 +380,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     }
   }, [buyerType]);
 
-  // Children order inside the ScrollView:
-  // HomeHeader (0), ReadyBanner (optional), Banner/Skeleton, SearchBar
+
   const showReadyBanner = !!readyOrder && isWithinConfirmWindow();
   const searchStickyIndex = showReadyBanner ? 3 : 2;
 
@@ -439,7 +432,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
         syncUserProfile();
         fetchReadyToConfirmOrder();
 
-        // Sync this user's cart from backend only if not actively modifying locally
         if (!isCartSyncingRef.current && !isGlobalCartSyncingRef.current) {
           cartService
             .getUserCart()
@@ -458,10 +450,10 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                 );
               }
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       } else {
-        // No token — clear any stale cart items from a previous session
+
         dispatch(clearCart());
       }
 
@@ -671,6 +663,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
   useEffect(() => {
     fetchBanners();
+    if (route.params?.categoryId) return;
     if (isRetail) {
       setSelectedCategoryId("Packages");
       fetchPackages();
@@ -680,7 +673,19 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     }
   }, [buyerType, isRetail]);
 
-  // Real-time Home Screen updates for Products, Packages & Banners via Socket.IO
+  useEffect(() => {
+    const requestedCategory = route.params?.categoryId;
+    if (!requestedCategory) return;
+    const targetCategory =
+      requestedCategory === "Packages" && !isRetail
+        ? "Vegetables"
+        : requestedCategory;
+    navigation.setParams({ categoryId: undefined });
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    getSelectedCategoryProducts(targetCategory, buyerType);
+  }, [route.params?.categoryId, buyerType, isRetail, navigation]);
+
+
   useEffect(() => {
     const handleRefreshItems = () => {
       const query = searchQuery.trim();
@@ -712,11 +717,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                     }));
                   matchingProducts = [...matchingPkgs, ...matchingProducts];
                 }
-              } catch {}
+              } catch { }
             }
             setShopItems(matchingProducts);
           })
-          .catch(() => {});
+          .catch(() => { });
       } else {
         if (selectedCategoryId === "Packages" && isRetail) {
           fetchPackages();
@@ -786,7 +791,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                 );
               }
             })
-            .catch(() => {}),
+            .catch(() => { }),
         );
 
         // Also refresh the cart from backend
@@ -808,7 +813,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                 );
               }
             })
-            .catch(() => {}),
+            .catch(() => { }),
         );
       }
 
@@ -842,11 +847,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                       }));
                     matchingProducts = [...matchingPkgs, ...matchingProducts];
                   }
-                } catch {}
+                } catch { }
               }
               setShopItems(matchingProducts);
             })
-            .catch(() => {}),
+            .catch(() => { }),
         );
       } else {
         if (selectedCategoryId === "Packages" && isRetail) {
@@ -1056,8 +1061,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
       const rawChangeBy =
         product.changeby != null &&
-        String(product.changeby).trim() !== "" &&
-        parseFloat(String(product.changeby)) > 0
+          String(product.changeby).trim() !== "" &&
+          parseFloat(String(product.changeby)) > 0
           ? parseFloat(String(product.changeby))
           : rawStartValue;
 
@@ -1070,8 +1075,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
       const rawMaxQuantity =
         product.maxQuantity != null &&
-        String(product.maxQuantity).trim() !== "" &&
-        parseFloat(String(product.maxQuantity)) > 0
+          String(product.maxQuantity).trim() !== "" &&
+          parseFloat(String(product.maxQuantity)) > 0
           ? parseFloat(String(product.maxQuantity))
           : null;
 
@@ -1501,21 +1506,19 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                     const isPackage = product.type === "package";
                     const cartItem = isProduct
                       ? cartProducts.find(
-                          (p: ProductCartItem) => p.id === product.id,
-                        )
+                        (p: ProductCartItem) => p.id === product.id,
+                      )
                       : null;
                     const cartPackage = isPackage
                       ? cartPackages.find(
-                          (p: PackageCartItem) => p.id === product.id,
-                        )
+                        (p: PackageCartItem) => p.id === product.id,
+                      )
                       : null;
 
                     const isExpanded = product.id === expandedItemId;
                     const snapshot = addTimeSnapshots[product.id];
 
-                    // Unique key per item (a product and a package could share the same id)
                     const itemKey = `${product.type}-${product.id}`;
-                    // Only cards whose name wraps to 2 lines get the taller height
                     const isLongName = !!longNameMap[itemKey];
 
                     const rawStartValue = isProduct
@@ -1545,13 +1548,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                       discountedPerUnit > 0 &&
                       discountedPerUnit < normalPerUnit;
 
-                    // ---- Price display type (backend: marketplaceitems.displayType) ----
-                    // Falls back to showing everything if displayType is unset/unknown,
-                    // matching the previous behavior for existing items.
+
                     const displayType = isProduct
                       ? ((product as any).displayType as
-                          | DisplayType
-                          | undefined)
+                        | DisplayType
+                        | undefined)
                       : undefined;
 
                     const showDiscountBadge =
@@ -1562,15 +1563,15 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
                     const discountPercent =
                       isProduct &&
-                      (product as any).discount != null &&
-                      Number((product as any).discount) > 0
+                        (product as any).discount != null &&
+                        Number((product as any).discount) > 0
                         ? (product as any).discount
                         : hasDiscount && normalPerUnit > 0
                           ? Math.round(
-                              ((normalPerUnit - discountedPerUnit!) /
-                                normalPerUnit) *
-                                100,
-                            )
+                            ((normalPerUnit - discountedPerUnit!) /
+                              normalPerUnit) *
+                            100,
+                          )
                           : null;
 
                     const showStruckNormalPrice =
@@ -1598,8 +1599,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                         ? cartItem.weight
                         : cartItem.weight / 1000
                       : 1;
-                    // NOTE: Written as if/else instead of nested ternaries to avoid
-                    // Babel JSX parser misinterpreting `<` as a JSX tag opener.
+
                     let effectiveCartUnitPrice: number;
                     if (cartItem) {
                       const _cd = cartItem.discountedPrice;
@@ -1672,7 +1672,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                           key={product.id!}
                           className="flex-1 bg-[#F4F3F3] pt-4 pb-8 px-3 items-center mx-2 relative mb-6"
                           style={{
-                            // 240 only when the name takes 2 lines, otherwise 220
+
                             minHeight: isLongName
                               ? CARD_HEIGHT_LONG_NAME
                               : CARD_HEIGHT_DEFAULT,
@@ -1687,12 +1687,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                             discountPercent != null &&
                             (() => {
                               const label = `${discountPercent}%`;
-                              const SIZE = 38; // always a circle
+                              const SIZE = 38;
 
-                              // Smaller font for longer text so it always fits inside the circle
-                              let fontSize = 11; // "5%", "12%"
-                              if (label.length === 4) fontSize = 10; // "4.5%"
-                              if (label.length >= 5) fontSize = 9; // "4.55%"
+                              let fontSize = 11;
+                              if (label.length === 4) fontSize = 10;
+                              if (label.length >= 5) fontSize = 9;
 
                               return (
                                 <View
@@ -1946,9 +1945,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                     e.stopPropagation();
                                     handleIncrement(product.id);
                                   }}
-                                  className={`w-6 h-6 rounded-full items-center justify-center ${
-                                    isItemAtMax ? "bg-gray-300" : "bg-black"
-                                  }`}
+                                  className={`w-6 h-6 rounded-full items-center justify-center ${isItemAtMax ? "bg-gray-300" : "bg-black"
+                                    }`}
                                 >
                                   <Ionicons
                                     name="add"
@@ -2114,8 +2112,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                             </>
                           )}
 
-                          {/* PACKAGE CARD: In cart, COLLAPSED (not the active one) */}
-                          {/* Shows the FROZEN add-time snapshot, not live cartPackage data. */}
                           {isPackage && cartPackage && !isExpanded && (
                             <>
                               <Text className="text-black font-extrabold text-sm mt-0.5 text-center">
