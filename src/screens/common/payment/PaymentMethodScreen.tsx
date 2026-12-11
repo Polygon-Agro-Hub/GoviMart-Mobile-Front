@@ -150,6 +150,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const isNavigatingAwayRef = useRef(false);
   const isOrderFinalizedRef = useRef(false);
   const isSessionExpiredRef = useRef(false);
+  const isTimerStoppedRef = useRef(false);
   const [isSessionExpired, setIsSessionExpired] = useState(false);
   const isCreatingOrderRef = useRef(false);
   const checkoutStartedAtRef = useRef<number>(Date.now());
@@ -163,7 +164,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const [unconfirmedState, setUnconfirmedState] =
     useState<UnconfirmedStateProps | null>(null);
 
-  const clearSessionTimers = useCallback(() => {
+  const stopSessionCountdown = useCallback(() => {
+    isTimerStoppedRef.current = true;
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
@@ -173,11 +175,21 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       sessionExpiredTimeoutRef.current = null;
     }
     paymentSessionEndTime = null;
-    setIsConfirming(false);
   }, []);
 
+  const clearSessionTimers = useCallback(() => {
+    stopSessionCountdown();
+    setIsConfirming(false);
+  }, [stopSessionCountdown]);
+
   const handleSessionExpiry = useCallback(() => {
-    if (isOrderFinalizedRef.current || isSessionExpiredRef.current) return;
+    if (
+      isOrderFinalizedRef.current ||
+      isSessionExpiredRef.current ||
+      isTimerStoppedRef.current
+    ) {
+      return;
+    }
     isSessionExpiredRef.current = true;
     setIsSessionExpired(true);
     isNavigatingAwayRef.current = true;
@@ -362,18 +374,26 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   useEffect(() => {
     isOrderFinalizedRef.current = false;
     isSessionExpiredRef.current = false;
+    isTimerStoppedRef.current = false;
     setIsSessionExpired(false);
+  }, []);
+
+  useEffect(() => {
+    if (isTimerStoppedRef.current) {
+      return;
+    }
 
     if (!paymentSessionEndTime || paymentSessionEndTime <= Date.now()) {
       paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
     }
 
     const checkTimer = () => {
-      // 1. If order is already completed, navigating away, or expired, do not tick
+      // 1. If order is already completed, navigating away, stopped, or expired, do not tick
       if (
         isOrderFinalizedRef.current ||
         isNavigatingAwayRef.current ||
-        isSessionExpiredRef.current
+        isSessionExpiredRef.current ||
+        isTimerStoppedRef.current
       ) {
         return;
       }
@@ -416,7 +436,13 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   useEffect(() => {
     const handleAppStateChange = (nextAppState: AppStateStatus) => {
       if (nextAppState === "active") {
-        if (isOrderFinalizedRef.current || isSessionExpiredRef.current) return;
+        if (
+          isOrderFinalizedRef.current ||
+          isSessionExpiredRef.current ||
+          isTimerStoppedRef.current
+        ) {
+          return;
+        }
         if (paymentSessionEndTime && paymentSessionEndTime <= Date.now()) {
           setRemainingSeconds(0);
           handleSessionExpiry();
@@ -791,8 +817,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     pendingOrderPayloadRef.current = null;
     setPendingOrderPayload(null);
 
-    paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
-    setRemainingSeconds(300);
+    if (!isTimerStoppedRef.current) {
+      paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
+      setRemainingSeconds(300);
+    }
 
     let failureReason = "";
     if (checkoutSession?.sessionId) {
@@ -840,6 +868,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       return;
     }
 
+    stopSessionCountdown();
     checkoutStartedAtRef.current = Date.now();
     setIsConfirming(true);
 

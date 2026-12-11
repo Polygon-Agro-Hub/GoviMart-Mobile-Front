@@ -171,8 +171,8 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
   const isPackageDispatched =
     packages.length > 0 &&
     packages.some((pkg) => {
-      const status = (pkg.packingStatus || "").trim();
-      return status.toLowerCase() === "dispatch";
+      const status = (pkg.packingStatus || "").trim().toLowerCase();
+      return status === "dispatch" || status === "dispatched";
     });
 
   const openPackageDetails = () => {
@@ -312,6 +312,14 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
             if (packageMap.has(key)) {
               const existing = packageMap.get(key)!;
               existing.quantity += qty;
+              const incomingStatus = (p.packingStatus || "").trim().toLowerCase();
+              if (
+                !existing.packingStatus ||
+                incomingStatus === "dispatch" ||
+                incomingStatus === "dispatched"
+              ) {
+                existing.packingStatus = p.packingStatus;
+              }
             } else {
               packageMap.set(key, {
                 id: packageMap.size + 1,

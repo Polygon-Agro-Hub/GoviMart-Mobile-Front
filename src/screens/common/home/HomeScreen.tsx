@@ -51,7 +51,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import HomeHeader from "@/component/home/HomeHeader";
 import AuthPromptModal from "@/component/common/AuthPromptModal";
-import HomeBannerSlider from "@/component/home/HomeBannerSlider";
+import HomeBannerSlider, {
+  BANNER_WIDTH,
+  BANNER_HEIGHT,
+} from "@/component/home/HomeBannerSlider";
 import ReadyToConfirmBanner, {
   ReadyToConfirmOrderData,
   getTimeElapsedFrom8AM,
@@ -123,15 +126,15 @@ const BannerSkeleton = () => {
 
   return (
     <View className="mx-6 mt-4">
-      <Animated.View
-        style={{
-          width: width - 48,
-          height: 160,
-          borderRadius: 20,
-          backgroundColor: "#E5E5EA",
-          opacity: pulseAnim,
-        }}
-      />
+     <Animated.View
+  style={{
+    width: BANNER_WIDTH,
+    height: BANNER_HEIGHT,
+    borderRadius: 20,
+    backgroundColor: "#E5E5EA",
+    opacity: pulseAnim,
+  }}
+/>
       <View className="flex-row justify-center items-center gap-1.5 mt-3">
         {[1, 2, 3].map((_, index) => (
           <View key={index} className="w-1.5 h-1.5 rounded-full bg-[#E5E5EA]" />
