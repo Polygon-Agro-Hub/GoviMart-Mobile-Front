@@ -7,6 +7,9 @@ export interface Category {
   active: boolean;
 }
 
+export const IMAGE_WIDTH = 1200;
+export const IMAGE_HEIGHT = 450;
+
 // Price display types coming from the backend (marketplaceitems.displayType):
 // "AP&SP&D" -> Actual Price (struck through) + Sale Price + Discount% badge
 // "AP&SP"   -> Actual Price (struck through) + Sale Price, no badge
