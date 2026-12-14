@@ -354,7 +354,18 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
     const summary = useMemo(() => {
         if (!detail) return null;
 
-        const isPackage = detail.subscriptionType === "Package";
+        const ot = String(detail.ordType || "").trim().toLowerCase();
+        const isPackage =
+            detail.subscriptionType === "Package" ||
+            ot === "subcription" ||
+            ot === "subscription";
+
+        const parsedPkgPrice =
+            detail.packagePrice != null && detail.packagePrice !== ""
+                ? Number(detail.packagePrice)
+                : null;
+        const hasValidPkgPrice =
+            parsedPkgPrice !== null && !Number.isNaN(parsedPkgPrice);
 
         // days: selectedDays from the order, fall back to weekdays of the schedule dates
         let days: string[] = Array.isArray(detail.selectedDays)
@@ -375,11 +386,11 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
             isPackage,
             title: isPackage
                 ? "Package Subscription"
-                : `${detail.scheduleType} Recurring Order`,
+                : `${detail.scheduleType || "Recurring"} Recurring Order`,
             status: detail.groupStatus || "Active", // ordersubcriptions.grpStatus
             packageLine:
                 isPackage && detail.packageName
-                    ? `${detail.packageName} · Rs. ${formatAmount(detail.packagePrice ?? 0)} / per package`
+                    ? `${detail.packageName}${hasValidPkgPrice ? ` · Rs. ${formatAmount(parsedPkgPrice)} / per package` : ""}`
                     : "",
             dayTag: days.length ? `Every ${days.join(" & ")}` : "",
             timeSlot: detail.scheduleTime || "N/A",
