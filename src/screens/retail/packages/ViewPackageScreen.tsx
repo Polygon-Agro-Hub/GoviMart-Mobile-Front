@@ -23,6 +23,7 @@ import ViewCartPopup from "@/component/common/ViewCartPopup";
 import AuthPromptModal from "@/component/common/AuthPromptModal";
 import PackagePlanSelector, {
   PackagePlanId,
+  SubscriptionPrices,
   buildRecurringPackagePlans,
 } from "@/component/package/PackagePlanSelector";
 import ViewPackageSkeleton from "@/component/package/ViewPackageSkeleton";
@@ -122,6 +123,9 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     price,
     packageType: initialPackageType,
     endDate: initialEndDate,
+    quarterlyPrice: initialQuarterlyPrice,
+    halfYearPrice: initialHalfYearPrice,
+    annualPrice: initialAnnualPrice,
   } = route.params;
   const dispatch = useDispatch();
   const { height: windowHeight } = useWindowDimensions();
@@ -137,6 +141,13 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     initialPackageType || null,
   );
   const [endDate, setEndDate] = useState<string | null>(initialEndDate || null);
+  const [trialPrice, setTrialPrice] = useState<number>(Number(price) || 0);
+  const [subscriptionPrices, setSubscriptionPrices] =
+    useState<SubscriptionPrices>({
+      quarterlyPrice: Number(initialQuarterlyPrice) || 0,
+      halfYearPrice: Number(initialHalfYearPrice) || 0,
+      annualPrice: Number(initialAnnualPrice) || 0,
+    });
   const [packageItems, setPackageItems] = useState<PackageItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedPlanId, setSelectedPlanId] = useState<PackagePlanId>(
@@ -206,13 +217,33 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
           if (returnedType) setPackageType(returnedType);
           if (returnedEndDate) setEndDate(returnedEndDate);
 
+          const info = response.data.packageInfo || {};
+          const resolvedPackageFee =
+            response.data.packageFee ?? info.packageFee;
+          const resolvedTrialPrice =
+            resolvedPackageFee !== undefined
+              ? Number(resolvedPackageFee) || 0
+              : Number(price) || 0;
+          if (resolvedPackageFee !== undefined) {
+            setTrialPrice(resolvedTrialPrice);
+          }
+
+          setSubscriptionPrices({
+            quarterlyPrice:
+              Number(response.data.quarterlyPrice ?? info.quarterlyPrice) || 0,
+            halfYearPrice:
+              Number(response.data.halfYearPrice ?? info.halfYearPrice) || 0,
+            annualPrice:
+              Number(response.data.annualPrice ?? info.annualPrice) || 0,
+          });
+
           if (existingPackage && (returnedType || returnedEndDate)) {
             dispatch(
               addPackage({
                 id: packageId,
                 name: packageName,
                 image: image,
-                price: price,
+                price: resolvedTrialPrice,
                 quantity: existingPackage.quantity,
                 totalItems:
                   fetchedTotalItems || existingPackage.totalItems || 1,
@@ -252,8 +283,8 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
   const showSeasonalSection = isOneTimePackage && !!deliveryCutoffDate;
 
   const recurringPlans = useMemo(
-    () => buildRecurringPackagePlans(price),
-    [price],
+    () => buildRecurringPackagePlans(trialPrice, subscriptionPrices),
+    [trialPrice, subscriptionPrices],
   );
   const selectedPlan = useMemo(
     () =>
@@ -293,7 +324,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
           id: packageId,
           name: packageName,
           image: image,
-          price: price,
+          price: trialPrice,
           quantity: 1,
           totalItems: totalItems,
           packageType: packageType || null,
@@ -531,7 +562,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
                   marginBottom: 18,
                 }}
               >
-                Rs. {formatPrice(price)}
+                Rs. {formatPrice(trialPrice)}
               </Text>
 
               {/* Seasonal Package Section */}
@@ -764,7 +795,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
                     fontWeight: "700",
                   }}
                 >
-                  Add to Cart  •  Rs. {formatPrice(price)}
+                  Add to Cart  •  Rs. {formatPrice(trialPrice)}
                 </Text>
               )}
             </TouchableOpacity>

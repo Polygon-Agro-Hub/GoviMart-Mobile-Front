@@ -72,6 +72,7 @@ class OrderService {
         packageTotal?: number;
         hasPackages?: boolean;
         cartId?: number;
+        isSubscription?: boolean;
     }) {
         const headers = await getAuthHeader();
         return apiClient.post(ENDPOINTS.ORDER.CHECK_COUPON, payload, { headers });

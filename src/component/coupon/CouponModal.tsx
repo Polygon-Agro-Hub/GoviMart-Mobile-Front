@@ -31,6 +31,7 @@ interface CouponModalProps {
   packageTotal?: number;
   hasPackages?: boolean;
   cartId?: number;
+  isSubscription?: boolean;
 }
 
 const isFreeDeliveryType = (type?: string | null) => {
@@ -124,6 +125,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
   packageTotal = 0,
   hasPackages = false,
   cartId,
+  isSubscription = false,
 }) => {
   const [inputCode, setInputCode] = useState("");
   const [coupons, setCoupons] = useState<CouponItem[]>([]);
@@ -334,6 +336,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
         packageTotal,
         hasPackages: hasAnyPackage,
         cartId,
+        isSubscription,
       });
 
       if (res.data && res.data.status) {
