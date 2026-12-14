@@ -997,8 +997,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     if (paymentMethod === "card" && paymentAmount > 0) {
       const isEarliest = isEarliestDeliveryDate();
 
-      if (isEarliest) {
-        // Earliest possible date: User pays NOW via payment gateway
+      if (isEarliest || isSubscription) {
+        // Earliest possible date or Subscription order: User pays full amount NOW via payment gateway
         try {
           if (
             isSessionExpiredRef.current ||
@@ -1928,7 +1928,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {!isFullCredit && !isEarliestDeliveryDate() && (
+          {!isFullCredit && !isSubscription && !isEarliestDeliveryDate() && (
             <View
               style={{
                 marginHorizontal: 15,
@@ -2128,7 +2128,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             >
               {paymentMethod === "card" &&
                 paymentAmount > 0 &&
-                (isEarliestDeliveryDate())
+                (isEarliestDeliveryDate() || isSubscription)
                 ? "Awaiting Payment..."
                 : "Confirming your order..."}
             </Text>
