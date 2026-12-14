@@ -55,6 +55,7 @@ import ChoosePickupCentre from "@/screens/common/locations/ChoosePickupCentreScr
 import ViewLocation from "@/screens/common/locations/ViewLocation";
 import OrderHistory from "@/screens/common/order/OrderHistoryScreen";
 import OrderDetails from "@/screens/common/order/OrderDetailsScreen";
+import RecurringOrderDetails from "@/screens/common/order/RecurringOrderDetails";
 import ConfirmOrderDetailsScreen from "@/screens/common/order/ConfirmOrderDetailsScreen";
 import OrderCancelConfirmation from "@/screens/common/order/OrderCancelConfirmedScreen";
 import OrderConfirmedOrderCancelScreen from "@/screens/common/order/OrderConfirmedOrderCancelScreen"
@@ -233,6 +234,7 @@ export const CUSTOMER_STACK_SCREENS: StackRouteConfig[] = [
   { name: "ViewComplaint", component: ViewComplaint, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
   { name: "Notification", component: Notifications, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
   { name: "Developer", component: Developer, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
+  {name: "RecurringOrderDetails", component: RecurringOrderDetails, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] }
 ];
 
 // ============================================================================
