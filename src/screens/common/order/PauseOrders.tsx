@@ -76,7 +76,7 @@ const PauseOrders: React.FC<Props> = ({ navigation }) => {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={{ flex: 1, backgroundColor: "#FFFFFF" }}
     >
-      <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 12 }, { paddingTop: insets.top + 12 }]}>
+      <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 12 }, { paddingTop: 10 }]}>
         <Text style={{ flex: 1, fontSize: 18, fontWeight: "600", color: "#111827" }}>Pause Upcoming Orders</Text>
         <TouchableOpacity
           style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#F2F2F6", alignItems: "center", justifyContent: "center" }}
