@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -39,14 +39,269 @@ interface Order {
   total: number;
   rawOrderDate?: string;
   rawScheduleDate?: string;
+  // used to split one-time vs recurring
+  scheduleType: string;
+  groupKey: string;
+  deliveryType: string;
+  scheduleDay: string;
 }
+
+interface RecurringOrder {
+  id: string;
+  title: string; // e.g. "Once a Week Recurring Order" / "Package Subscription"
+  status: string; // "Active" | "Finished" | ...
+  subtitle: string; // e.g. "Recurring for : 4 Weeks"
+  days: string; // e.g. "Wednesday & Thursday"
+  fulfilment: string; // "Delivery" | "Pickup"
+  recentInvoiceNumber: string;
+  recentStatus: string;
+}
+
+type OrderType = "one-time" | "recurring";
 
 const filterOptions = [
   { label: "Ordered Date", value: "Ordered Date" },
   { label: "Scheduled Date", value: "Scheduled Date" },
 ];
 
+// scheduleType === "One Time" (case / spacing tolerant) => one-time order
+const isOneTime = (o: Order) =>
+  o.scheduleType.toLowerCase().replace(/[\s_-]/g, "") === "onetime";
+
+/* ----------------------------- Small components ---------------------------- */
+
+const OrderTypeToggle = ({
+  value,
+  oneTimeCount,
+  recurringCount,
+  onChange,
+}: {
+  value: OrderType;
+  oneTimeCount: number;
+  recurringCount: number;
+  onChange: (v: OrderType) => void;
+}) => {
+  const items: { key: OrderType; label: string }[] = [
+    { key: "one-time", label: `One-Time Orders (${oneTimeCount})` },
+    { key: "recurring", label: `Recurring Orders (${recurringCount})` },
+  ];
+
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        backgroundColor: "#F1F1F5",
+        borderRadius: 25,
+        padding: 4,
+      }}
+    >
+      {items.map((item) => {
+        const active = value === item.key;
+        return (
+          <TouchableOpacity
+            key={item.key}
+            activeOpacity={0.85}
+            onPress={() => onChange(item.key)}
+            style={{
+              flex: 1,
+              height: 42,
+              borderRadius: 21,
+              justifyContent: "center",
+              alignItems: "center",
+              backgroundColor: active ? "#000000" : "transparent",
+            }}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 13,
+                fontWeight: active ? "600" : "500",
+                color: active ? "#FFFFFF" : "#565B70",
+              }}
+            >
+              {item.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+};
+
+const getRecurringStatusStyle = (status: string) => {
+  const s = status.toLowerCase();
+  if (s === "finished" || s === "completed") {
+    return { bg: "#0F7A55", text: "#FFFFFF", dot: "#FFFFFF" };
+  }
+  if (s === "active") {
+    return { bg: "#DCFCE7", text: "#15803D", dot: "#22C55E" };
+  }
+  return { bg: "#F1F1F5", text: "#333333", dot: "#747990" };
+};
+
+const Tag = ({ label, showIcon }: { label: string; showIcon?: boolean }) => (
+  <View
+    style={{
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: "#FDE8E2",
+      borderRadius: 14,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      marginRight: 8,
+      marginBottom: 6,
+    }}
+  >
+    {showIcon && (
+      <Ionicons
+        name="repeat"
+        size={12}
+        color="#C2410C"
+        style={{ marginRight: 4 }}
+      />
+    )}
+    <Text style={{ fontSize: 12, fontWeight: "500", color: "#C2410C" }}>
+      {label}
+    </Text>
+  </View>
+);
+
+const RecurringOrderCard = ({
+  order,
+  onViewAll,
+}: {
+  order: RecurringOrder;
+  onViewAll: (order: RecurringOrder) => void;
+}) => {
+  const statusStyle = getRecurringStatusStyle(order.status);
+
+  return (
+    <View
+      style={{
+        borderWidth: 1,
+        borderColor: "#E0E5EA",
+        borderRadius: 20,
+        backgroundColor: "#FFFFFF",
+        marginBottom: 20,
+        padding: 16,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 4,
+        elevation: 2,
+      }}
+    >
+      {/* TITLE + STATUS */}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Text
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            fontSize: 16,
+            fontWeight: "700",
+            color: "#111111",
+            marginRight: 8,
+          }}
+        >
+          {order.title}
+        </Text>
+
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            backgroundColor: statusStyle.bg,
+            borderRadius: 14,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+          }}
+        >
+          <View
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: statusStyle.dot,
+              marginRight: 5,
+            }}
+          />
+          <Text
+            style={{ fontSize: 12, fontWeight: "600", color: statusStyle.text }}
+          >
+            {order.status}
+          </Text>
+        </View>
+      </View>
+
+      {/* SUBTITLE */}
+      <Text style={{ fontSize: 13, color: "#565B70", marginTop: 6 }}>
+        {order.subtitle}
+      </Text>
+
+      {/* TAGS */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
+        {!!order.days && <Tag label={order.days} showIcon />}
+        {!!order.fulfilment && <Tag label={order.fulfilment} />}
+      </View>
+
+      {/* RECENT ORDER */}
+      <View
+        style={{
+          backgroundColor: "#F1F1F5",
+          borderRadius: 12,
+          paddingHorizontal: 12,
+          paddingVertical: 12,
+          marginTop: 6,
+        }}
+      >
+        <Text style={{ fontSize: 13, color: "#565B70" }} numberOfLines={1}>
+          <Text style={{ fontWeight: "700", color: "#111111" }}>
+            Recent Order :{" "}
+          </Text>
+          #{order.recentInvoiceNumber} · {order.recentStatus}
+        </Text>
+      </View>
+
+      {/* VIEW ALL ORDERS */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onViewAll(order)}
+        style={{
+          alignSelf: "flex-end",
+          flexDirection: "row",
+          alignItems: "center",
+          backgroundColor: "#000000",
+          borderRadius: 20,
+          paddingHorizontal: 16,
+          height: 40,
+          marginTop: 12,
+        }}
+      >
+        <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "600" }}>
+          View All Orders
+        </Text>
+        <Ionicons
+          name="arrow-forward"
+          size={14}
+          color="#FFFFFF"
+          style={{ marginLeft: 6 }}
+        />
+      </TouchableOpacity>
+    </View>
+  );
+};
+
+/* -------------------------------- Screen ---------------------------------- */
+
 const OrderHistory: React.FC<Props> = ({ navigation }) => {
+  const [orderType, setOrderType] = useState<OrderType>("one-time");
+
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState("Ordered Date");
   const [appliedFilter, setAppliedFilter] = useState(false);
@@ -71,6 +326,57 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // ---- split by scheduleType ----
+  const oneTimeOrders = useMemo(() => orders.filter(isOneTime), [orders]);
+
+  const recurringOrders: RecurringOrder[] = useMemo(() => {
+  const groups = new Map<string, Order[]>();
+  orders
+    .filter((o) => !isOneTime(o))
+    .forEach((o) => {
+      const list = groups.get(o.groupKey) || [];
+      list.push(o);
+      groups.set(o.groupKey, list);
+    });
+
+  const closedStatuses = ["delivered", "completed", "cancelled", "return"];
+
+  return Array.from(groups.entries()).map(([key, list]) => {
+    // most recent order in the group
+    const recent = [...list].sort(
+      (a, b) =>
+        new Date(b.rawOrderDate || 0).getTime() -
+        new Date(a.rawOrderDate || 0).getTime(),
+    )[0];
+
+    // weekdays derived from the scheduled dates, e.g. "Wednesday & Thursday"
+    const weekdays = Array.from(
+      new Set(
+        list
+          .map((o) => (o.rawScheduleDate ? new Date(o.rawScheduleDate) : null))
+          .filter((d): d is Date => !!d && !isNaN(d.getTime()))
+          .map((d) => d.toLocaleDateString("en-US", { weekday: "long" })),
+      ),
+    ).join(" & ");
+
+    // Finished once every order in the group is closed, otherwise Active
+    const allClosed = list.every((o) =>
+      closedStatuses.includes(o.status.toLowerCase()),
+    );
+
+    return {
+      id: key,
+      title: recent.scheduleType || "Recurring Order",
+      status: allClosed ? "Finished" : "Active",
+      subtitle: `${list.length} order${list.length > 1 ? "s" : ""}`,
+      days: weekdays,
+      fulfilment: recent.deliveryType,
+      recentInvoiceNumber: recent.invoiceNumber,
+      recentStatus: recent.status,
+    };
+  });
+}, [orders]);
 
   const formatOrderDate = (dateString: string) => {
     if (!dateString || dateString === "N/A") return "N/A";
@@ -138,6 +444,7 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
             response.data.status &&
             response.data.orderHistory
           ) {
+            console.log("orders list: ", response.data.orderHistory)
             const mappedOrders: Order[] = response.data.orderHistory.map(
               (bo: any) => {
                 const rawTotal =
@@ -146,16 +453,16 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
                   typeof rawTotal === "number"
                     ? rawTotal
                     : parseFloat(
-                      String(rawTotal)
-                        .replace(/Rs\.?/gi, "")
-                        .replace(/LKR/gi, "")
-                        .replace(/,/g, "")
-                        .trim(),
-                    ) || 0;
+                        String(rawTotal)
+                          .replace(/Rs\.?/gi, "")
+                          .replace(/LKR/gi, "")
+                          .replace(/,/g, "")
+                          .trim(),
+                      ) || 0;
                 const rawStatus = bo.processStatus || "Pending";
                 const formattedStatus =
                   rawStatus.toLowerCase() === "return received" ||
-                    rawStatus.toLowerCase().includes("return")
+                  rawStatus.toLowerCase().includes("return")
                     ? "Return"
                     : rawStatus;
                 return {
@@ -170,6 +477,17 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
                   total: totalVal,
                   rawOrderDate: bo.createdAt,
                   rawScheduleDate: bo.scheduleDate || bo.sheduleDate,
+                  // NEW — TODO: confirm these field names against your API
+                  scheduleType: String(bo.scheduleType || "").trim(),
+                  groupKey: String(
+                    bo.recurringId ??
+                      bo.parentOrderId ??
+                      bo.subscriptionId ??
+                      bo.orderId ??
+                      "",
+                  ),
+                  deliveryType: bo.deliveryType || bo.deliveryMethod || "",
+                  scheduleDay: bo.scheduleDay || "",
                 };
               },
             );
@@ -200,12 +518,12 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
       typeof amount === "number"
         ? amount
         : parseFloat(
-          String(amount || "")
-            .replace(/Rs\.?/gi, "")
-            .replace(/LKR/gi, "")
-            .replace(/,/g, "")
-            .trim(),
-        ) || 0;
+            String(amount || "")
+              .replace(/Rs\.?/gi, "")
+              .replace(/LKR/gi, "")
+              .replace(/,/g, "")
+              .trim(),
+          ) || 0;
     return num.toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
@@ -309,7 +627,7 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
     setAppliedFilter(true);
     setFilterLoading(true);
 
-    const matches = orders.filter((order) =>
+    const matches = oneTimeOrders.filter((order) =>
       matchesFilter(order, selectedDateStr),
     );
 
@@ -340,9 +658,28 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
     });
   };
 
+  // TODO: point this at your "all orders of a recurring order" screen
+  const handleViewAllRecurring = (order: RecurringOrder) => {
+    (navigation as any).navigate("RecurringOrderDetails", {
+      recurringId: order.id,
+    });
+  };
+
+  const handleOrderTypeChange = (type: OrderType) => {
+    if (type === orderType) return;
+    setOrderType(type);
+    // reset the one-time date filter so it isn't stale when the user returns
+    setDateFilterOpen(false);
+    setDatePickerVisible(false);
+    setSelectedDateStr(null);
+    setAppliedFilter(false);
+  };
+
   const getFilteredOrders = () => {
-    if (!appliedFilter || !selectedDateStr) return orders;
-    return orders.filter((order) => matchesFilter(order, selectedDateStr));
+    if (!appliedFilter || !selectedDateStr) return oneTimeOrders;
+    return oneTimeOrders.filter((order) =>
+      matchesFilter(order, selectedDateStr),
+    );
   };
 
   const filteredOrders = getFilteredOrders();
@@ -372,401 +709,459 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
         </View>
       ) : (
         <>
-          {/* FILTER SECTION */}
+          {/* ORDER TYPE TOGGLE */}
           <View
             style={{
               paddingHorizontal: 16,
               paddingTop: 6,
-              paddingBottom: 16,
+              paddingBottom: orderType === "recurring" ? 12 : 10,
             }}
           >
-            {/* Filter Type Selector (opens GlobalSearchModal) */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setDateFilterOpen(true)}
-              style={{
-                height: 50,
-                borderWidth: 1,
-                borderColor: "#D7DDE4",
-                borderRadius: 25,
-                flexDirection: "row",
-                alignItems: "center",
-                paddingHorizontal: 12,
-                backgroundColor: "#FFFFFF",
-              }}
-            >
-              <View
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  backgroundColor: "#000000",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  marginRight: 10,
-                }}
-              >
-                <Ionicons name="time" size={16} color="#FFFFFF" />
-              </View>
-
-              <Text
-                style={{
-                  flex: 1,
-                  fontSize: 15,
-                  fontWeight: "500",
-                  color: "#1E293B",
-                }}
-              >
-                {selectedFilter}
-              </Text>
-
-              <Ionicons name="chevron-down" size={18} color="#000000" />
-            </TouchableOpacity>
-
-            {/* DATE INPUT */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setDatePickerVisible(true)}
-              style={{
-                height: 50,
-                marginTop: 10,
-                borderWidth: 1,
-                borderColor: "#D7DDE4",
-                borderRadius: 25,
-                backgroundColor: "#F8FAFC",
-                flexDirection: "row",
-                alignItems: "center",
-                paddingHorizontal: 12,
-              }}
-            >
-              <View
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  backgroundColor: "#000000",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  marginRight: 10,
-                }}
-              >
-                <Ionicons name="calendar" size={16} color="#FFFFFF" />
-              </View>
-
-              <Text
-                style={{
-                  flex: 1,
-                  fontSize: 15,
-                  fontWeight: "500",
-                  color: selectedDateStr ? "#0F172A" : "#94A3B8",
-                }}
-              >
-                {selectedDateStr || "Select Date (YYYY/MM/DD)"}
-              </Text>
-            </TouchableOpacity>
-
-            {/* APPLY / CLEAR FILTER BUTTON */}
-            <TouchableOpacity
-              activeOpacity={0.85}
-              disabled={filterLoading}
-              onPress={appliedFilter ? handleClearFilter : handleApplyFilter}
-              style={{
-                height: 50,
-                marginTop: 12,
-                borderRadius: 25,
-                backgroundColor: "#000000",
-                flexDirection: "row",
-                justifyContent: "center",
-                alignItems: "center",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.12,
-                shadowRadius: 4,
-                elevation: 3,
-              }}
-            >
-              {filterLoading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  {appliedFilter && (
-                    <Ionicons
-                      name="close"
-                      size={18}
-                      color="#FFFFFF"
-                      style={{ marginRight: 6 }}
-                    />
-                  )}
-                  <Text
-                    style={{
-                      color: "#FFFFFF",
-                      fontSize: 15,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {appliedFilter ? "Clear Filter" : "Apply Filter"}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
+            <OrderTypeToggle
+              value={orderType}
+              oneTimeCount={oneTimeOrders.length}
+              recurringCount={recurringOrders.length}
+              onChange={handleOrderTypeChange}
+            />
           </View>
 
-          {/* DIVIDER */}
-          <View style={{ height: 1, backgroundColor: "#E8E8EA" }} />
-
-          {/* ORDER LIST */}
-          {filterLoading ? (
-            <View
-              style={{
-                flex: 1,
-                justifyContent: "center",
-                alignItems: "center",
-                paddingHorizontal: 30,
-              }}
-            >
-              <LoadingPage message="Loading Orders..." fullScreen={false} />
-            </View>
-          ) : filteredOrders.length === 0 ? (
-            <View
-              style={{
-                flex: 1,
-                justifyContent: "center",
-                alignItems: "center",
-                paddingHorizontal: 30,
-              }}
-            >
-              <NoDataFound
-                message={
-                  appliedFilter
-                    ? "No orders found for the selected date"
-                    : "No orders found"
-                }
-              />
-            </View>
-          ) : (
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{
-                paddingHorizontal: 12,
-                paddingTop: 24,
-                paddingBottom: 130,
-              }}
-            >
-              {filteredOrders.map((order) => (
+          {orderType === "one-time" ? (
+            <>
+              {/* FILTER SECTION */}
+              <View
+                style={{
+                  paddingHorizontal: 16,
+                  paddingTop: 6,
+                  paddingBottom: 16,
+                }}
+              >
+                {/* Filter Type Selector (opens GlobalSearchModal) */}
                 <TouchableOpacity
-                  key={order.id}
-                  activeOpacity={0.85}
-                  onPress={() => handleViewDetails(order)}
+                  activeOpacity={0.8}
+                  onPress={() => setDateFilterOpen(true)}
                   style={{
-                    minHeight: 139,
+                    height: 50,
                     borderWidth: 1,
-                    borderColor: "#E0E5EA",
-                    borderRadius: 20,
+                    borderColor: "#D7DDE4",
+                    borderRadius: 25,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingHorizontal: 12,
                     backgroundColor: "#FFFFFF",
-                    marginBottom: 20,
-                    padding: 14,
-                    shadowColor: "#000",
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.08,
-                    shadowRadius: 4,
-                    elevation: 2,
                   }}
                 >
-                  {/* TOP ROW */}
                   <View
                     style={{
-                      flexDirection: "row",
+                      width: 32,
+                      height: 32,
+                      borderRadius: 16,
+                      backgroundColor: "#000000",
+                      justifyContent: "center",
                       alignItems: "center",
-                      justifyContent: "space-between",
+                      marginRight: 10,
                     }}
                   >
-                    {/* Status */}
-                    <View
-                      style={{
-                        backgroundColor: "#F1F1F5",
-                        borderRadius: 12,
-                        paddingHorizontal: 6,
-                        paddingVertical: 3,
-                        flexDirection: "row",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Ionicons name="star" size={10} color="#111" />
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          color: "#333",
-                          marginLeft: 3,
-                        }}
-                      >
-                        {order.status}
-                      </Text>
-                    </View>
-
-                    {/* Order Date */}
-                    <Text style={{ fontSize: 13, color: "#565B70" }}>
-                      {order.orderDate}
-                    </Text>
+                    <Ionicons name="time" size={16} color="#FFFFFF" />
                   </View>
 
-                  {/* ORDER ID */}
-                  <View style={{ marginTop: 9 }}>
-                    <Text style={{ fontSize: 12, color: "#747990" }}>
-                      Order ID
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 15,
-                        color: "#111111",
-                        fontWeight: "600",
-                        marginTop: 2,
-                      }}
-                    >
-                      #{order.invoiceNumber}
-                    </Text>
-                  </View>
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 15,
+                      fontWeight: "500",
+                      color: "#1E293B",
+                    }}
+                  >
+                    {selectedFilter}
+                  </Text>
 
-                  {/* DELIVERY + TOTAL */}
+                  <Ionicons name="chevron-down" size={18} color="#000000" />
+                </TouchableOpacity>
+
+                {/* DATE INPUT */}
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => setDatePickerVisible(true)}
+                  style={{
+                    height: 50,
+                    marginTop: 10,
+                    borderWidth: 1,
+                    borderColor: "#D7DDE4",
+                    borderRadius: 25,
+                    backgroundColor: "#F8FAFC",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    paddingHorizontal: 12,
+                  }}
+                >
                   <View
                     style={{
-                      flexDirection: "row",
+                      width: 32,
+                      height: 32,
+                      borderRadius: 16,
+                      backgroundColor: "#000000",
+                      justifyContent: "center",
                       alignItems: "center",
-                      marginTop: 12,
+                      marginRight: 10,
                     }}
                   >
-                    {/* Delivery Date */}
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        paddingRight: 5,
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 14,
-                          height: 14,
-                          borderRadius: 99,
-                          backgroundColor: "#000000",
-                          justifyContent: "center",
-                          alignItems: "center",
-                        }}
-                      >
-                        <Ionicons name="time" size={8} color="#FFFFFF" />
-                      </View>
-                      <Text
-                        style={{
-                          fontSize: 9.5,
-                          color: "#334155",
-                          fontWeight: "500",
-                          marginLeft: 3,
-                        }}
-                      >
-                        {order.deliveryDate}
-                      </Text>
-                    </View>
+                    <Ionicons name="calendar" size={16} color="#FFFFFF" />
+                  </View>
 
-                    {/* Divider */}
-                    <View
-                      style={{
-                        width: 1,
-                        height: 14,
-                        backgroundColor: "#E1E4E8",
-                      }}
-                    />
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 15,
+                      fontWeight: "500",
+                      color: selectedDateStr ? "#0F172A" : "#94A3B8",
+                    }}
+                  >
+                    {selectedDateStr || "Select Date (YYYY/MM/DD)"}
+                  </Text>
+                </TouchableOpacity>
 
-                    {/* Time Slot */}
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        paddingHorizontal: 5,
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 14,
-                          height: 14,
-                          borderRadius: 99,
-                          backgroundColor: "#000000",
-                          justifyContent: "center",
-                          alignItems: "center",
-                        }}
-                      >
-                        <FontAwesome6
-                          name="calendar"
-                          size={6}
+                {/* APPLY / CLEAR FILTER BUTTON */}
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  disabled={filterLoading}
+                  onPress={
+                    appliedFilter ? handleClearFilter : handleApplyFilter
+                  }
+                  style={{
+                    height: 50,
+                    marginTop: 12,
+                    borderRadius: 25,
+                    backgroundColor: "#000000",
+                    flexDirection: "row",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.12,
+                    shadowRadius: 4,
+                    elevation: 3,
+                  }}
+                >
+                  {filterLoading ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      {appliedFilter && (
+                        <Ionicons
+                          name="close"
+                          size={18}
                           color="#FFFFFF"
-                          solid
+                          style={{ marginRight: 6 }}
+                        />
+                      )}
+                      <Text
+                        style={{
+                          color: "#FFFFFF",
+                          fontSize: 15,
+                          fontWeight: "600",
+                        }}
+                      >
+                        {appliedFilter ? "Clear Filter" : "Apply Filter"}
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* DIVIDER */}
+              <View style={{ height: 1, backgroundColor: "#E8E8EA" }} />
+
+              {/* ORDER LIST */}
+              {filterLoading ? (
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    paddingHorizontal: 30,
+                  }}
+                >
+                  <LoadingPage message="Loading Orders..." fullScreen={false} />
+                </View>
+              ) : filteredOrders.length === 0 ? (
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    paddingHorizontal: 30,
+                  }}
+                >
+                  <NoDataFound
+                    message={
+                      appliedFilter
+                        ? "No orders found for the selected date"
+                        : "No orders found"
+                    }
+                  />
+                </View>
+              ) : (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{
+                    paddingHorizontal: 12,
+                    paddingTop: 24,
+                    paddingBottom: 130,
+                  }}
+                >
+                  {filteredOrders.map((order) => (
+                    <TouchableOpacity
+                      key={order.id}
+                      activeOpacity={0.85}
+                      onPress={() => handleViewDetails(order)}
+                      style={{
+                        minHeight: 139,
+                        borderWidth: 1,
+                        borderColor: "#E0E5EA",
+                        borderRadius: 20,
+                        backgroundColor: "#FFFFFF",
+                        marginBottom: 20,
+                        padding: 14,
+                        shadowColor: "#000",
+                        shadowOffset: { width: 0, height: 2 },
+                        shadowOpacity: 0.08,
+                        shadowRadius: 4,
+                        elevation: 2,
+                      }}
+                    >
+                      {/* TOP ROW */}
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                        }}
+                      >
+                        {/* Status */}
+                        <View
+                          style={{
+                            backgroundColor: "#F1F1F5",
+                            borderRadius: 12,
+                            paddingHorizontal: 6,
+                            paddingVertical: 3,
+                            flexDirection: "row",
+                            alignItems: "center",
+                          }}
+                        >
+                          <Ionicons name="star" size={10} color="#111" />
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              color: "#333",
+                              marginLeft: 3,
+                            }}
+                          >
+                            {order.status}
+                          </Text>
+                        </View>
+
+                        {/* Order Date */}
+                        <Text style={{ fontSize: 13, color: "#565B70" }}>
+                          {order.orderDate}
+                        </Text>
+                      </View>
+
+                      {/* ORDER ID */}
+                      <View style={{ marginTop: 9 }}>
+                        <Text style={{ fontSize: 12, color: "#747990" }}>
+                          Order ID
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 15,
+                            color: "#111111",
+                            fontWeight: "600",
+                            marginTop: 2,
+                          }}
+                        >
+                          #{order.invoiceNumber}
+                        </Text>
+                      </View>
+
+                      {/* DELIVERY + TOTAL */}
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          marginTop: 12,
+                        }}
+                      >
+                        {/* Delivery Date */}
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            paddingRight: 5,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 14,
+                              height: 14,
+                              borderRadius: 99,
+                              backgroundColor: "#000000",
+                              justifyContent: "center",
+                              alignItems: "center",
+                            }}
+                          >
+                            <Ionicons name="time" size={8} color="#FFFFFF" />
+                          </View>
+                          <Text
+                            style={{
+                              fontSize: 9.5,
+                              color: "#334155",
+                              fontWeight: "500",
+                              marginLeft: 3,
+                            }}
+                          >
+                            {order.deliveryDate}
+                          </Text>
+                        </View>
+
+                        {/* Divider */}
+                        <View
+                          style={{
+                            width: 1,
+                            height: 14,
+                            backgroundColor: "#E1E4E8",
+                          }}
+                        />
+
+                        {/* Time Slot */}
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            paddingHorizontal: 5,
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: 14,
+                              height: 14,
+                              borderRadius: 99,
+                              backgroundColor: "#000000",
+                              justifyContent: "center",
+                              alignItems: "center",
+                            }}
+                          >
+                            <FontAwesome6
+                              name="calendar"
+                              size={6}
+                              color="#FFFFFF"
+                              solid
+                            />
+                          </View>
+                          <Text
+                            style={{
+                              fontSize: 9.5,
+                              color: "#334155",
+                              fontWeight: "500",
+                              marginLeft: 3,
+                            }}
+                          >
+                            {order.timeSlot}
+                          </Text>
+                        </View>
+
+                        {/* Divider */}
+                        <View
+                          style={{
+                            width: 1,
+                            height: 14,
+                            backgroundColor: "#E1E4E8",
+                          }}
+                        />
+
+                        {/* Total */}
+                        <View style={{ flex: 1, paddingLeft: 5 }}>
+                          <Text
+                            style={{
+                              fontSize: 8.5,
+                              color: "#747990",
+                              fontWeight: "500",
+                            }}
+                          >
+                            Total
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 10.5,
+                              color: "#111827",
+                              fontWeight: "700",
+                              marginTop: 1,
+                            }}
+                            numberOfLines={1}
+                          >
+                            Rs. {formatAmount(order.total)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {/* VIEW DETAILS */}
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          marginTop: 9,
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, color: "#60647A" }}>
+                          View Details
+                        </Text>
+                        <Ionicons
+                          name="chevron-forward"
+                          size={14}
+                          color="#60647A"
+                          style={{ marginLeft: 3 }}
                         />
                       </View>
-                      <Text
-                        style={{
-                          fontSize: 9.5,
-                          color: "#334155",
-                          fontWeight: "500",
-                          marginLeft: 3,
-                        }}
-                      >
-                        {order.timeSlot}
-                      </Text>
-                    </View>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
+            </>
+          ) : (
+            <>
+              {/* DIVIDER */}
+              <View style={{ height: 1, backgroundColor: "#E8E8EA" }} />
 
-                    {/* Divider */}
-                    <View
-                      style={{
-                        width: 1,
-                        height: 14,
-                        backgroundColor: "#E1E4E8",
-                      }}
+              {/* RECURRING ORDER LIST (no date filter) */}
+              {recurringOrders.length === 0 ? (
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    paddingHorizontal: 30,
+                  }}
+                >
+                  <NoDataFound message="No recurring orders found" />
+                </View>
+              ) : (
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={{
+                    paddingHorizontal: 12,
+                    paddingTop: 24,
+                    paddingBottom: 130,
+                  }}
+                >
+                  {recurringOrders.map((ro) => (
+                    <RecurringOrderCard
+                      key={ro.id}
+                      order={ro}
+                      onViewAll={handleViewAllRecurring}
                     />
-
-                    {/* Total */}
-                    <View style={{ flex: 1, paddingLeft: 5 }}>
-                      <Text
-                        style={{
-                          fontSize: 8.5,
-                          color: "#747990",
-                          fontWeight: "500",
-                        }}
-                      >
-                        Total
-                      </Text>
-                      <Text
-                        style={{
-                          fontSize: 10.5,
-                          color: "#111827",
-                          fontWeight: "700",
-                          marginTop: 1,
-                        }}
-                        numberOfLines={1}
-                      >
-                        Rs. {formatAmount(order.total)}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* VIEW DETAILS */}
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      marginTop: 9,
-                    }}
-                  >
-                    <Text style={{ fontSize: 13, color: "#60647A" }}>
-                      View Details
-                    </Text>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={14}
-                      color="#60647A"
-                      style={{ marginLeft: 3 }}
-                    />
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+                  ))}
+                </ScrollView>
+              )}
+            </>
           )}
         </>
       )}

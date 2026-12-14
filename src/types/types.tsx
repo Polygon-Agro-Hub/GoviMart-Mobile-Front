@@ -296,6 +296,7 @@ export type RootStackParamList = {
     totalCardDue?: number;
   } | undefined;
   ReplaceProduct: { orderId?: string | number; fromProduct?: any; packageId?: string; orderPackageId?: number; replceId?: number; stepIndex?: number; paymentMethod?: string; deliveryMethod?: "home" | "pickup"; isPaid?: boolean | number; } | undefined;
+  RecurringOrderDetails: { recurringId: string } | undefined;
 };
 
 // ─── Product / Package Types (shared across screens) ─────────────────────────
