@@ -50,6 +50,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     paymentMethod?: string;
   } | null>(null);
   const orderContext = route.params?.orderContext;
+  const isSubscription = Boolean(
+    orderContext?.isSubscription && orderContext?.subscriptionPlan,
+  );
   const invoiceNo = route.params?.invoiceNumber || "INV-PENDING";
   const passedTotal = route.params?.total;
   const [savedCard, setSavedCard] = useState<SavedCard | null>(
@@ -57,8 +60,10 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   );
 
   React.useEffect(() => {
-    dispatch(clearCart());
-  }, [dispatch]);
+    if (!isSubscription) {
+      dispatch(clearCart());
+    }
+  }, [dispatch, isSubscription]);
 
   React.useEffect(() => {
     if (!savedCard && userProfile?.id) {
@@ -696,7 +701,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             color: "#111111",
           }}
         >
-          Order Placed!
+          {isSubscription ? "Subscription Activated!" : "Order Placed!"}
         </Text>
 
 

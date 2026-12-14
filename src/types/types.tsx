@@ -144,6 +144,9 @@ export type RootStackParamList = {
     price: number;
     packageType?: string;
     endDate?: string;
+    quarterlyPrice?: number;
+    halfYearPrice?: number;
+    annualPrice?: number;
   };
   MyCart: undefined;
   PackageConfirmation: { orderContext?: OrderContext } | undefined;
@@ -304,6 +307,9 @@ export interface PackageType {
   totalItems?: number;
   packageType?: string;
   endDate?: string;
+  quarterlyPrice?: number | string | null;
+  halfYearPrice?: number | string | null;
+  annualPrice?: number | string | null;
 }
 
 export interface ProductType {
