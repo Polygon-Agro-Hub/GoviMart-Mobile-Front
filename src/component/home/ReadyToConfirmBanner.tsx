@@ -14,10 +14,6 @@ interface ReadyToConfirmBannerProps {
   onPress: () => void;
 }
 
-/**
- * Calculates the elapsed time from 8:00 AM of today.
- * Returns e.g. "1s ago", "45s ago", "12m ago", "2h ago".
- */
 export const getTimeElapsedFrom8AM = (): string => {
   const now = new Date();
   const today8AM = new Date(
@@ -43,9 +39,6 @@ export const getTimeElapsedFrom8AM = (): string => {
   return `${diffHr}h ago`;
 };
 
-/**
- * The Ready To Confirm banner appears between 8:00 AM and 6:00 PM (18:00) only.
- */
 export const isWithinConfirmWindow = (): boolean => {
   const now = new Date();
   const currentHour = now.getHours();
@@ -68,7 +61,6 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  // Appears from 8 AM to 6 PM only
   if (!isWithinConfirmWindow()) {
     return null;
   }

@@ -31,8 +31,6 @@ interface DeleteAccountProps {
   navigation: DeleteAccountNavigationProp;
 }
 
-// Space (px) kept between the confirmation box and the keyboard.
-// This leaves room for the fixed bottom button (~72px) plus a small gap.
 const EXTRA_SPACE = 100;
 
 const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
@@ -47,15 +45,12 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
   const [creditBalance, setCreditBalance] = useState(0);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-  // Keyboard / scroll refs
   const rootRef = useRef<View>(null);
   const scrollYRef = useRef(0);
   const keyboardTopRef = useRef(0);
   const keyboardOpenRef = useRef(false);
   const confirmWrapRef = useRef<View>(null);
 
-  // Scroll only as much as needed so the confirmation box sits just above
-  // the fixed bottom button.
   const ensureVisible = useCallback(() => {
     confirmWrapRef.current?.measureInWindow((_x, y, _w, h) => {
       const limit = keyboardTopRef.current - EXTRA_SPACE;
@@ -69,15 +64,12 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
     });
   }, []);
 
-  // Track keyboard so we can add scroll room + lift the bottom button.
-  // The visible layout (sizes, margins, fonts) never changes with the keyboard.
+
   useEffect(() => {
     const showSub = Keyboard.addListener("keyboardDidShow", (e) => {
       keyboardOpenRef.current = true;
       keyboardTopRef.current = e.endCoordinates.screenY;
 
-      // Measure the real overlap. If Android already resized the window,
-      // the overlap is 0 and no extra space is added (no white gap).
       const kbTop = e.endCoordinates.screenY;
       setTimeout(() => {
         rootRef.current?.measureInWindow((_rx, ry, _rw, rh) => {
@@ -85,7 +77,6 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
         });
       }, 100);
 
-      // wait for layout to update, then scroll
       setTimeout(ensureVisible, 300);
     });
 
@@ -164,7 +155,6 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
               const msg =
                 error.response?.data?.message ||
                 "Failed to delete account. Please try again.";
-              // Small delay so iOS can finish closing the Modal before the Alert shows
               setTimeout(() => Alert.alert("Error", msg), 300);
             }
           },
@@ -222,8 +212,6 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
             contentContainerStyle={{
               flexGrow: 1,
               paddingHorizontal: 14,
-              // Only adds invisible scroll room for the keyboard so the input
-              // can scroll above it. The visible layout stays the same.
               paddingBottom:
                 keyboardHeight +
                 (!hasProcessingOrders || hasNegativeCredit ? 80 : 24),
@@ -329,7 +317,7 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
               </View>
             </View>
 
-            {/* Flexible spacer (constant, never changes with the keyboard) */}
+            {/* Flexible spacer */}
             <View style={{ flex: 1, minHeight: 20 }} />
 
             {hasNegativeCredit ? (
@@ -466,7 +454,6 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
                       setConfirmation(cleaned);
                     }}
                     onFocus={() => {
-                      // if keyboard is already open, adjust now
                       if (keyboardOpenRef.current) {
                         setTimeout(ensureVisible, 150);
                       }
@@ -500,7 +487,7 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
             )}
           </ScrollView>
 
-          {/* BOTTOM BUTTON (lifted above the keyboard by keyboardHeight) */}
+          {/* BOTTOM BUTTON */}
           {(!hasProcessingOrders || hasNegativeCredit) && (
             <View
               style={{
@@ -583,13 +570,13 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
         </>
       )}
 
-      {/* Deleting popup: shown only while the account is being deleted */}
+      {/* Deleting popup*/}
       <Modal
         visible={deleting}
         transparent
         animationType="fade"
         statusBarTranslucent
-        onRequestClose={() => {}} // block Android back button while deleting
+        onRequestClose={() => { }}
       >
         <View
           style={{

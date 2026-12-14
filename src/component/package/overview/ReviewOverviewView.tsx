@@ -199,7 +199,7 @@ export const ReviewOverviewView: React.FC<ReviewOverviewViewProps> = ({
 
         <RowDivider />
 
-        {/* Full Total = productPrice + packingFee + serviceFee */}
+        {/* Full Total = sum of packageFee (fallback: productPrice + packingFee + serviceFee) */}
         <PriceRow
           label="Full Total"
           value={`Rs. ${formatPrice(overviewFullTotal)}`}

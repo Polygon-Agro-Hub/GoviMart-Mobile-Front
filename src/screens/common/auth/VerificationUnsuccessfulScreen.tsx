@@ -57,11 +57,9 @@ const formatReviewDate = (dateStr?: string | null) => {
     const isCurrentYear = d.getFullYear() === new Date().getFullYear();
 
     if (isCurrentYear) {
-      // Same year: keep a single line
       return `${time}, ${ordinal(day)} ${month}`;
     }
 
-    // Different year: time on the first line, date + year on the second
     return `${time},\n${ordinal(day)} ${month} ${d.getFullYear()}`;
   } catch {
     return dateStr;

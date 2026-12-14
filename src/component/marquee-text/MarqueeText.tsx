@@ -1,12 +1,5 @@
 import React, { useRef, useEffect, useState } from "react";
-import {
-  Animated,
-  Text,
-  View,
-  StyleSheet,
-  Easing,
-  TextStyle,
-} from "react-native";
+import { Animated, Text, View, Easing, TextStyle } from "react-native";
 
 interface FixedMarqueeTextProps {
   text: string;
@@ -35,10 +28,8 @@ const FixedMarqueeText: React.FC<FixedMarqueeTextProps> = ({
   }, []);
 
   useEffect(() => {
-    // Reset all measurements on text change so a fresh, correct
-    // measurement is taken instead of comparing against stale values.
     setTextWidth(0);
-    setContainerWidth((prev) => prev); // keep containerWidth (layout-driven), just clear text
+    setContainerWidth((prev) => prev);
     if (animationRef.current) {
       animationRef.current.stop();
       animationRef.current = null;
@@ -98,7 +89,11 @@ const FixedMarqueeText: React.FC<FixedMarqueeTextProps> = ({
 
   return (
     <View
-      style={styles.container}
+      style={{
+        width: "100%",
+        height: 24,
+        overflow: "hidden",
+      }}
       onLayout={(event) => {
         const { width } = event.nativeEvent.layout;
         if (width > 0) {
@@ -106,11 +101,27 @@ const FixedMarqueeText: React.FC<FixedMarqueeTextProps> = ({
         }
       }}
     >
-      {/* Measurement text — NO explicit width, so it always renders at
-          its true natural single-line width, never clipped/capped. */}
-      <View style={styles.measurementWrapper}>
+      {/* Hidden measurement */}
+      <View
+        style={{
+          position: "absolute",
+          left: -10000,
+          top: 0,
+          opacity: 0,
+          zIndex: -1,
+          alignItems: "flex-start",
+        }}
+      >
         <Text
-          style={[styles.measurementText, style]}
+          style={[
+            {
+              includeFontPadding: false,
+              flexShrink: 0,
+              flexWrap: "nowrap",
+              alignSelf: "flex-start",
+            },
+            style,
+          ]}
           onLayout={(event) => {
             const { width } = event.nativeEvent.layout;
             if (width > 0) {
@@ -124,21 +135,34 @@ const FixedMarqueeText: React.FC<FixedMarqueeTextProps> = ({
       </View>
 
       {/* Display area */}
-      <View style={styles.displayContainer}>
+      <View
+        style={{
+          flex: 1,
+          overflow: "hidden",
+          justifyContent: "center",
+        }}
+      >
         {shouldScroll ? (
-          <View style={styles.scrollView}>
+          <View style={{ flex: 1, overflow: "hidden" }}>
             <Animated.View
-              style={[
-                styles.scrollingText,
-                {
-                  transform: [{ translateX: scrollX }],
-                  left: 0,
-                  width: textWidth,
-                },
-              ]}
+              style={{
+                position: "absolute",
+                top: 0,
+                bottom: 0,
+                justifyContent: "center",
+                transform: [{ translateX: scrollX }],
+                left: 0,
+                width: textWidth,
+              }}
             >
               <Text
-                style={[styles.displayText, style]}
+                style={[
+                  {
+                    includeFontPadding: false,
+                    textAlignVertical: "center",
+                  },
+                  style,
+                ]}
                 numberOfLines={1}
                 ellipsizeMode="clip"
               >
@@ -148,7 +172,13 @@ const FixedMarqueeText: React.FC<FixedMarqueeTextProps> = ({
           </View>
         ) : (
           <Text
-            style={[styles.displayText, style]}
+            style={[
+              {
+                includeFontPadding: false,
+                textAlignVertical: "center",
+              },
+              style,
+            ]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -159,46 +189,5 @@ const FixedMarqueeText: React.FC<FixedMarqueeTextProps> = ({
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    width: "100%",
-    height: 24,
-    overflow: "hidden",
-  },
-  measurementWrapper: {
-    position: "absolute",
-    left: -10000,
-    top: 0,
-    opacity: 0,
-    zIndex: -1,
-    alignItems: "flex-start", // don't stretch to any ancestor width
-  },
-  measurementText: {
-    includeFontPadding: false,
-    flexShrink: 0,
-    flexWrap: "nowrap",
-    alignSelf: "flex-start", // guarantees intrinsic (unclipped) sizing
-  },
-  displayContainer: {
-    flex: 1,
-    overflow: "hidden",
-    justifyContent: "center",
-  },
-  scrollView: {
-    flex: 1,
-    overflow: "hidden",
-  },
-  scrollingText: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    justifyContent: "center",
-  },
-  displayText: {
-    includeFontPadding: false,
-    textAlignVertical: "center",
-  },
-});
 
 export default FixedMarqueeText;

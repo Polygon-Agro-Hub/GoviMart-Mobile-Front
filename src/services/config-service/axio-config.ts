@@ -153,13 +153,19 @@ apiClient.interceptors.response.use(
 
       const newToken =
         refreshResponse.data?.data?.token || refreshResponse.data?.token;
+      const newRefreshToken =
+        refreshResponse.data?.data?.refreshToken || refreshResponse.data?.refreshToken;
 
       if (!newToken) {
         throw new Error("Token refresh response missing access token");
       }
 
-      // Persist new token securely and update Redux
+      // Persist new token(s) securely, reset login timestamp, and update Redux
       await tokenStorage.setToken(newToken);
+      if (newRefreshToken) {
+        await tokenStorage.setRefreshToken(newRefreshToken);
+      }
+      await AsyncStorage.setItem("userLoginTime", Date.now().toString()).catch(() => {});
       store.dispatch(updateToken(newToken));
 
       // Retry original request with new token

@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { View, Text, TouchableOpacity, Modal } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import {
+  DAYS_OF_WEEK,
+  MONTH_NAMES,
+  MONTH_NAMES_SHORT,
+} from "../../constants/days_month";
 
 interface CustomCalendarModalProps {
   visible: boolean;
@@ -12,43 +17,53 @@ interface CustomCalendarModalProps {
   title?: string;
   showPreparationNotice?: boolean;
   buyerType?: string;
+  alaCarteOnly?: boolean;
 }
 
-// ─── HELPERS ──────────────────────────────────────────────────────────────────
-const CUTOFF_HOUR = 18; // 6:00 PM
+const CUTOFF_HOUR = 18;
+
+export const CALENDAR_START_DATE = new Date(2026, 11, 12, 0, 0, 0, 0);
 
 export const isWholesaleBuyer = (buyerType?: string): boolean =>
   !!buyerType && buyerType.toLowerCase().includes("wholesale");
 
-/**
- * Required gap in days from today:
- *  Wholesale: 2 days (before 6 PM), 3 days (after 6 PM)
- *  Retail:    3 days (before 6 PM), 4 days (after 6 PM)
- *
- * Example (today = Nov 12):
- *  Wholesale before 6 PM -> Nov 14 | after 6 PM -> Nov 15
- *  Retail    before 6 PM -> Nov 15 | after 6 PM -> Nov 16
- */
-export const getRequiredDays = (buyerType?: string, now: Date = new Date()): number => {
+export const getRequiredDays = (
+  buyerType?: string,
+  alaCarteOnly: boolean = false,
+  now: Date = new Date()
+): number => {
   const isAfterCutoff = now.getHours() >= CUTOFF_HOUR;
-  const baseDays = isWholesaleBuyer(buyerType) ? 2 : 3;
+  const baseDays = isWholesaleBuyer(buyerType) || alaCarteOnly ? 2 : 3;
   return isAfterCutoff ? baseDays + 1 : baseDays;
 };
 
-export const getMinDeliveryDate = (buyerType?: string): Date => {
+export const getMinDeliveryDate = (
+  buyerType?: string,
+  alaCarteOnly: boolean = false
+): Date => {
   const now = new Date();
-  const extraDays = getRequiredDays(buyerType, now);
+  const extraDays = getRequiredDays(buyerType, alaCarteOnly, now);
 
-  const minDate = new Date(
+  const calculated = new Date(
     now.getFullYear(),
     now.getMonth(),
     now.getDate() + extraDays
   );
-  minDate.setHours(0, 0, 0, 0);
-  return minDate;
+  calculated.setHours(0, 0, 0, 0);
+
+  return calculated;
 };
 
-// Parses "YYYY/MM/DD" or "YYYY-MM-DD" as a LOCAL date (avoids UTC day-shift bugs)
+export const getSelectableMinDate = (
+  buyerType?: string,
+  alaCarteOnly: boolean = false
+): Date => {
+  const earliest = getMinDeliveryDate(buyerType, alaCarteOnly);
+  return earliest < CALENDAR_START_DATE
+    ? new Date(CALENDAR_START_DATE)
+    : earliest;
+};
+
 const parseLocalDate = (dateStr: string): Date | null => {
   const match = dateStr.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (match) {
@@ -65,7 +80,8 @@ const parseLocalDate = (dateStr: string): Date | null => {
 export const validateDeliveryDate = (
   dateStr?: string | null,
   minDeliveryDate?: Date,
-  buyerType?: string
+  buyerType?: string,
+  alaCarteOnly: boolean = false
 ): { isValid: boolean; error: string } => {
   if (!dateStr || !dateStr.trim()) {
     return { isValid: false, error: "Delivery date is required." };
@@ -78,25 +94,33 @@ export const validateDeliveryDate = (
 
   const minDate = minDeliveryDate
     ? new Date(minDeliveryDate)
-    : getMinDeliveryDate(buyerType);
+    : getSelectableMinDate(buyerType, alaCarteOnly);
   minDate.setHours(0, 0, 0, 0);
 
-  if (selected < minDate) {
+  const floor = new Date(CALENDAR_START_DATE);
+  const effectiveMin = minDate < floor ? floor : minDate;
+
+  if (selected < effectiveMin) {
+    const minFormatted = `${MONTH_NAMES_SHORT[effectiveMin.getMonth()]} ${effectiveMin.getDate()}, ${effectiveMin.getFullYear()}`;
+
     if (minDeliveryDate) {
-      const monthNames = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-      ];
-      const minFormatted = `${monthNames[minDate.getMonth()]} ${minDate.getDate()}, ${minDate.getFullYear()}`;
       return {
         isValid: false,
         error: `Earliest delivery date available is ${minFormatted}.`,
       };
     }
 
+    const gapDate = getMinDeliveryDate(buyerType, alaCarteOnly);
+    if (gapDate < CALENDAR_START_DATE) {
+      return {
+        isValid: false,
+        error: `Scheduling is available from ${minFormatted} onward.`,
+      };
+    }
+
     const now = new Date();
     const isAfterCutoff = now.getHours() >= CUTOFF_HOUR;
-    const requiredDays = getRequiredDays(buyerType, now);
+    const requiredDays = getRequiredDays(buyerType, alaCarteOnly, now);
 
     return {
       isValid: false,
@@ -109,22 +133,6 @@ export const validateDeliveryDate = (
   return { isValid: true, error: "" };
 };
 
-const DAYS_OF_WEEK = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
   visible,
   onClose,
@@ -135,35 +143,40 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
   title,
   showPreparationNotice,
   buyerType,
+  alaCarteOnly = false,
 }) => {
-  const wholesale = isWholesaleBuyer(buyerType);
-
-  // Recomputed every time the modal opens so the 6 PM cutoff is always current
-  const minDate = useMemo(
-    () => customMinDate || getMinDeliveryDate(buyerType),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [customMinDate, buyerType, visible]
-  );
+  const minDate = useMemo(() => {
+    const base = customMinDate
+      ? new Date(customMinDate)
+      : getSelectableMinDate(buyerType, alaCarteOnly);
+    base.setHours(0, 0, 0, 0);
+    return base < CALENDAR_START_DATE
+      ? new Date(CALENDAR_START_DATE)
+      : base;
+  }, [customMinDate, buyerType, alaCarteOnly, visible]);
 
   const maxDate = useMemo(() => {
     if (customMaxDate) return customMaxDate;
-    const max = new Date();
-    max.setDate(max.getDate() + 60); // 60 days in advance
-    max.setHours(23, 59, 59, 999);
-    return max;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customMaxDate, visible]);
+    return new Date(2100, 11, 31, 23, 59, 59, 999);
+  }, [customMaxDate]);
 
   const shouldShowNotice =
     showPreparationNotice !== undefined ? showPreparationNotice : !customMinDate;
 
-  const noticeText = wholesale
-    ? "Orders require 2 days preparation (3 days after 6:00 PM cutoff)."
-    : "Orders require 3 days preparation (4 days after 6:00 PM cutoff).";
+  const baseGap =
+    getRequiredDays(buyerType, alaCarteOnly, new Date(2000, 0, 1, 9)) - 1;
+  const gapLabel = `${baseGap} ${baseGap === 1 ? "day" : "days"}`;
+  const afterCutoffLabel = `${baseGap + 1} days`;
+
+  const noticePrefix = isWholesaleBuyer(buyerType)
+    ? "Wholesale orders"
+    : alaCarteOnly
+      ? "À la carte orders"
+      : "Orders with packages";
+  const noticeText = `${noticePrefix} require ${gapLabel} preparation (${afterCutoffLabel} after the 6:00 PM cutoff).`;
 
   const modalTitle = title || "Select Schedule Date";
 
-  // Default display date (selectedDate -> today if valid -> fallback)
   const getDefaultDate = useCallback(() => {
     if (selectedDate) {
       const parsed = parseLocalDate(selectedDate);
@@ -234,10 +247,8 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
     }
   };
 
-  // Calendar grid calculations
   const calendarDays = useMemo(() => {
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-    // Using noon (12:00) prevents DST midnight transition shifts on some device timezones
     const firstDayOfWeek = new Date(currentYear, currentMonth, 1, 12).getDay();
 
     const days: Array<{
@@ -304,7 +315,6 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
     return days;
   }, [currentYear, currentMonth, minDate, maxDate, internalSelectedDate]);
 
-  // Group days into rows of exactly 7 days to eliminate any flexWrap column-shifting on all devices
   const weeks = useMemo(() => {
     const rows: (typeof calendarDays)[] = [];
     for (let i = 0; i < calendarDays.length; i += 7) {
@@ -495,7 +505,7 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
             ))}
           </View>
 
-          {/* Calendar Grid (Strict 7-day rows, completely immune to flexWrap column shifts) */}
+          {/* Calendar Grid */}
           <View style={{ width: "100%" }}>
             {weeks.map((week, weekIndex) => (
               <View
@@ -545,8 +555,8 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
                             color: item.isDisabled
                               ? "#D1D5DB"
                               : item.isSelected
-                              ? "#FFFFFF"
-                              : "#111827",
+                                ? "#FFFFFF"
+                                : "#111827",
                           }}
                         >
                           {String(item.day)}

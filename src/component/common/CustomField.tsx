@@ -4,14 +4,12 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
-    Platform,
 } from "react-native";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 
 const formatDisplayText = (val: string, ph?: string, width?: number) => {
     if (!val) return ph || "";
     if (!width || width <= 0) return val;
-    // At fontSize 14, average char width is ~8.2px, "..." takes ~16px
     const maxChars = Math.floor((width - 8) / 8.2);
     if (maxChars > 3 && val.length > maxChars) {
         return val.slice(0, Math.max(3, maxChars - 1)).trimEnd() + "...";
@@ -19,7 +17,6 @@ const formatDisplayText = (val: string, ph?: string, width?: number) => {
     return val;
 };
 
-// INPUT FIELD
 
 export const InputField = React.memo(({
     isIconThemeDark,

@@ -1,11 +1,5 @@
 import React from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Modal,
-  StyleSheet,
-} from "react-native";
+import { View, Text, TouchableOpacity, Modal } from "react-native";
 import { FontAwesome6 } from "@expo/vector-icons";
 
 interface BackConfirmationModalProps {
@@ -34,10 +28,44 @@ const BackConfirmationModal: React.FC<BackConfirmationModalProps> = ({
       animationType="fade"
       onRequestClose={onCancel}
     >
-      <View style={styles.overlay}>
-        <View style={styles.card}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "rgba(0, 0, 0, 0.5)",
+          justifyContent: "center",
+          alignItems: "center",
+          paddingHorizontal: 24,
+        }}
+      >
+        <View
+          style={{
+            width: "100%",
+            maxWidth: 380,
+            backgroundColor: "#FFFFFF",
+            borderRadius: 28,
+            paddingHorizontal: 24,
+            paddingTop: 32,
+            paddingBottom: 28,
+            alignItems: "center",
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.15,
+            shadowRadius: 16,
+            elevation: 8,
+          }}
+        >
           {/* Warning Icon Badge */}
-          <View style={styles.iconCircle}>
+          <View
+            style={{
+              width: 50,
+              height: 50,
+              borderRadius: 25,
+              backgroundColor: "#FBE7E7",
+              justifyContent: "center",
+              alignItems: "center",
+              marginBottom: 4,
+            }}
+          >
             <FontAwesome6
               name="triangle-exclamation"
               size={24}
@@ -46,109 +74,85 @@ const BackConfirmationModal: React.FC<BackConfirmationModalProps> = ({
           </View>
 
           {/* Title */}
-          <Text style={styles.title}>{title}</Text>
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: "800",
+              color: "#101828",
+              textAlign: "center",
+              marginTop: 14,
+              marginBottom: 10,
+            }}
+          >
+            {title}
+          </Text>
 
           {/* Message */}
-          <Text style={styles.message}>{message}</Text>
+          <Text
+            style={{
+              fontSize: 14,
+              lineHeight: 22,
+              color: "#475467",
+              textAlign: "center",
+              marginBottom: 26,
+              paddingHorizontal: 6,
+            }}
+          >
+            {message}
+          </Text>
 
           {/* Button: Confirm (Yes, Go Back) */}
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={onConfirm}
-            style={styles.confirmButton}
+            style={{
+              width: "100%",
+              height: 52,
+              borderRadius: 26,
+              backgroundColor: "#000000",
+              justifyContent: "center",
+              alignItems: "center",
+              marginBottom: 12,
+            }}
           >
-            <Text style={styles.confirmButtonText}>{confirmLabel}</Text>
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: 16,
+                fontWeight: "700",
+              }}
+            >
+              {confirmLabel}
+            </Text>
           </TouchableOpacity>
 
           {/* Button: Cancel (No, Stay on the page) */}
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={onCancel}
-            style={styles.cancelButton}
+            style={{
+              width: "100%",
+              height: 52,
+              borderRadius: 26,
+              backgroundColor: "#EBF0F5",
+              justifyContent: "center",
+              alignItems: "center",
+            }}
           >
-            <Text style={styles.cancelButtonText}>{cancelLabel}</Text>
+            <Text
+              style={{
+                color: "#374151",
+                fontSize: 16,
+                fontWeight: "600",
+              }}
+            >
+              {cancelLabel}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
     </Modal>
   );
 };
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 380,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 28,
-    paddingHorizontal: 24,
-    paddingTop: 32,
-    paddingBottom: 28,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  iconCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: "#FBE7E7",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#101828",
-    textAlign: "center",
-    marginTop: 14,
-    marginBottom: 10,
-  },
-  message: {
-    fontSize: 14,
-    lineHeight: 22,
-    color: "#475467",
-    textAlign: "center",
-    marginBottom: 26,
-    paddingHorizontal: 6,
-  },
-  confirmButton: {
-    width: "100%",
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#000000",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  confirmButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  cancelButton: {
-    width: "100%",
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#EBF0F5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  cancelButtonText: {
-    color: "#374151",
-    fontSize: 16,
-    fontWeight: "600",
-  },
-});
 
 export default BackConfirmationModal;

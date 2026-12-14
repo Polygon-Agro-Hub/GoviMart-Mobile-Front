@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -54,8 +54,6 @@ const isCentreCurrentlyOpen = (
   const now = new Date();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-  // 8:00 AM = 8 * 60 = 480 minutes
-  // 9:00 PM = 21 * 60 = 1260 minutes
   const openMinutes = 8 * 60;
   const closeMinutes = 21 * 60;
 
@@ -67,11 +65,9 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
   const [selectedCity, setSelectedCity] = useState("");
   const [loading, setLoading] = useState(true);
   const [pickupCentres, setPickupCentres] = useState<PickupCentre[]>([]);
-
   const [selectedCentre, setSelectedCentre] = useState<PickupCentre | null>(
     null,
   );
-
   const userProfile = useSelector((state: RootState) => state.auth.userProfile);
 
   useEffect(() => {
@@ -101,7 +97,6 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
             }),
           );
           setPickupCentres(mapped);
-          // Keep unselected by default so user sees "Select Your City"
         }
       } catch (error) {
         console.error("Error fetching pickup centres:", error);
@@ -342,7 +337,7 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
               borderRadius: 16,
               padding: 16,
               flexDirection: "row",
-              alignItems: "center", // VERTICALLY CENTERED!
+              alignItems: "center",
             }}
           >
             {/* Map Pin Icon Circle — Vertically Centered */}
@@ -427,7 +422,7 @@ const ChoosePickupCentre: React.FC<Props> = ({ navigation, route }) => {
           style={{
             height: 52,
             borderRadius: 26,
-            backgroundColor: selectedCentre ? "#000000" : "#8799A3", // Matches disabled grey button in image
+            backgroundColor: selectedCentre ? "#000000" : "#8799A3",
             justifyContent: "center",
             alignItems: "center",
             shadowColor: "#000",

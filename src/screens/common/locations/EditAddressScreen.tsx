@@ -145,17 +145,10 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
   const [allCities, setAllCities] = useState<CityResult[]>([]);
   const [loadingCities, setLoadingCities] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  // City lock (consistent with AddNewAddress):
-  // If the customer has an order that is not yet Delivered, the city
-  // cannot be changed. The address keeps its existing city value.
   const [cityLocked, setCityLocked] = useState(false);
   const [loadingEligibility, setLoadingEligibility] = useState(true);
-
   const titleOptions = ["Mr", "Mrs", "Ms", "Rev"];
   const buildingTypes = ["House", "Apartment"];
-
-  // Error States
   const [saveAddressAsError, setSaveAddressAsError] = useState("");
   const [titleError, setTitleError] = useState("");
   const [billingNameError, setBillingNameError] = useState("");
@@ -201,8 +194,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
     loadCities();
   }, []);
 
-  // Check whether the city field must be locked.
-  // Locked when the customer has at least one order that is NOT Delivered.
   useEffect(() => {
     const loadDeliveryEligibility = async () => {
       setLoadingEligibility(true);
@@ -211,8 +202,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
         if (response.data && response.data.status) {
           const { hasNonDeliveredOrder, hasDeliveredOrder } = response.data;
 
-          // Prefer the explicit flag from the backend. If the backend has not
-          // been updated yet, fall back to the same rule used on the Add screen.
           const locked =
             typeof hasNonDeliveredOrder === "boolean"
               ? hasNonDeliveredOrder
@@ -229,7 +218,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
     loadDeliveryEligibility();
   }, []);
 
-  // Clear any leftover selected coordinates on initial mount and unmount
   useEffect(() => {
     AsyncStorage.multiRemove(["selectedLatitude", "selectedLongitude"]).catch(
       (err) => console.error("Error clearing stale location on mount:", err)
@@ -273,7 +261,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
     }, [])
   );
 
-  // String Helpers
   const stripLeadingSpace = (text: string) => text.replace(/^\s+/, "");
 
   const capitalizeWords = (text: string) =>
@@ -284,7 +271,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
     return /^0\d{9}$/.test(clean);
   };
 
-  // Field Level Blur & Change Handlers
   const handleRequiredFieldBlur = (
     value: string,
     setError: (msg: string) => void,
@@ -475,7 +461,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
   const isCityKnown = city.trim().length > 0 && !!matchedCity;
   const isCityDeliverable = isCityKnown && !!matchedCity?.isAvailable;
 
-  // Field is not editable while locked, and also while we don't know yet
   const cityNotEditable = cityLocked || loadingEligibility;
 
   const cityModalData = allCities.map((item) => ({
@@ -679,7 +664,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
     </View>
   );
 
-  // UPDATE BUTTON HANDLER
   const handleUpdateAddress = async () => {
     let hasError = false;
     let alertTitle = "Required";
@@ -996,7 +980,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
           error={saveAddressAsError}
         />
 
-        {/* TITLE + BILLING NAME */}
         <View style={{ flexDirection: "row", gap: 5, width: "100%", overflow: "hidden" }}>
           {/* TITLE */}
           <View style={{ flex: 0.65, minWidth: 0 }}>
@@ -1138,7 +1121,7 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
           error={mobileNumber2Error}
         />
 
-        {/* BUILDING TYPE (Only for non-wholesale users) */}
+        {/* BUILDING TYPE  */}
         {!isWholesale && (
           <View style={{ marginBottom: buildingTypeError ? 4 : 12 }}>
             <TouchableOpacity
@@ -1337,7 +1320,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
           </>
         )}
 
-        {/* ================= MAIN 3 ADDRESS LINES (Default for Wholesale or House) ================= */}
         {(isWholesale || buildingType === "House") && (
           <>
             <InputField
@@ -1463,7 +1445,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
             </View>
           </View>
 
-          {/* Trailing icon: pencil when attached, chevron otherwise */}
           {latitude !== null && longitude !== null ? (
             <View
               style={{
@@ -1533,7 +1514,7 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
         </View>
       </KeyboardAwareScrollView>
 
-      {/* TITLE SEARCH MODAL (SEARCH HIDDEN) */}
+      
       <GlobalSearchModal
         visible={titleModalOpen}
         onClose={() => setTitleModalOpen(false)}
@@ -1550,7 +1531,6 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
         multiSelect={false}
       />
 
-      {/* BUILDING TYPE SEARCH MODAL (SEARCH HIDDEN) */}
       {!isWholesale && (
       <GlobalSearchModal
         visible={buildingTypeModalOpen}
@@ -1569,7 +1549,7 @@ const EditAddress: React.FC<EditAddressProps> = ({ navigation, route }) => {
       />
       )}
 
-      {/* CITY SEARCH MODAL (SEARCH ACTIVE) - never opened while city is locked */}
+      {/* CITY SEARCH MODAL */}
       <GlobalSearchModal
         visible={cityModalOpen && !cityNotEditable}
         onClose={() => setCityModalOpen(false)}
