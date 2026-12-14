@@ -62,6 +62,9 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
   const [checkoutSession, setCheckoutSession] = useState<UnifiedCheckoutSession | null>(null);
 
   const isCreatingOrderRef = useRef(false);
+  const isSubscription = Boolean(
+    orderContext?.isSubscription && orderContext?.subscriptionPlan,
+  );
 
   // Card holder name
   const cardHolderName =
@@ -102,9 +105,13 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
         cartTotal: couponCartTotal,
         packageTotal: orderContext?.packageTotal || 0,
         hasPackages:
+          isSubscription ||
           (orderContext?.packages?.length || 0) > 0 ||
           (orderContext?.packageTotal || 0) > 0,
-        cartId: payload?.cartId || orderContext?.cartId,
+        cartId: isSubscription
+          ? undefined
+          : payload?.cartId || orderContext?.cartId,
+        isSubscription,
       });
       if (!res.data || !res.data.status) {
         Alert.alert(
@@ -234,7 +241,7 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
 
         const orderData = response.data.data;
         await orderRecoveryService.clearPendingOrder();
-        dispatch(clearCart());
+        if (!isSubscription) dispatch(clearCart());
         setSubmitting(false);
 
         navigation.navigate("OrderConfirmed", {
@@ -434,7 +441,7 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
 
       const orderData = response.data.data;
       await orderRecoveryService.clearPendingOrder();
-      dispatch(clearCart());
+      if (!isSubscription) dispatch(clearCart());
       setSubmitting(false);
 
       navigation.navigate("OrderConfirmed", {

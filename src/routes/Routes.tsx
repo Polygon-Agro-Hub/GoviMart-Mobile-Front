@@ -55,6 +55,7 @@ import ChoosePickupCentre from "@/screens/common/locations/ChoosePickupCentreScr
 import ViewLocation from "@/screens/common/locations/ViewLocation";
 import OrderHistory from "@/screens/common/order/OrderHistoryScreen";
 import OrderDetails from "@/screens/common/order/OrderDetailsScreen";
+import RecurringOrderDetails from "@/screens/common/order/RecurringOrderDetails";
 import ConfirmOrderDetailsScreen from "@/screens/common/order/ConfirmOrderDetailsScreen";
 import OrderCancelConfirmation from "@/screens/common/order/OrderCancelConfirmedScreen";
 import OrderConfirmedOrderCancelScreen from "@/screens/common/order/OrderConfirmedOrderCancelScreen"
@@ -74,6 +75,8 @@ import ChangeProductQuantity from "@/screens/retail/products/SetQuantityProductS
 import ReplaceProduct from "@/screens/retail/products/ReplaceProductScreen";
 import ExcludeListAdd from "@/screens/retail/exclude-items/ExcludeListAddScreen";
 import ExcludeListSummery from "@/screens/retail/exclude-items/ExcludeListSummeryScreen";
+import PauseOrders from "@/screens/common/order/PauseOrders";
+import CancelSubscription from "@/screens/common/order/CancelSubscription";
 
 const Stack = createStackNavigator<RootStackParamList>();
 
@@ -231,6 +234,7 @@ export const CUSTOMER_STACK_SCREENS: StackRouteConfig[] = [
   { name: "ViewComplaint", component: ViewComplaint, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
   { name: "Notification", component: Notifications, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
   { name: "Developer", component: Developer, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
+  {name: "RecurringOrderDetails", component: RecurringOrderDetails, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] }
 ];
 
 // ============================================================================
@@ -244,6 +248,8 @@ export const RETAIL_STACK_SCREENS: StackRouteConfig[] = [
   { name: "PackageConfirmation", component: PackageConfirmation, allowedRoles: [ROLES.RETAIL] },
   { name: "ExcludeListAdd", component: ExcludeListAdd, allowedRoles: [ROLES.RETAIL] },
   { name: "ExcludeListSummery", component: ExcludeListSummery, allowedRoles: [ROLES.RETAIL] },
+  { name: "PauseOrders", component: PauseOrders, allowedRoles: [ROLES.RETAIL] },
+  { name: "CancelSubscription", component: CancelSubscription, allowedRoles: [ROLES.RETAIL] },
 ];
 
 // ============================================================================

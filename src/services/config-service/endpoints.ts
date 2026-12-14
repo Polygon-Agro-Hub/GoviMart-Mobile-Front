@@ -59,6 +59,7 @@ export const ENDPOINTS = {
 
   ORDER: {
     GET_ORDER_HISTORY: "api/order/order-history",
+    GET_RECURRING_ORDER_DETAILS: "api/order/recurring-order/:parentOrderId",
     GET_SCHEDULE_ORDERS: "api/order/schedule-orders",
     GET_ORDER_BY_ID: "api/order/:orderId",
     GET_ORDER_PACKAGES: "api/order/packages/:orderId",
