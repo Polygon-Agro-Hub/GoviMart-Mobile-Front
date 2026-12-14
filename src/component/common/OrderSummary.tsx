@@ -10,10 +10,12 @@ import {
 
 export interface OrderSummaryProps {
     packageTotal?: number;
+    packageAmountText?: string;
     productTotal?: number;
     discount?: number;
     discountLabel?: string;
     deliveryFee?: number;
+    isFreeDelivery?: boolean;
     grandTotal?: number;
     buttonText?: string;
     disabled?: boolean;
@@ -23,10 +25,12 @@ export interface OrderSummaryProps {
 
 const OrderSummary: React.FC<OrderSummaryProps> = ({
     packageTotal = 0,
+    packageAmountText,
     productTotal = 0,
     discount = 0,
     discountLabel = "Received Discount",
     deliveryFee,
+    isFreeDelivery = false,
     grandTotal,
     buttonText = "Proceed to Checkout",
     disabled = false,
@@ -100,7 +104,7 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
                                 color: "#000000",
                             }}
                         >
-                            Rs. {formatPrice(packageTotal)}
+                            {packageAmountText || `Rs. ${formatPrice(packageTotal)}`}
                         </Text>
                     </View>
 
@@ -222,15 +226,37 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
                             Delivery Fee
                         </Text>
 
-                        <Text
-                            style={{
-                                fontSize: 16,
-                                fontWeight: "600",
-                                color: "#000000",
-                            }}
-                        >
-                            {deliveryFee > 0 ? `+ Rs. ${formatPrice(deliveryFee)}` : "Rs. 0.00"}
-                        </Text>
+                        {isFreeDelivery ? (
+                            <View
+                                style={{
+                                    backgroundColor: "#E6FFF9",
+                                    paddingHorizontal: 14,
+                                    paddingVertical: 5,
+                                    borderRadius: 999,
+                                }}
+                            >
+                                <Text
+                                    style={{
+                                        fontSize: 13,
+                                        fontWeight: "800",
+                                        color: "#16896C",
+                                        letterSpacing: 0.4,
+                                    }}
+                                >
+                                    FREE
+                                </Text>
+                            </View>
+                        ) : (
+                            <Text
+                                style={{
+                                    fontSize: 16,
+                                    fontWeight: "600",
+                                    color: "#000000",
+                                }}
+                            >
+                                {deliveryFee > 0 ? `+ Rs. ${formatPrice(deliveryFee)}` : "Rs. 0.00"}
+                            </Text>
+                        )}
                     </View>
 
                     {/* HR line */}

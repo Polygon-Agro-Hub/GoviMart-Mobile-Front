@@ -69,6 +69,14 @@ export interface OrderContext {
   isFreeDeliveryCoupon?: boolean;
   appliedCoupon?: any;
   savedCard?: any;
+  isSubscription?: boolean;
+  subscriptionPlan?: {
+    id: "12m" | "6m" | "3m";
+    title: string;
+    pricePerWeek: number;
+    weeks: number;
+    freeDelivery: boolean;
+  };
 }
 
 export type RootStackParamList = {
