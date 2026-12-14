@@ -1161,6 +1161,9 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
         price: parseFloat(pkg.subTotal) || 0,
         packageType: pkg.packageType,
         endDate: pkg.endDate,
+        quarterlyPrice: Number(pkg.quarterlyPrice) || 0,
+        halfYearPrice: Number(pkg.halfYearPrice) || 0,
+        annualPrice: Number(pkg.annualPrice) || 0,
       });
     },
     [navigation],

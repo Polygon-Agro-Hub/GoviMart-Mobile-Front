@@ -79,13 +79,26 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
   const buyerType = userProfile?.buyerType || orderContext?.buyerType || "Retail";
   const isWholesale = isWholesaleBuyer(buyerType);
 
-  const isAlaCarteOnly = useMemo(() => {
-    const pkgs = [
+  const isSubscription = Boolean(
+    orderContext?.isSubscription && orderContext?.subscriptionPlan,
+  );
+
+  const activePackages = useMemo(() => {
+    const contextPkgs = Array.isArray(orderContext?.packages)
+      ? orderContext.packages
+      : [];
+    if (isSubscription) {
+      return contextPkgs;
+    }
+    return [
       ...(Array.isArray(cartPackages) ? cartPackages : []),
-      ...(Array.isArray(orderContext?.packages) ? orderContext.packages : []),
+      ...contextPkgs,
     ];
-    return pkgs.length === 0;
-  }, [cartPackages, orderContext?.packages]);
+  }, [isSubscription, cartPackages, orderContext?.packages]);
+
+  const isAlaCarteOnly = useMemo(() => {
+    return activePackages.length === 0;
+  }, [activePackages]);
 
   const showGapNote = useMemo(() => {
     const today = new Date();
@@ -93,13 +106,19 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     return today >= GAP_NOTE_START_DATE;
   }, []);
 
-  const [scheduleType, setScheduleType] = useState<ScheduleType>("One Time");
+  const [scheduleType, setScheduleType] = useState<ScheduleType>(
+    isSubscription ? "Once a Week" : "One Time",
+  );
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const [selectedDays, setSelectedDays] = useState<string[]>(() => [
     getEarliestDayId(getSelectableMinDate(buyerType, isAlaCarteOnly)),
   ]);
-  const [selectedWeeks, setSelectedWeeks] = useState<string>("02");
+  const [selectedWeeks, setSelectedWeeks] = useState<string>(() =>
+    isSubscription && orderContext?.subscriptionPlan?.weeks
+      ? String(orderContext.subscriptionPlan.weeks)
+      : "02",
+  );
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | null>(null);
   const [typeModalVisible, setTypeModalVisible] = useState(false);
   const [dateModalVisible, setDateModalVisible] = useState(false);
@@ -144,11 +163,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
   >({});
 
   useEffect(() => {
-    const pkgs = [
-      ...(Array.isArray(cartPackages) ? cartPackages : []),
-      ...(Array.isArray(orderContext?.packages) ? orderContext.packages : []),
-    ];
-    pkgs.forEach((p) => {
+    activePackages.forEach((p) => {
       const pid = p.id || p.packageId;
       if (pid) {
         productService
@@ -176,14 +191,11 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
           .catch(() => { });
       }
     });
-  }, [cartPackages, orderContext?.packages]);
+  }, [activePackages]);
 
   // ─── SEASONAL PACKAGE CUTOFF & BANNER LOGIC ─────────────────────────────
   const seasonalInfo = useMemo(() => {
-    const allPkgs: any[] = [
-      ...(Array.isArray(cartPackages) ? cartPackages : []),
-      ...(Array.isArray(orderContext?.packages) ? orderContext.packages : []),
-    ].map((pkg) => {
+    const allPkgs: any[] = activePackages.map((pkg) => {
       const pid = pkg.id || pkg.packageId;
       const live = pid ? livePackageDates[pid] : null;
       return {
@@ -316,7 +328,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
       isAvailableNow,
     };
   }, [
-    cartPackages,
+    activePackages,
     orderContext,
     livePackageDates,
     buyerType,
@@ -376,7 +388,10 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
       return { calculatedOrders: [], unfilteredFirstScheduledDate: null };
     }
 
-    const numWeeks = parseInt(selectedWeeks, 10) || 2;
+    const numWeeks =
+      isSubscription && orderContext?.subscriptionPlan?.weeks
+        ? orderContext.subscriptionPlan.weeks
+        : parseInt(selectedWeeks, 10) || 2;
     const minDate = seasonalInfo?.effectiveStartDate
       ? new Date(seasonalInfo.effectiveStartDate)
       : getSelectableMinDate(buyerType, isAlaCarteOnly);
@@ -439,6 +454,8 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     scheduleType,
     selectedDays,
     selectedWeeks,
+    isSubscription,
+    orderContext?.subscriptionPlan?.weeks,
     seasonalInfo,
     buyerType,
     isAlaCarteOnly,
@@ -581,7 +598,10 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
           : earliestDateStr,
         hasPackageUnavailableOnEarliest,
         recurringDays: selectedDays,
-        validityWeeks: selectedWeeks,
+        validityWeeks:
+          isSubscription && orderContext?.subscriptionPlan?.weeks
+            ? String(orderContext.subscriptionPlan.weeks)
+            : selectedWeeks,
         timeSlot: selectedTimeSlot || undefined,
         calculatedOrders: calculatedOrders.map((o) => ({
           index: o.index,
@@ -826,8 +846,11 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
 
           {/* 1. Schedule Type */}
           <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setTypeModalVisible(true)}
+            activeOpacity={isSubscription ? 1 : 0.85}
+            disabled={isSubscription}
+            onPress={() => {
+              if (!isSubscription) setTypeModalVisible(true);
+            }}
             style={{
               height: 64,
               borderRadius: 32,
@@ -870,7 +893,9 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
               </Text>
             </View>
 
-            <Ionicons name="chevron-down" size={18} color="#111111" />
+            {!isSubscription && (
+              <Ionicons name="chevron-down" size={18} color="#111111" />
+            )}
           </TouchableOpacity>
 
           {/* HR Divider */}
@@ -975,54 +1000,101 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
                 </View>
               </View>
 
-              {/* Validity Period Label */}
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: "700",
-                  color: "#111111",
-                  marginBottom: 10,
-                  marginLeft: 4,
-                }}
-              >
-                Select Validity Period
-              </Text>
-
-              {/* Validity Period Dropdown */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => setWeeksModalVisible(true)}
-                style={{
-                  height: 64,
-                  borderRadius: 32,
-                  borderWidth: 1,
-                  borderColor: "#BAC2C7",
-                  backgroundColor: "#FFFFFF",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  paddingHorizontal: 16,
-                  marginBottom: 16,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 12, color: "#64748B" }}>
-                    Select Weeks
-                  </Text>
+              {isSubscription ? (
+                <>
+                  {/* Subscription Label */}
                   <Text
                     style={{
-                      fontSize: 14,
-                      fontWeight: "600",
-                      color: "#000000",
-                      marginTop: 2,
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: "#111111",
+                      marginBottom: 10,
+                      marginLeft: 4,
                     }}
                   >
-                    {WEEK_OPTIONS.find((w) => w.value === selectedWeeks)
-                      ?.label || `${selectedWeeks} Weeks`}
+                    Subscription
                   </Text>
-                </View>
 
-                <Ionicons name="chevron-down" size={18} color="#111111" />
-              </TouchableOpacity>
+                  {/* Fixed Subscription Duration Box */}
+                  <View
+                    style={{
+                      height: 64,
+                      borderRadius: 32,
+                      borderWidth: 1,
+                      borderColor: "#BAC2C7",
+                      backgroundColor: "#FFFFFF",
+                      justifyContent: "center",
+                      paddingHorizontal: 18,
+                      marginBottom: 16,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: "#64748B" }}>
+                      You will get this pack once a week for :
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: "600",
+                        color: "#000000",
+                        marginTop: 2,
+                      }}
+                    >
+                      {orderContext?.subscriptionPlan?.title || "12 Months"}
+                    </Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  {/* Validity Period Label */}
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: "#111111",
+                      marginBottom: 10,
+                      marginLeft: 4,
+                    }}
+                  >
+                    Select Validity Period
+                  </Text>
+
+                  {/* Validity Period Dropdown */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => setWeeksModalVisible(true)}
+                    style={{
+                      height: 64,
+                      borderRadius: 32,
+                      borderWidth: 1,
+                      borderColor: "#BAC2C7",
+                      backgroundColor: "#FFFFFF",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      paddingHorizontal: 16,
+                      marginBottom: 16,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 12, color: "#64748B" }}>
+                        Select Weeks
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: "600",
+                          color: "#000000",
+                          marginTop: 2,
+                        }}
+                      >
+                        {WEEK_OPTIONS.find((w) => w.value === selectedWeeks)
+                          ?.label || `${selectedWeeks} Weeks`}
+                      </Text>
+                    </View>
+
+                    <Ionicons name="chevron-down" size={18} color="#111111" />
+                  </TouchableOpacity>
+                </>
+              )}
 
               {/* Schedule Time Slot */}
               {renderTimeSlotField("Select From Here")}
@@ -1078,7 +1150,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
           productTotal={orderContext?.productTotal || 0}
           discount={orderContext?.discount || 0}
           discountLabel="Received Discount"
-          deliveryFee={isDelivery ? deliveryFee : undefined}
+          deliveryFee={isSubscription || isDelivery ? deliveryFee : undefined}
           isFreeDelivery={Boolean(orderContext?.isSubscription)}
           grandTotal={finalTotal}
           buttonText="Proceed to Payment"
@@ -1089,7 +1161,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
 
       {/* ─── POPUP: SCHEDULE TYPE ─────────────────────────────────────── */}
       <GlobalSearchModal
-        visible={typeModalVisible}
+        visible={!isSubscription && typeModalVisible}
         onClose={() => setTypeModalVisible(false)}
         title="Select Schedule Type"
         searchPlaceholder="Search schedule type..."

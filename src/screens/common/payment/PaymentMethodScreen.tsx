@@ -147,6 +147,17 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     (state: RootState) => state.auth?.userProfile,
   );
   const orderContext = route.params?.orderContext;
+  const isSubscription = Boolean(
+    orderContext?.isSubscription && orderContext?.subscriptionPlan,
+  );
+  const subscriptionOrderFields = isSubscription
+    ? {
+        cartId: 0,
+        isSubscription: true,
+        subscriptionPackageId: orderContext?.packages?.[0]?.id,
+        subscriptionPlan: orderContext?.subscriptionPlan,
+      }
+    : {};
   const isNavigatingAwayRef = useRef(false);
   const isOrderFinalizedRef = useRef(false);
   const isSessionExpiredRef = useRef(false);
@@ -245,7 +256,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           if (check.reconciled && check.orderData) {
             await orderRecoveryService.clearPendingOrder();
             clearSessionTimers();
-            dispatch(clearCart());
+            if (!isSubscription) dispatch(clearCart());
             navigation.navigate("OrderConfirmed", {
               orderId: check.orderData.orderId,
               processOrderId: check.orderData.processOrderId,
@@ -331,8 +342,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     const scheduledDate = getScheduledDeliveryDate();
     if (!scheduledDate) return false;
 
-    const hasPkg =
-      (cartPackages?.length || 0) > 0 || (orderContext?.packageTotal || 0) > 0;
+    const hasPkg = isSubscription
+      ? true
+      : (cartPackages?.length || 0) > 0 ||
+        (orderContext?.packageTotal || 0) > 0;
     const alaCarteOnly = !hasPkg;
 
     const buyerType = userProfile?.buyerType || orderContext?.buyerType;
@@ -346,8 +359,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     const scheduledDate = getScheduledDeliveryDate();
     if (!scheduledDate) return "your scheduled order date";
 
-    const hasPkg =
-      (cartPackages?.length || 0) > 0 || (orderContext?.packageTotal || 0) > 0;
+    const hasPkg = isSubscription
+      ? true
+      : (cartPackages?.length || 0) > 0 ||
+        (orderContext?.packageTotal || 0) > 0;
     const isPackageFlow = orderContext?.isFinalizeImdt !== 1 && hasPkg;
     const alaCarteOnly = !hasPkg;
 
@@ -547,19 +562,22 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const [creditBalance, setCreditBalance] = useState<number>(0);
   const [cashLimit, setCashLimit] = useState<number | null>(null);
   const [isLimitLoading, setIsLimitLoading] = useState<boolean>(true);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentType>("cash");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentType>(
+    isSubscription ? "card" : "cash",
+  );
   const [useCredit, setUseCredit] = useState(false);
 
   const isImmediateFinalize = orderContext?.isFinalizeImdt === 1;
   const isZeroCreditLimit = cashLimit !== null && cashLimit <= 0;
   const isExceedCashLimit = cashLimit !== null && totalAmount >= cashLimit;
   const isCashDisabled =
-    isImmediateFinalize || isZeroCreditLimit || isExceedCashLimit;
+    isSubscription || isImmediateFinalize || isZeroCreditLimit || isExceedCashLimit;
 
-  const hasPackageInCart =
-    (cartPackages?.length || 0) > 0 ||
-    (orderContext?.packages?.length || 0) > 0 ||
-    (orderContext?.packageTotal || 0) > 0;
+  const hasPackageInCart = isSubscription
+    ? true
+    : (cartPackages?.length || 0) > 0 ||
+      (orderContext?.packages?.length || 0) > 0 ||
+      (orderContext?.packageTotal || 0) > 0;
 
   useEffect(() => {
     const fetchBalanceAndLimit = async () => {
@@ -675,7 +693,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       await orderRecoveryService.clearPendingOrder();
       const orderData = response.data.data;
       clearSessionTimers();
-      dispatch(clearCart());
+      if (!isSubscription) dispatch(clearCart());
       navigation.navigate("OrderConfirmed", {
         orderId: orderData.orderId,
         processOrderId: orderData.processOrderId,
@@ -718,7 +736,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         if (check.reconciled && check.orderData) {
           await orderRecoveryService.clearPendingOrder();
           clearSessionTimers();
-          dispatch(clearCart());
+          if (!isSubscription) dispatch(clearCart());
           setSubmitting(false);
           navigation.navigate("OrderConfirmed", {
             orderId: check.orderData.orderId,
@@ -751,7 +769,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             if (statusCheck.reconciled && statusCheck.orderData) {
               await orderRecoveryService.clearPendingOrder();
               clearSessionTimers();
-              dispatch(clearCart());
+              if (!isSubscription) dispatch(clearCart());
               setUnconfirmedState(null);
               setSubmitting(false);
               navigation.navigate("OrderConfirmed", {
@@ -872,9 +890,13 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     checkoutStartedAtRef.current = Date.now();
     setIsConfirming(true);
 
-    // Proactively check availability of items in cart
-    const productIds: number[] = (cartProducts || []).map((p: any) => p.id);
-    const packageIds: number[] = (cartPackages || []).map((p: any) => p.id);
+    // Proactively check availability of items (subscription prioritizes only the subscribed package)
+    const productIds: number[] = isSubscription
+      ? []
+      : (cartProducts || []).map((p: any) => p.id);
+    const packageIds: number[] = isSubscription
+      ? (orderContext?.packages || []).map((p: any) => p.id)
+      : (cartPackages || []).map((p: any) => p.id);
     if (productIds.length > 0 || packageIds.length > 0) {
       try {
         const availRes = await productService.checkAvailability(
@@ -924,7 +946,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     }
 
     // Re-validate applied coupon/voucher before charging card or creating order
-    if (appliedCoupon) {
+    if (!isSubscription && appliedCoupon) {
       try {
         const couponCartTotal = Math.max(
           0,
@@ -938,7 +960,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           cartTotal: couponCartTotal,
           packageTotal: orderContext?.packageTotal || 0,
           hasPackages: hasPackageInCart,
-          cartId: orderContext?.cartId,
+          cartId: isSubscription ? undefined : orderContext?.cartId,
+          isSubscription,
         });
         if (!couponCheckRes.data || !couponCheckRes.data.status) {
           setIsConfirming(false);
@@ -974,8 +997,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     if (paymentMethod === "card" && paymentAmount > 0) {
       const isEarliest = isEarliestDeliveryDate();
 
-      if (isEarliest) {
-        // Earliest possible date: User pays NOW via payment gateway
+      if (isEarliest || isSubscription) {
+        // Earliest possible date or Subscription order: User pays full amount NOW via payment gateway
         try {
           if (
             isSessionExpiredRef.current ||
@@ -988,7 +1011,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             return;
           }
           const payload = {
-            cartId: orderContext?.cartId || 0,
+            cartId: isSubscription ? 0 : orderContext?.cartId || 0,
+            ...subscriptionOrderFields,
             paymentMethod: "card",
             grandTotal: totalAmount,
             discountAmount: itemDiscount,
@@ -1092,7 +1116,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           setIsConfirming(false);
           setSubmitting(true);
           const payload = {
-            cartId: orderContext?.cartId || 0,
+            cartId: isSubscription ? 0 : orderContext?.cartId || 0,
+            ...subscriptionOrderFields,
             paymentMethod: "card",
             grandTotal: totalAmount,
             discountAmount: itemDiscount,
@@ -1121,7 +1146,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             isOrderFinalizedRef.current = true;
             isNavigatingAwayRef.current = true;
             clearSessionTimers();
-            dispatch(clearCart());
+            if (!isSubscription) dispatch(clearCart());
             navigation.navigate("OrderConfirmed", {
               orderId: orderData.orderId,
               processOrderId: orderData.processOrderId,
@@ -1223,7 +1248,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
       setProcessingStage(1);
       const payload = {
-        cartId: orderContext?.cartId || 0,
+        cartId: isSubscription ? 0 : orderContext?.cartId || 0,
+        ...subscriptionOrderFields,
         paymentMethod:
           paymentAmount === 0
             ? "card"
@@ -1259,7 +1285,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         isOrderFinalizedRef.current = true;
         isNavigatingAwayRef.current = true;
         clearSessionTimers();
-        dispatch(clearCart());
+        if (!isSubscription) dispatch(clearCart());
         setSubmitting(false);
         navigation.navigate("OrderConfirmed", {
           orderId: response.data.data.orderId,
@@ -1330,7 +1356,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         if (check.reconciled && check.orderData) {
           await orderRecoveryService.clearPendingOrder();
           clearSessionTimers();
-          dispatch(clearCart());
+          if (!isSubscription) dispatch(clearCart());
           setSubmitting(false);
           navigation.navigate("OrderConfirmed", {
             orderId: check.orderData.orderId,
@@ -1363,7 +1389,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             if (statusCheck.reconciled && statusCheck.orderData) {
               await orderRecoveryService.clearPendingOrder();
               clearSessionTimers();
-              dispatch(clearCart());
+              if (!isSubscription) dispatch(clearCart());
               setUnconfirmedState(null);
               setSubmitting(false);
               navigation.navigate("OrderConfirmed", {
@@ -1534,8 +1560,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             </View>
           </View>
 
-          {/* ─── APPLY COUPON CARD ────────────────────────────────────────── */}
-          {appliedCoupon ? (
+          {/* ─── APPLY COUPON CARD (hidden for subscription packages) ──────── */}
+          {!isSubscription && (appliedCoupon ? (
             <AppliedCouponCard
               code={appliedCoupon.code}
               type={appliedCoupon.type}
@@ -1604,7 +1630,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
               <Ionicons name="chevron-forward" size={20} color="#111111" />
             </TouchableOpacity>
-          )}
+          ))}
 
           {/* DESCRIPTION */}
           <Text
@@ -1812,27 +1838,32 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                       marginTop: 4,
                     }}
                   >
-                    Pay with your Polygon Wallet and pay the rest with cash or
-                    card.
+                    {isSubscription
+                      ? "Pay with your Polygon Wallet and pay the rest with card."
+                      : "Pay with your Polygon Wallet and pay the rest with cash or card."}
                   </Text>
                 </View>
               </View>
             </TouchableOpacity>
           )}
 
-          {/* CASH */}
-          <PaymentOptionCard
-            title="Pay with Cash"
-            description="Pay the full amount in cash upon delivery."
-            total={paymentAmount}
-            icon="money-bill-wave"
-            iconColor="#00B83D"
-            selected={paymentMethod === "cash"}
-            disabled={isCashDisabled || isLimitLoading}
-            onPress={() => setPaymentMethod("cash")}
-          />
+          {/* CASH (hidden for subscription orders) */}
+          {!isSubscription && (
+            <>
+              <PaymentOptionCard
+                title="Pay with Cash"
+                description="Pay the full amount in cash upon delivery."
+                total={paymentAmount}
+                icon="money-bill-wave"
+                iconColor="#00B83D"
+                selected={paymentMethod === "cash"}
+                disabled={isCashDisabled || isLimitLoading}
+                onPress={() => setPaymentMethod("cash")}
+              />
 
-          <View style={{ height: 12 }} />
+              <View style={{ height: 12 }} />
+            </>
+          )}
 
           {/* CARD */}
           <PaymentOptionCard
@@ -1847,7 +1878,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           />
 
           {/* CASH UNAVAILABLE BANNER */}
-          {isCashDisabled && (
+          {!isSubscription && isCashDisabled && (
             <View
               style={{
                 marginHorizontal: 15,
@@ -1897,7 +1928,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {!isFullCredit && !isEarliestDeliveryDate() && (
+          {!isFullCredit && !isSubscription && !isEarliestDeliveryDate() && (
             <View
               style={{
                 marginHorizontal: 15,
@@ -1992,23 +2023,26 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       </ScrollView>
 
       {/* ─── COUPON MODAL ──────────────────────────────────────────────── */}
-      <CouponModal
-        visible={couponModalVisible}
-        onClose={() => setCouponModalVisible(false)}
-        onApplyCoupon={(couponResult) => {
-          setAppliedCoupon(couponResult);
-        }}
-        deliveryMethod={orderContext?.deliveryMethod || "home"}
-        cartTotal={Math.max(
-          0,
-          (orderContext?.packageTotal || 0) +
-          (orderContext?.productTotal || 0) -
-          (orderContext?.discount || 0),
-        )}
-        packageTotal={orderContext?.packageTotal || 0}
-        hasPackages={hasPackageInCart}
-        cartId={orderContext?.cartId}
-      />
+      {!isSubscription && (
+        <CouponModal
+          visible={couponModalVisible}
+          onClose={() => setCouponModalVisible(false)}
+          onApplyCoupon={(couponResult) => {
+            setAppliedCoupon(couponResult);
+          }}
+          deliveryMethod={orderContext?.deliveryMethod || "home"}
+          cartTotal={Math.max(
+            0,
+            (orderContext?.packageTotal || 0) +
+            (orderContext?.productTotal || 0) -
+            (orderContext?.discount || 0),
+          )}
+          packageTotal={orderContext?.packageTotal || 0}
+          hasPackages={hasPackageInCart}
+          cartId={isSubscription ? undefined : orderContext?.cartId}
+          isSubscription={isSubscription}
+        />
+      )}
 
       {/* ─── UNAVAILABLE ITEMS MODAL ─────────────────────────────────────── */}
       <UnavailableItemsModal
@@ -2094,7 +2128,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             >
               {paymentMethod === "card" &&
                 paymentAmount > 0 &&
-                (isEarliestDeliveryDate())
+                (isEarliestDeliveryDate() || isSubscription)
                 ? "Awaiting Payment..."
                 : "Confirming your order..."}
             </Text>

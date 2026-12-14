@@ -16,18 +16,29 @@ export interface PackagePlanOption {
   badgeColor?: string;
 }
 
+export interface SubscriptionPrices {
+  quarterlyPrice?: number | null;
+  halfYearPrice?: number | null;
+  annualPrice?: number | null;
+}
+
+const toPriceNumber = (val: unknown): number => {
+  const num = Number(val);
+  return Number.isFinite(num) && num > 0 ? num : 0;
+};
+
 /**
- * Builds the 4 plan options for recurring packages.
- * Uses dummy subscription prices derived from the package base price until
- * dedicated monthly pricing columns are added to the backend database.
+ * Builds the 4 plan options for recurring packages from DB pricing columns
+ * (nullable DB prices default to 0).
  */
 export function buildRecurringPackagePlans(
-  basePrice: number,
+  packageFee: number,
+  subscriptionPrices?: SubscriptionPrices,
 ): PackagePlanOption[] {
-  const safeBase = Number.isFinite(basePrice) && basePrice > 0 ? basePrice : 1690;
-  const price12m = Math.max(1, Math.round(safeBase - 500));
-  const price6m = Math.max(1, Math.round(safeBase - 200));
-  const price3m = Math.max(1, Math.round(safeBase - 100));
+  const price12m = toPriceNumber(subscriptionPrices?.annualPrice);
+  const price6m = toPriceNumber(subscriptionPrices?.halfYearPrice);
+  const price3m = toPriceNumber(subscriptionPrices?.quarterlyPrice);
+  const trialPrice = toPriceNumber(packageFee);
 
   return [
     {
@@ -62,13 +73,13 @@ export function buildRecurringPackagePlans(
       deliveryText: "Free Delivery",
       deliveryTextColor: "#F97316",
       isSubscription: true,
-      weeks: 13,
+      weeks: 12,
     },
     {
       id: "trial",
       title: "Trial Pack",
       subtitle: "Single Order",
-      price: safeBase,
+      price: trialPrice,
       deliveryText: "+ Delivery Fee",
       deliveryTextColor: "#4B5563",
       isSubscription: false,
