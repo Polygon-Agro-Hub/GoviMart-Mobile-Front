@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -16,16 +16,16 @@ import { Ionicons } from "@expo/vector-icons";
 import { StackScreenProps } from "@react-navigation/stack";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store";
-import {
-  addPackage,
-  setPackageQuantity,
-  removePackage,
-} from "@/store/cartSlice";
+import { addPackage } from "@/store/cartSlice";
 import { RootStackParamList } from "@/types/types";
-import BottomCart from "@/component/common/BottomCart";
 import CartToast from "@/component/common/CartToast";
 import ViewCartPopup from "@/component/common/ViewCartPopup";
 import AuthPromptModal from "@/component/common/AuthPromptModal";
+import PackagePlanSelector, {
+  PackagePlanId,
+  buildRecurringPackagePlans,
+} from "@/component/package/PackagePlanSelector";
+import ViewPackageSkeleton from "@/component/package/ViewPackageSkeleton";
 import productService from "@/services/product/product.service";
 import cartService from "@/services/cart/cart.service";
 
@@ -49,6 +49,12 @@ const ICON_SIZE = 18;
 const SIDE_MARGIN = 20;
 const ARROW_GAP = 12;
 const ARROW_SIZE = 14;
+
+const formatPrice = (value: number) =>
+  value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 const getDeliveryCutoffDate = (endDateStr?: string | null): string | null => {
   if (!endDateStr) return null;
@@ -127,13 +133,16 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     cartPackages.reduce((sum, p) => sum + (p.quantity || 1), 0);
 
   const existingPackage = cartPackages.find((p) => p.id === packageId);
-  const [packageType, setPackageType] = useState<string | null>(null);
-  const [endDate, setEndDate] = useState<string | null>(null);
+  const [packageType, setPackageType] = useState<string | null>(
+    initialPackageType || null,
+  );
+  const [endDate, setEndDate] = useState<string | null>(initialEndDate || null);
   const [packageItems, setPackageItems] = useState<PackageItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [quantity, setQuantity] = useState(
-    existingPackage ? existingPackage.quantity : 1,
+  const [selectedPlanId, setSelectedPlanId] = useState<PackagePlanId>(
+    existingPackage ? "trial" : "12m",
   );
+  const [adding, setAdding] = useState(false);
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [authModalVisible, setAuthModalVisible] = useState(false);
@@ -143,17 +152,24 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     {},
   );
   const iconRefs = useRef<Record<number, View | null>>({});
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [viewCartVisible, setViewCartVisible] = useState(
     !!existingPackage || totalCartCount > 0,
   );
-  const totalPrice = price * quantity;
 
   useEffect(() => {
     if (existingPackage) {
-      setQuantity(existingPackage.quantity);
       setViewCartVisible(true);
     }
   }, [existingPackage]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const fetchDetails = async () => {
@@ -198,7 +214,8 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
                 image: image,
                 price: price,
                 quantity: existingPackage.quantity,
-                totalItems: fetchedTotalItems || existingPackage.totalItems || 1,
+                totalItems:
+                  fetchedTotalItems || existingPackage.totalItems || 1,
                 packageType: returnedType || existingPackage.packageType || null,
                 endDate: returnedEndDate || existingPackage.endDate || null,
               }),
@@ -220,78 +237,117 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     0,
   );
 
-  const isOneTimePackage =
-    (packageType || "").trim().toLowerCase() === "one time";
+  const isOneTimePackage = (() => {
+    const type = (packageType || "").trim().toLowerCase();
+    return (
+      !type ||
+      type === "one time" ||
+      type === "one-time" ||
+      type.includes("one") ||
+      type.includes("seasonal")
+    );
+  })();
+  const isRecurringPackage = !isOneTimePackage;
   const deliveryCutoffDate = getDeliveryCutoffDate(endDate);
   const showSeasonalSection = isOneTimePackage && !!deliveryCutoffDate;
 
-  const increaseQty = () => {
-    setQuantity((prev) => prev + 1);
-  };
+  const recurringPlans = useMemo(
+    () => buildRecurringPackagePlans(price),
+    [price],
+  );
+  const selectedPlan = useMemo(
+    () =>
+      recurringPlans.find((plan) => plan.id === selectedPlanId) ||
+      recurringPlans[0],
+    [recurringPlans, selectedPlanId],
+  );
 
-  const decreaseQty = () => {
-    if (quantity > 1) setQuantity((prev) => prev - 1);
-  };
+  const isSubscriptionSelected =
+    isRecurringPackage && selectedPlan.isSubscription;
+  const isAddedToCart = !!existingPackage;
 
   const showCartMessage = (message: string) => {
     setToastMessage(message);
     setToastVisible(true);
     setViewCartVisible(true);
 
-    setTimeout(() => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
       setToastVisible(false);
     }, 4000);
   };
 
   const onAddToCart = async () => {
+    if (adding || isAddedToCart) return;
     if (!token) {
       setAuthModalVisible(true);
       return;
     }
-    dispatch(
-      addPackage({
-        id: packageId,
-        name: packageName,
-        image: image,
-        price: price,
-        quantity: quantity,
-        totalItems: totalItems,
-        packageType: packageType || null,
-        endDate: endDate || null,
-      }),
-    );
-    cartService
-      .syncCartPackage(packageId, quantity)
-      .catch((err) => console.error("DB cart sync error:", err));
-    showCartMessage("Added to Cart");
-  };
 
-  const onUpdateCart = async () => {
-    if (!token) {
-      setAuthModalVisible(true);
-      return;
-    }
-    dispatch(
-      setPackageQuantity({
-        id: packageId,
-        quantity: quantity,
-      }),
-    );
-    cartService
-      .syncCartPackage(packageId, quantity)
-      .catch((err) => console.error("DB cart sync error:", err));
-    showCartMessage("Cart Updated");
-  };
-
-  const onRemoveFromCart = async () => {
-    dispatch(removePackage(packageId));
-    if (token) {
+    setAdding(true);
+    try {
+      dispatch(
+        addPackage({
+          id: packageId,
+          name: packageName,
+          image: image,
+          price: price,
+          quantity: 1,
+          totalItems: totalItems,
+          packageType: packageType || null,
+          endDate: endDate || null,
+        }),
+      );
       cartService
-        .removeCartPackage(packageId)
+        .syncCartPackage(packageId, 1)
         .catch((err) => console.error("DB cart sync error:", err));
+      showCartMessage("Added to Cart");
+    } finally {
+      setAdding(false);
     }
-    showCartMessage("Removed from Cart");
-    setViewCartVisible(false);
+  };
+
+  const onSubscribePress = () => {
+    if (!token) {
+      setAuthModalVisible(true);
+      return;
+    }
+    const weeks = selectedPlan.weeks || 52;
+    const subscriptionTotal = selectedPlan.price * weeks;
+
+    navigation.navigate("CheckoutScreen", {
+      orderContext: {
+        packageTotal: subscriptionTotal,
+        productTotal: 0,
+        discount: 0,
+        grandTotal: subscriptionTotal,
+        deliveryCharge: 0,
+        buyerType: "Retail",
+        packages: [
+          {
+            id: packageId,
+            name: packageName,
+            image,
+            price: selectedPlan.price,
+            quantity: 1,
+            totalItems,
+            packageType: packageType || "Recurring",
+            endDate: endDate || null,
+          },
+        ],
+        additionalItems: [],
+        isSubscription: true,
+        subscriptionPlan: {
+          id: selectedPlan.id as "12m" | "6m" | "3m",
+          title: selectedPlan.title,
+          pricePerWeek: selectedPlan.price,
+          weeks,
+          freeDelivery: true,
+        },
+      },
+    });
   };
 
   const openInfoPopup = (item: PackageItem, index: number) => {
@@ -345,8 +401,8 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         const response = await productService.getPackageItemProducts(typeId);
         const names: string[] = Array.isArray(response.data?.products)
           ? response.data.products
-            .map((p: any) => p.displayName)
-            .filter((n: any) => !!n)
+              .map((p: any) => p.displayName)
+              .filter((n: any) => !!n)
           : [];
 
         setProductsCache((prev) => ({ ...prev, [typeId]: names }));
@@ -370,23 +426,25 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
   const popupWidth = Math.max(200, popupRightEdge - SIDE_MARGIN);
   const popupTop = infoPopup
     ? Math.min(
-      Math.max(40, infoPopup.iconCenterY - popupHeight / 2),
-      Math.max(40, windowHeight - popupHeight - 20),
-    )
+        Math.max(40, infoPopup.iconCenterY - popupHeight / 2),
+        Math.max(40, windowHeight - popupHeight - 20),
+      )
     : 0;
   const arrowTop = infoPopup
     ? Math.min(
-      Math.max(infoPopup.iconCenterY - popupTop, 28),
-      Math.max(28, popupHeight - 28),
-    ) -
-    ARROW_SIZE / 2
+        Math.max(infoPopup.iconCenterY - popupTop, 28),
+        Math.max(28, popupHeight - 28),
+      ) -
+      ARROW_SIZE / 2
     : 0;
 
   if (loading) {
     return (
-      <View className="flex-1 bg-[#F2F2F6] items-center justify-center">
-        <ActivityIndicator size="large" color="#000" />
-      </View>
+      <ViewPackageSkeleton
+        isRecurring={isRecurringPackage}
+        showSeasonalBanner={showSeasonalSection}
+        onClose={() => navigation.goBack()}
+      />
     );
   }
 
@@ -430,7 +488,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
             borderTopRightRadius: 30,
             paddingHorizontal: SIDE_MARGIN,
             paddingTop: 22,
-            paddingBottom: 130,
+            paddingBottom: isSubscriptionSelected ? 32 : 150,
             shadowColor: "#000",
             shadowOpacity: 0.08,
             shadowRadius: 8,
@@ -441,93 +499,89 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
             elevation: 6,
           }}
         >
-          {/* Package Name */}
+          {/* Package Name (Centered) */}
           <Text
             style={{
-              fontSize: 24,
-              fontWeight: "500",
+              fontSize: 22,
+              fontWeight: "600",
               color: "#111827",
-              marginBottom: 10,
+              textAlign: "center",
+              marginBottom: isRecurringPackage ? 6 : 8,
             }}
           >
             {packageName}
           </Text>
 
-          {/* Qty (left) + total price (right) on one line */}
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Text style={{ fontSize: 18, color: "#494A65" }}>
-              Qty : {quantity}
-            </Text>
-
-            <Text style={{ fontSize: 22, fontWeight: "800", color: "#000" }}>
-              Rs.{" "}
-              {totalPrice.toLocaleString("en-US", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </Text>
-          </View>
-
-          <View
-            style={{
-              height: 1,
-              backgroundColor: "#ECECEC",
-              marginVertical: 16,
-            }}
-          />
-
-          {/* Seasonal Package Section */}
-          {showSeasonalSection && (
-            <View
-              style={{
-                backgroundColor: "#E3FFEA",
-                borderRadius: 18,
-                padding: 16,
-                marginBottom: 20,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  marginBottom: 6,
-                }}
-              >
-                <Ionicons
-                  name="time"
-                  size={20}
-                  color="#000000"
-                  style={{ marginRight: 8 }}
-                />
-                <Text
-                  style={{
-                    fontSize: 16,
-                    fontWeight: "700",
-                    color: "#000000",
-                  }}
-                >
-                  Seasonal Package
-                </Text>
-              </View>
-
+          {isRecurringPackage ? (
+            /* Recurring Plan Selector (12m, 6m, 3m, Trial Pack) */
+            <PackagePlanSelector
+              plans={recurringPlans}
+              selectedPlanId={selectedPlanId}
+              onSelectPlan={setSelectedPlanId}
+            />
+          ) : (
+            <>
+              {/* Centered Package Price for Seasonal / One Time */}
               <Text
                 style={{
-                  fontSize: 13,
+                  fontSize: 21,
+                  fontWeight: "800",
                   color: "#000000",
-                  lineHeight: 19,
+                  textAlign: "center",
+                  marginBottom: 18,
                 }}
               >
-                This package will no longer be available{"\n"}
-                for delivery after this date : {deliveryCutoffDate}.{"\n"}
-                We appreciate your understanding and support.
+                Rs. {formatPrice(price)}
               </Text>
-            </View>
+
+              {/* Seasonal Package Section */}
+              {showSeasonalSection && (
+                <View
+                  style={{
+                    backgroundColor: "#E3FFEA",
+                    borderRadius: 18,
+                    padding: 16,
+                    marginBottom: 20,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      marginBottom: 6,
+                    }}
+                  >
+                    <Ionicons
+                      name="time"
+                      size={20}
+                      color="#000000"
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 16,
+                        fontWeight: "700",
+                        color: "#000000",
+                      }}
+                    >
+                      Seasonal Package
+                    </Text>
+                  </View>
+
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      color: "#000000",
+                      lineHeight: 19,
+                    }}
+                  >
+                    This package will no longer be available{"\n"}
+                    for delivery after this date : {deliveryCutoffDate}.{"\n"}
+                    We appreciate your understanding and support.
+                  </Text>
+                </View>
+              )}
+            </>
           )}
 
           {/* Section Title */}
@@ -537,10 +591,9 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
               fontWeight: "700",
               color: "#111827",
               marginBottom: 10,
-              paddingHorizontal: 0,
             }}
           >
-            All ({totalItems} Items)
+            All ({totalItems} items)
           </Text>
 
           {/* Package Items */}
@@ -552,7 +605,6 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
                 justifyContent: "space-between",
                 alignItems: "center",
                 paddingVertical: 14,
-                paddingHorizontal: 0,
                 borderBottomWidth: index === packageItems.length - 1 ? 0 : 1,
                 borderBottomColor: "#E5E7EB",
               }}
@@ -595,29 +647,130 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
               </View>
             </View>
           ))}
+
+          {isSubscriptionSelected && (
+            <View style={{ marginTop: 18 }}>
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  color: "#4B5563",
+                  textAlign: "center",
+                  lineHeight: 18,
+                  marginBottom: 14,
+                }}
+              >
+                3, 6 & 12-month subscriptions deliver{"\n"}
+                <Text style={{ fontWeight: "700", color: "#111827" }}>
+                  once a week
+                </Text>{" "}
+                on your chosen day.
+              </Text>
+
+              <TouchableOpacity
+                activeOpacity={0.88}
+                onPress={onSubscribePress}
+                style={{
+                  height: 54,
+                  borderRadius: 27,
+                  backgroundColor: "#000000",
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    color: "#FFFFFF",
+                    fontSize: 16,
+                    fontWeight: "700",
+                  }}
+                >
+                  Subscribe  •  Rs. {formatPrice(selectedPlan.price)} X{" "}
+                  {selectedPlan.weeks || 52}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </ScrollView>
 
-      {/* Bottom Cart */}
+      {/* Top Cart Toast */}
       <CartToast visible={toastVisible} message={toastMessage} />
 
-      <ViewCartPopup
-        visible={viewCartVisible && totalCartCount > 0}
-        itemCount={totalCartCount}
-        onPress={() => navigation.navigate("MyCart")}
-      />
+      {/* Floating View Cart Popup (shown when Added to Cart / items in cart) */}
+      {!isSubscriptionSelected && (
+        <ViewCartPopup
+          visible={viewCartVisible && totalCartCount > 0}
+          itemCount={totalCartCount}
+          onPress={() => navigation.navigate("MyCart")}
+        />
+      )}
 
-      <BottomCart
-        minimumValue={1}
-        step={1}
-        quantity={quantity}
-        initialIsAdded={!!existingPackage}
-        onIncrease={increaseQty}
-        onDecrease={decreaseQty}
-        onAddToCart={onAddToCart}
-        onUpdateCart={onUpdateCart}
-        onRemoveFromCart={onRemoveFromCart}
-      />
+      {/* Fixed Bottom Action Footer (Add to Cart / Added to Cart) */}
+      {!isSubscriptionSelected && (
+        <View
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: "#FFFFFF",
+            paddingHorizontal: SIDE_MARGIN,
+            paddingTop: 14,
+            paddingBottom: 18,
+            borderTopWidth: 1,
+            borderTopColor: "#F4F3F3",
+          }}
+        >
+          {isAddedToCart ? (
+            <View
+              style={{
+                height: 54,
+                borderRadius: 27,
+                backgroundColor: "#FFF4E5",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <Text
+                style={{
+                  color: "#F59E0B",
+                  fontSize: 16,
+                  fontWeight: "700",
+                }}
+              >
+                Added to Cart
+              </Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.88}
+              disabled={adding}
+              onPress={onAddToCart}
+              style={{
+                height: 54,
+                borderRadius: 27,
+                backgroundColor: "#000000",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              {adding ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text
+                  style={{
+                    color: "#FFFFFF",
+                    fontSize: 16,
+                    fontWeight: "700",
+                  }}
+                >
+                  Add to Cart  •  Rs. {formatPrice(price)}
+                </Text>
+              )}
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       <AuthPromptModal
         visible={authModalVisible}
@@ -637,7 +790,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         <Pressable style={{ flex: 1 }} onPress={() => setInfoPopup(null)}>
           {infoPopup && (
             <Pressable
-              onPress={() => { }}
+              onPress={() => {}}
               onLayout={(e) => setPopupHeight(e.nativeEvent.layout.height)}
               style={{
                 position: "absolute",

@@ -165,6 +165,11 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
     }, []),
   );
 
+  const isSubscription = Boolean(
+    orderContext?.isSubscription && orderContext?.subscriptionPlan,
+  );
+  const subscriptionPlan = orderContext?.subscriptionPlan;
+
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
   const addressCity = (selectedAddress?.raw?.city || "").toLowerCase().trim();
 
@@ -176,7 +181,9 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
       (c: any) => (c.city || "").toLowerCase().trim() === addressCity,
     );
     if (matchedCity) {
-      currentDeliveryFee = parseFloat(matchedCity.charge) || 0;
+      currentDeliveryFee = isSubscription
+        ? 0
+        : parseFloat(matchedCity.charge) || 0;
       currentCompanycenterId = matchedCity.companycenterId || 1;
     }
   }
@@ -247,11 +254,21 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
     });
   };
 
+  const packageAmountText =
+    isSubscription && subscriptionPlan
+      ? `Rs. ${subscriptionPlan.pricePerWeek.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} X ${subscriptionPlan.weeks}`
+      : undefined;
+
   const summaryProps = {
     packageTotal: currentPackageTotal,
+    packageAmountText,
     productTotal: currentProductTotal,
     discount: currentDiscount,
     deliveryFee: currentDeliveryFee,
+    isFreeDelivery: isSubscription,
     grandTotal: currentGrandTotal,
     buttonText: "Proceed to Checkout",
     disabled: !selectedAddressId,
@@ -578,14 +595,68 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
         )}
         </View>
 
-        {/* ─── ORDER SUMMARY ──────────────────────────────────────────────── */}
-        <OrderSummary
-          {...summaryProps}
-          containerStyle={{
-            marginTop: 16,
-            marginBottom: 0,
-          }}
-        />
+        <View>
+          {/* Free Delivery Unlocked Banner (Recurring Subscription) */}
+          {isSubscription && (
+            <View
+              style={{
+                marginHorizontal: 16,
+                marginTop: 16,
+                backgroundColor: "#E6FFF9",
+                borderRadius: 16,
+                paddingHorizontal: 14,
+                paddingVertical: 14,
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  backgroundColor: "#CCFBF1",
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <Ionicons name="checkmark" size={16} color="#16896C" />
+              </View>
+
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: "700",
+                    color: "#16896C",
+                    marginBottom: 3,
+                  }}
+                >
+                  Free Delivery Unlocked!
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    color: "#16896C",
+                    lineHeight: 17,
+                  }}
+                >
+                  Congratulations! Free delivery is applied to all recurring
+                  scheduled orders.
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {/* ─── ORDER SUMMARY ──────────────────────────────────────────────── */}
+          <OrderSummary
+            {...summaryProps}
+            containerStyle={{
+              marginTop: 16,
+              marginBottom: 0,
+            }}
+          />
+        </View>
       </ScrollView>
     </View>
   );
