@@ -1432,7 +1432,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
               <View style={{ marginBottom: 14 }}>
                 <InputField
                   isIconThemeDark={false}
-                  icon="house"
+                  icon="envelope"
                   label="Email"
                   placeholder="Email Address"
                   editable={!isWholesale}
