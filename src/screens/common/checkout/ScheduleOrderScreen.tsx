@@ -1064,10 +1064,22 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
         {/* ─── BOTTOM SUMMARY & BUTTON ─────────────────────────────────── */}
         <OrderSummary
           packageTotal={orderContext?.packageTotal || 0}
+          packageAmountText={
+            orderContext?.isSubscription && orderContext?.subscriptionPlan
+              ? `Rs. ${orderContext.subscriptionPlan.pricePerWeek.toLocaleString(
+                  "en-US",
+                  {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  },
+                )} X ${orderContext.subscriptionPlan.weeks}`
+              : undefined
+          }
           productTotal={orderContext?.productTotal || 0}
           discount={orderContext?.discount || 0}
           discountLabel="Received Discount"
           deliveryFee={isDelivery ? deliveryFee : undefined}
+          isFreeDelivery={Boolean(orderContext?.isSubscription)}
           grandTotal={finalTotal}
           buttonText="Proceed to Payment"
           disabled={!isReady}
