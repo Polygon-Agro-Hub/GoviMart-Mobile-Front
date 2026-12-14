@@ -302,7 +302,6 @@ const LocationAccess: React.FC<LocationAccessProps> = ({
                 </View>
               </LinearGradient>
             </TouchableOpacity>
-
           </View>
         </View>
       </ScrollView>

@@ -76,7 +76,7 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
         try {
           const parsed = JSON.parse(stored);
           if (parsed?.buyerType) setStoredBuyerType(parsed.buyerType);
-        } catch (e) {}
+        } catch (e) { }
       }
     });
   }, []);
@@ -113,20 +113,13 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
   const [allCities, setAllCities] = useState<CityResult[]>([]);
   const [loadingCities, setLoadingCities] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  // Delivery-eligibility driven city lock:
-  // Until the customer has at least one order with a Delivered status,
-  // their city is fixed to marketplaceusers.nearestCity and cannot be changed.
   const [hasDeliveredOrder, setHasDeliveredOrder] = useState<boolean | null>(
     null,
   );
   const [cityLocked, setCityLocked] = useState(false);
   const [loadingEligibility, setLoadingEligibility] = useState(true);
-
   const titleOptions = ["Mr", "Mrs", "Ms", "Rev"];
   const buildingTypes = ["House", "Apartment"];
-
-  // Error States
   const [saveAddressAsError, setSaveAddressAsError] = useState("");
   const [titleError, setTitleError] = useState("");
   const [billingNameError, setBillingNameError] = useState("");
@@ -172,8 +165,6 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
     loadCities();
   }, []);
 
-  // Check whether this customer has ever had a Delivered order.
-  // If not, lock the city field to their nearestCity from marketplaceusers.
   useEffect(() => {
     const loadDeliveryEligibility = async () => {
       setLoadingEligibility(true);
@@ -199,7 +190,6 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
     loadDeliveryEligibility();
   }, []);
 
-  // Clear any leftover selected coordinates on initial mount and unmount
   useEffect(() => {
     AsyncStorage.multiRemove(["selectedLatitude", "selectedLongitude"]).catch(
       (err) => console.error("Error clearing stale location on mount:", err),
@@ -463,9 +453,8 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
   ) => (
     <TouchableOpacity
       key={item.value}
-      className={`px-5 py-3.5 flex-row items-center justify-between ${
-        !isLast ? "border-b border-gray-100" : ""
-      }`}
+      className={`px-5 py-3.5 flex-row items-center justify-between ${!isLast ? "border-b border-gray-100" : ""
+        }`}
       onPress={() => {
         onPress(item.value);
       }}
@@ -481,9 +470,8 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
       </View>
       <View className="flex-row items-center gap-x-2">
         <Text
-          className={`text-xs font-bold ${
-            item.isAvailable ? "text-[#2E7D32]" : "text-orange-400"
-          }`}
+          className={`text-xs font-bold ${item.isAvailable ? "text-[#2E7D32]" : "text-orange-400"
+            }`}
         >
           {item.isAvailable ? "Available" : "Coming soon"}
         </Text>
@@ -870,12 +858,12 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
         finalBuildingType === "House"
           ? { ...basePayload, buildingType: "House", houseNo: buildingNo }
           : {
-              ...basePayload,
-              houseNo,
-              buildingName: apartmentName,
-              unitNo,
-              floorNo,
-            };
+            ...basePayload,
+            houseNo,
+            buildingName: apartmentName,
+            unitNo,
+            floorNo,
+          };
 
       const req = await customerService.addNewAddress(payload);
 
@@ -1305,7 +1293,7 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
             </>
           )}
 
-          {/* ================= MAIN 3 ADDRESS LINES (Default for Wholesale or House) ================= */}
+          {/* ================= MAIN 3 ADDRESS LINES ================= */}
           {(isWholesale || buildingType === "House") && (
             <>
               <InputField
@@ -1524,21 +1512,21 @@ const AddNewAddress: React.FC<AddAddressProps> = ({ navigation, route }) => {
 
       {/* BUILDING TYPE SEARCH MODAL (SEARCH HIDDEN) */}
       {!isWholesale && (
-      <GlobalSearchModal
-        visible={buildingTypeModalOpen}
-        onClose={() => setBuildingTypeModalOpen(false)}
-        title="Select Building Type"
-        data={buildingTypes.map((type) => ({ label: type, value: type }))}
-        selectedItems={buildingType ? [buildingType] : []}
-        onSelect={(items) => {
-          if (items && items[0]) {
-            handleSelectBuildingType(items[0]);
-          }
-        }}
-        showSearch={false}
-        noResultsText="No building types found"
-        multiSelect={false}
-      />
+        <GlobalSearchModal
+          visible={buildingTypeModalOpen}
+          onClose={() => setBuildingTypeModalOpen(false)}
+          title="Select Building Type"
+          data={buildingTypes.map((type) => ({ label: type, value: type }))}
+          selectedItems={buildingType ? [buildingType] : []}
+          onSelect={(items) => {
+            if (items && items[0]) {
+              handleSelectBuildingType(items[0]);
+            }
+          }}
+          showSearch={false}
+          noResultsText="No building types found"
+          multiSelect={false}
+        />
       )}
 
       {/* CITY SEARCH MODAL (SEARCH ACTIVE) - not opened while city is locked */}

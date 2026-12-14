@@ -40,9 +40,6 @@ export const useReviewAlacart = () => {
 
       if (response.data?.status && Array.isArray(response.data.products)) {
         if (response.data.products.length > 0) {
-          // Keep ALL products (enabled AND disabled) so that when a product
-          // is disabled via socket, the card turns red ("No longer available")
-          // instead of disappearing — giving the user clear visual feedback.
           const products = response.data.products.map((item: any) => ({
             ...item,
             type: "product",
@@ -86,7 +83,6 @@ export const useReviewAlacart = () => {
     dispatch(updateAlacartItemQuantityAction({ id, delta }));
   };
 
-  // Helper to check if an ala carte item is currently marked disabled
   const isItemUnavailable = useCallback(
     (item: any) => {
       const rawPid = item.productId ?? item.id;
@@ -104,9 +100,6 @@ export const useReviewAlacart = () => {
     [disabledAlacartProductIds],
   );
 
-  // Normal (pre-discount) line price for an ala carte row.
-  //  • Saved row whose qty/unit is unchanged -> loaded normal price from marketplaceitems
-  //  • Edited or newly added row             -> perKgNormalPrice * weightKg (or basePrice)
   const getNormalLinePrice = (item: any): number => {
     const linePrice = item.price * item.quantity;
 
@@ -131,9 +124,6 @@ export const useReviewAlacart = () => {
     return Math.max(calcNormal, linePrice);
   };
 
-  // Strikethrough price for "Added Earlier" rows only.
-  // Returns the saved orderadditionalitems price (scaled to the current qty)
-  // when it differs from today's marketplace price; otherwise null.
   const getSavedStrikePrice = (item: any): number | null => {
     if (item.isAddedNow || !item.additionalItemId) return null;
     const saved = alacartSavedPriceMap[String(item.id)];

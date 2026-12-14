@@ -3,16 +3,14 @@ import { Alert } from "react-native";
 import { useDispatch } from "react-redux";
 import { useFocusEffect } from "@react-navigation/native";
 import orderService from "@/services/order/order.service";
-import productService from "@/services/product/product.service";
 import {
   initReviewData,
   setLoadingReview,
-  setPackingSlots,
   AlacartSelectedProduct,
   PackageMeta,
 } from "@/store/packageReviewSlice";
-import { ScreenMode, OriginalAlacartEntry, ReviewProduct, ProductType } from "@/types/types";
-import { num, toLocalDateOnly, parseDateOnly, formatScheduleLabel } from "@/utils/reviewPackageUtils";
+import { ScreenMode, OriginalAlacartEntry, ReviewProduct } from "@/types/types";
+import { num, toLocalDateOnly } from "@/utils/reviewPackageUtils";
 
 interface UseReviewDataProps {
   effectiveOrderId: string | number;
@@ -46,30 +44,24 @@ export const useReviewData = ({
   const dispatch = useDispatch();
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
-  // Which order (as a string key) the data currently in Redux was loaded for.
-  // null = nothing loaded yet (or it was cleared) → a fetch is required.
+
   const loadedOrderIdRef = useRef<string | null>(null);
-  // Monotonically increasing id so a slow response for an OLD order
-  // can never overwrite the data of the order the user is looking at now.
+
   const requestIdRef = useRef(0);
-  // Tracks whether the user has successfully confirmed this order,
-  // preventing background re-fetches and alerts while the success overlay is showing.
+
   const isConfirmedRef = useRef(false);
 
-  // Fetch review data from backend
   const fetchReviewData = useCallback(
     async (force = false) => {
       if (isConfirmedRef.current) return;
       if (buyerType && buyerType.toLowerCase() !== "retail") {
         return;
       }
-      // Tag this request; only the latest one is allowed to write to Redux
       const reqId = ++requestIdRef.current;
       dispatch(setLoadingReview(true));
       try {
         const res = await orderService.getPackageReview(effectiveOrderId);
 
-        // A newer request (e.g. a different order) superseded this one
         if (reqId !== requestIdRef.current) return;
 
         if (res.data?.status && res.data?.data) {
@@ -131,7 +123,6 @@ export const useReviewData = ({
           let resolvedMoneyPaid = 0;
           let resolvedCreditPaid = 0;
           let resolvedPaymentMethod = "";
-          // delivaryMethod is the DB column name (typo in schema — kept as-is for compatibility)
           let resolvedDeliveryMethod = "";
           let resolvedIsPaid = false;
           let resolvedProcessOrderAmount = 0;
@@ -163,7 +154,7 @@ export const useReviewData = ({
             if (orderInfo.paymentMethod) {
               resolvedPaymentMethod = orderInfo.paymentMethod;
             }
-            // DB column is "delivaryMethod" (typo in the DB schema — intentionally kept).
+
             if (orderInfo.delivaryMethod) {
               resolvedDeliveryMethod = String(orderInfo.delivaryMethod).trim();
             }
@@ -177,7 +168,6 @@ export const useReviewData = ({
                 orderInfo.sheduleDate || orderInfo.processScheduleDate;
               const d = new Date(rawDateVal);
               if (!isNaN(d.getTime())) {
-                // Local date parts (not toISOString, which is UTC and can be 1 day off)
                 resolvedRawDate = toLocalDateOnly(d);
                 resolvedDateStr = d.toLocaleDateString("en-US", {
                   day: "numeric",
@@ -189,9 +179,9 @@ export const useReviewData = ({
 
           const loadedAlacart: Record<string | number, AlacartSelectedProduct> =
             {};
-          // orderadditionalitems.normalPrice per saved row (line price before discount)
+
           const loadedNormalMap: Record<string, number> = {};
-          // orderadditionalitems.price per saved row (what was saved EARLIER)
+
           const loadedSavedMap: Record<string, number> = {};
 
           if (Array.isArray(additionalItems) && additionalItems.length > 0) {
@@ -209,7 +199,7 @@ export const useReviewData = ({
                     : parseFloat(item.price || item.normalPrice || 0);
               const basePrice = perKgNormal > 0 ? perKgNormal : perKgPrice;
               const dbUnitType = (item.unitType || "g").toLowerCase();
-              // The unit saved on the order row always wins; the product's unitType is only a fallback
+
               const rowUnit = String(item.unit || "")
                 .trim()
                 .toLowerCase();
@@ -224,7 +214,6 @@ export const useReviewData = ({
               const parsedAmount = parseFloat(String(rawQty));
               const amount = isNaN(parsedAmount) ? 1 : parsedAmount;
 
-              // Calculate price using marketplaceitems table current rates for the ordered quantity
               const weightKg = unit === "kg" ? amount : amount / 1000;
               const livePrice =
                 perKgPrice > 0
@@ -290,14 +279,10 @@ export const useReviewData = ({
                 unitType: item.unitType,
               };
 
-              // Normal line price from marketplaceitems table (used by the cancel screen)
+
               loadedNormalMap[itemKey] = liveNormalPrice;
 
-              // Price stored in orderadditionalitems when the item was saved.
-              // Used for the strikethrough on "Added Earlier" rows when it differs
-              // from today's marketplace price.
-              // NOTE: if your API sends this under another name (e.g. savedPrice),
-              // change the field read here.
+
               loadedSavedMap[itemKey] = parseFloat(item.price || 0) || 0;
             });
           }
@@ -305,8 +290,7 @@ export const useReviewData = ({
           setAlacartNormalPriceMap(loadedNormalMap);
           setAlacartSavedPriceMap(loadedSavedMap);
 
-          // Remember what the customer ORIGINALLY paid for ala carte items,
-          // so "Pay Additional" only counts real changes.
+
           setOriginalAlacartTotal(
             Object.values(loadedAlacart).reduce(
               (sum, item) => sum + item.price * item.quantity,
@@ -314,8 +298,7 @@ export const useReviewData = ({
             ),
           );
 
-          // Remember the original qty + unit of every SAVED ala carte row
-          // (keyed by orderadditionalitems.id) so we can detect edits later.
+
           setOriginalAlacartMap(
             Object.values(loadedAlacart).reduce(
               (acc, item) => {
@@ -343,7 +326,12 @@ export const useReviewData = ({
               dbIdMap[pkgKey] = pkg.orderPackageId;
               if (pkg.isLock === 1) anyLocked = true;
 
-              // Use DB values exactly (no `|| 1000` / `|| 50` fallbacks).
+              const rawPackageFee = pkg.packageTotalUnit ?? pkg.packageFee;
+              const parsedPackageFee =
+                rawPackageFee != null && rawPackageFee !== ""
+                  ? parseFloat(rawPackageFee)
+                  : NaN;
+
               newMeta.push({
                 id: pkgKey,
                 name: pkg.packageName || "Custom Package",
@@ -352,13 +340,16 @@ export const useReviewData = ({
                   : "🥗",
                 image: pkg.packageImage,
                 qty: parseInt(pkg.qty) || 1,
-                unitPrice: num(pkg.unitPrice), // marketplacepackages.productPrice
-                serviceFee: num(pkg.serviceFee), // marketplacepackages.serviceFee
-                packingFee: num(pkg.packingFee), // marketplacepackages.packingFee
-                discountPerUnit: num(pkg.discountPerUnit), // definepackage.price - productPrice
+                unitPrice: num(pkg.unitPrice),
+                serviceFee: num(pkg.serviceFee),
+                packingFee: num(pkg.packingFee),
+                packageFee: !isNaN(parsedPackageFee)
+                  ? parsedPackageFee
+                  : undefined,
+                discountPerUnit: num(pkg.discountPerUnit),
               });
 
-              // Map active items
+
               const activeItems: ReviewProduct[] = (pkg.items || []).map(
                 (i: any, itemIdx: number) => {
                   const itemStep = parseFloat(i.step || i.changeby || 0.5);
@@ -376,15 +367,14 @@ export const useReviewData = ({
                     name: i.productName || "Product",
                     icon: "🥗",
                     image: i.productImage,
-                    // PER-KG price. For definepackageitems fallback rows the backend
-                    // sends discountedPrice = null and baseUnitPrice = definePrice / qty.
+
                     price: parseFloat(
                       i.discountedPrice || i.baseUnitPrice || i.price || 0,
                     ),
-                    // definepackageitems.qty (fallback) or orderpackageitems.qty
+
                     quantity: parseFloat(i.qty ?? 1),
                     minQuantity: itemMin,
-                    // orderpackageitems.qty is always stored in kg — never use 'g' here
+
                     unit: "kg" as "kg" | "g",
                     step: itemStep,
                     productType: i.productType,
@@ -499,7 +489,6 @@ export const useReviewData = ({
             }),
           );
 
-          // Reminder rows count -> schedule date shift (1 = +0, 2 = +1, 3 = +2 days)
           const rc = Number(packingSlots?.reminderCount);
           setReminderCount(
             Number.isFinite(rc) && rc > 0
@@ -507,13 +496,12 @@ export const useReviewData = ({
               : Math.max(1, Number(packingSlots?.unreadReminderDays) || 1),
           );
 
-          // Redux now holds data for THIS order (stored as a string key)
           loadedOrderIdRef.current = orderKey;
         }
       } catch (err) {
         console.log("Failed to load package review details from API:", err);
       } finally {
-        // Only the latest request may turn the loading flag off
+
         if (reqId === requestIdRef.current) {
           dispatch(setLoadingReview(false));
         }
@@ -522,17 +510,12 @@ export const useReviewData = ({
     [dispatch, effectiveOrderId, orderKey, buyerType, navigation],
   );
 
-  // Fetch when:
-  //  • the user is on the overview screen (always refresh), OR
-  //  • Redux holds data for a DIFFERENT order than the one being opened.
-  // NEVER refetch while the user is editing inside the flow for the same order
-  // (e.g. coming back from ReplaceProduct) — that would wipe their edits.
+
   useFocusEffect(
     useCallback(() => {
       if (isConfirmedRef.current) return;
       const dataIsForThisOrder = loadedOrderIdRef.current === orderKey;
 
-      // Never refetch while the user is editing in the flow
       if (mode === "flow" && dataIsForThisOrder) return;
 
       if (mode === "overview" || !dataIsForThisOrder) {

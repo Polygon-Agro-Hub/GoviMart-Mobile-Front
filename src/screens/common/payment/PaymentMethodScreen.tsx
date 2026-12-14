@@ -44,6 +44,7 @@ import {
   UnconfirmedStateProps,
 } from "@/component/common/OrderProcessingModal";
 import { orderRecoveryService } from "@/services/order/orderRecovery.service";
+import { MONTH_NAMES } from "@/constants/days_month";
 
 type PaymentMethodNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -61,14 +62,9 @@ type PaymentType = "cash" | "card";
 
 let paymentSessionEndTime: number | null = null;
 
-// ─── PAYMENT DUE DATE HELPERS ───────────────────────────────────────────────
-// Retail alacarte-only orders: pay-by date = delivery - 2 (scheduled date minus 2 days)
 const ALACARTE_GAP_DAYS = 2;
-// Normal orders: pay-by date = delivery - 3 (18 -> 15)
 const NORMAL_GAP_DAYS = 3;
-// Wholesale orders: pay-by date = delivery - 2 (20 -> 18)
 const WHOLESALE_GAP_DAYS = 2;
-// Package orders with isFinalizeImdt = 0: delivery - 2 (18 -> 16)
 const PACKAGE_GAP_DAYS = 2;
 
 const CHECKOUT_PROCESSING_STEPS: ProcessingStep[] = [
@@ -76,21 +72,6 @@ const CHECKOUT_PROCESSING_STEPS: ProcessingStep[] = [
   { id: "payment", label: "Awaiting Payment..." },
   { id: "create", label: "Creating order" },
   { id: "invoice", label: "Finalizing order details" },
-];
-
-const MONTHS_LONG = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
 ];
 
 const getOrdinal = (n: number) => {
@@ -117,7 +98,6 @@ const parseDateOnly = (val: any): Date | null => {
     }
   }
 
-  // Handle English date formats like "October 14, 2026" or "Oct 14, 2026"
   const englishMonths: Record<string, number> = {
     january: 0,
     jan: 0,
@@ -170,6 +150,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const isNavigatingAwayRef = useRef(false);
   const isOrderFinalizedRef = useRef(false);
   const isSessionExpiredRef = useRef(false);
+  const isTimerStoppedRef = useRef(false);
   const [isSessionExpired, setIsSessionExpired] = useState(false);
   const isCreatingOrderRef = useRef(false);
   const checkoutStartedAtRef = useRef<number>(Date.now());
@@ -183,8 +164,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const [unconfirmedState, setUnconfirmedState] =
     useState<UnconfirmedStateProps | null>(null);
 
-  // Helper to safely clear all timers and session state
-  const clearSessionTimers = useCallback(() => {
+  const stopSessionCountdown = useCallback(() => {
+    isTimerStoppedRef.current = true;
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
       timerIntervalRef.current = null;
@@ -194,11 +175,21 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       sessionExpiredTimeoutRef.current = null;
     }
     paymentSessionEndTime = null;
-    setIsConfirming(false);
   }, []);
 
+  const clearSessionTimers = useCallback(() => {
+    stopSessionCountdown();
+    setIsConfirming(false);
+  }, [stopSessionCountdown]);
+
   const handleSessionExpiry = useCallback(() => {
-    if (isOrderFinalizedRef.current || isSessionExpiredRef.current) return;
+    if (
+      isOrderFinalizedRef.current ||
+      isSessionExpiredRef.current ||
+      isTimerStoppedRef.current
+    ) {
+      return;
+    }
     isSessionExpiredRef.current = true;
     setIsSessionExpired(true);
     isNavigatingAwayRef.current = true;
@@ -228,20 +219,16 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     );
   }, [navigation, clearSessionTimers]);
 
-  // ─── SAVED CARD & GATEWAY STATE ─────────────────────────────────────────
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
   const [selectedCardOption, setSelectedCardOption] = useState<
     "saved_card" | "new_card"
   >("saved_card");
-  const [saveCardForFuture, setSaveCardForFuture] = useState(true);
   const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
   const [checkoutSession, setCheckoutSession] =
     useState<UnifiedCheckoutSession | null>(null);
-  const [pendingOrderData, setPendingOrderData] = useState<any>(null);
   const [pendingOrderPayload, setPendingOrderPayload] = useState<any>(null);
   const pendingOrderPayloadRef = useRef<any>(null);
 
-  // Auto-recovery check on mount: check if there was an in-flight paid order that needs reconciliation
   useEffect(() => {
     const checkPendingRecovery = async () => {
       try {
@@ -305,7 +292,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     }, [userProfile?.id]),
   );
 
-  // ─── 5-MINUTE SESSION TIMER ──────────────────────────────────────────────
+  // 5-MINUTE SESSION TIMER 
   const [remainingSeconds, setRemainingSeconds] = useState<number>(() => {
     if (!paymentSessionEndTime || paymentSessionEndTime <= Date.now()) {
       paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
@@ -381,25 +368,32 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     today.setHours(0, 0, 0, 0);
     if (due < today) return "today";
 
-    return `${MONTHS_LONG[due.getMonth()]} ${getOrdinal(due.getDate())}`;
+    return `${MONTH_NAMES[due.getMonth()]} ${getOrdinal(due.getDate())}`;
   };
 
   useEffect(() => {
-    // Reset finalized and expired flags when entering screen
     isOrderFinalizedRef.current = false;
     isSessionExpiredRef.current = false;
+    isTimerStoppedRef.current = false;
     setIsSessionExpired(false);
+  }, []);
+
+  useEffect(() => {
+    if (isTimerStoppedRef.current) {
+      return;
+    }
 
     if (!paymentSessionEndTime || paymentSessionEndTime <= Date.now()) {
       paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
     }
 
     const checkTimer = () => {
-      // 1. If order is already completed, navigating away, or expired, do not tick
+      // 1. If order is already completed, navigating away, stopped, or expired, do not tick
       if (
         isOrderFinalizedRef.current ||
         isNavigatingAwayRef.current ||
-        isSessionExpiredRef.current
+        isSessionExpiredRef.current ||
+        isTimerStoppedRef.current
       ) {
         return;
       }
@@ -442,7 +436,13 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   useEffect(() => {
     const handleAppStateChange = (nextAppState: AppStateStatus) => {
       if (nextAppState === "active") {
-        if (isOrderFinalizedRef.current || isSessionExpiredRef.current) return;
+        if (
+          isOrderFinalizedRef.current ||
+          isSessionExpiredRef.current ||
+          isTimerStoppedRef.current
+        ) {
+          return;
+        }
         if (paymentSessionEndTime && paymentSessionEndTime <= Date.now()) {
           setRemainingSeconds(0);
           handleSessionExpiry();
@@ -497,8 +497,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   // ─── COUPON STATE ─────────────────────────────────────────────────────────
   const [couponModalVisible, setCouponModalVisible] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<{
+    couponId: number;
     code: string;
     type: string;
+    category?: string;
+    applicatedTo?: string | null;
     discount: number;
     isFreeDelivery: boolean;
   } | null>(null);
@@ -543,18 +546,20 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
   const [creditBalance, setCreditBalance] = useState<number>(0);
   const [cashLimit, setCashLimit] = useState<number | null>(null);
+  const [isLimitLoading, setIsLimitLoading] = useState<boolean>(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentType>("cash");
   const [useCredit, setUseCredit] = useState(false);
 
   const isImmediateFinalize = orderContext?.isFinalizeImdt === 1;
+  const isZeroCreditLimit = cashLimit !== null && cashLimit <= 0;
   const isExceedCashLimit = cashLimit !== null && totalAmount >= cashLimit;
-  const isCashDisabled = isImmediateFinalize || isExceedCashLimit;
+  const isCashDisabled =
+    isImmediateFinalize || isZeroCreditLimit || isExceedCashLimit;
 
   const hasPackageInCart =
-    (cartPackages?.length || 0) > 0 || (orderContext?.packageTotal || 0) > 0;
-
-  // isFinalizeImdt = 0 AND has package -> no EPSD check
-  const isPackagePayToConfirm = !isImmediateFinalize && hasPackageInCart;
+    (cartPackages?.length || 0) > 0 ||
+    (orderContext?.packages?.length || 0) > 0 ||
+    (orderContext?.packageTotal || 0) > 0;
 
   useEffect(() => {
     const fetchBalanceAndLimit = async () => {
@@ -570,10 +575,18 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               const deliveredRes =
                 await orderService.getDeliveredOrdersTotal(userId);
               if (deliveredRes.data && deliveredRes.data.data) {
-                const limit = parseFloat(
-                  deliveredRes.data.data.creditBalance || 2000,
-                );
-                setCashLimit(limit);
+                const rawLimit =
+                  deliveredRes.data.data.creditLimit ??
+                  deliveredRes.data.data.creditBalance;
+                const parsedLimit =
+                  rawLimit !== undefined &&
+                  rawLimit !== null &&
+                  rawLimit !== ""
+                    ? Number(rawLimit)
+                    : NaN;
+                setCashLimit(Number.isFinite(parsedLimit) ? parsedLimit : 0);
+              } else {
+                setCashLimit(0);
               }
             } catch (limitErr) {
               console.log(
@@ -586,6 +599,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         }
       } catch (err) {
         console.log("Error loading account details:", err);
+      } finally {
+        setIsLimitLoading(false);
       }
     };
     fetchBalanceAndLimit();
@@ -603,7 +618,6 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
   const paymentAmount = useCredit ? remainingAfterCredit : totalAmount;
 
-  // Fully paid with credit balance: no earliest-date check, order is saved as paid
   const isFullCredit = useCredit && creditUsed > 0 && paymentAmount <= 0;
 
   const handleCheckoutSuccess = async (orderId: string, cardHolder?: string) => {
@@ -618,7 +632,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
     setCheckoutModalVisible(false);
     setSubmitting(true);
-    setProcessingStage(1); // Payment stage
+    setProcessingStage(1);
     setUnconfirmedState(null);
     try {
       if (checkoutSession?.sessionId) {
@@ -647,9 +661,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         payload: payloadToUse,
       });
 
-      setProcessingStage(2); // Creating order on server
-      // ── Risk 4-C fix: attach checkoutSessionId so the backend can verify
-      //    payment status directly with the gateway instead of trusting isPaid=1 ──
+      setProcessingStage(2);
       const finalPayload = {
         ...payloadToUse,
         checkoutSessionId: checkoutSession?.sessionId ?? null,
@@ -659,7 +671,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         throw new Error(response.data?.message || "Failed to finalize order");
       }
 
-      setProcessingStage(3); // Finalizing invoice & delivery
+      setProcessingStage(3);
       await orderRecoveryService.clearPendingOrder();
       const orderData = response.data.data;
       clearSessionTimers();
@@ -774,9 +786,20 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       }
 
       setSubmitting(false);
+      const cardErrData = err?.response?.data;
+      if (cardErrData?.code === "COUPON_INVALID") {
+        setAppliedCoupon(null);
+        await orderRecoveryService.clearPendingOrder().catch(() => null);
+        Alert.alert(
+          "Coupon Unavailable",
+          cardErrData?.message ||
+          "The coupon has already reached its maximum number of uses.",
+        );
+        return;
+      }
       Alert.alert(
         "Order Processing Issue",
-        err?.response?.data?.message ||
+        cardErrData?.message ||
         err?.message ||
         "Payment was received, but there was an issue finalizing your order. Please contact customer support.",
       );
@@ -794,11 +817,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     pendingOrderPayloadRef.current = null;
     setPendingOrderPayload(null);
 
-    // Give customer a fresh 5-minute session to select another method or retry
-    paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
-    setRemainingSeconds(300);
+    if (!isTimerStoppedRef.current) {
+      paymentSessionEndTime = Date.now() + 5 * 60 * 1000;
+      setRemainingSeconds(300);
+    }
 
-    // Check if Payments.lk returned a specific reason for decline/cancellation
     let failureReason = "";
     if (checkoutSession?.sessionId) {
       try {
@@ -829,8 +852,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleConfirm = async () => {
-    // 0. Strict guard against duplicate submissions
-    if (isConfirming || (submitting && !unconfirmedState)) return;
+    // 0. Strict guard against duplicate submissions or unresolved credit limit
+    if (isLimitLoading || isConfirming || (submitting && !unconfirmedState)) return;
 
     // 1. Strict guard: NEVER proceed or enter payment flow if session is expired or navigating away
     const isExpired =
@@ -845,6 +868,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       return;
     }
 
+    stopSessionCountdown();
     checkoutStartedAtRef.current = Date.now();
     setIsConfirming(true);
 
@@ -899,6 +923,45 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       return;
     }
 
+    // Re-validate applied coupon/voucher before charging card or creating order
+    if (appliedCoupon) {
+      try {
+        const couponCartTotal = Math.max(
+          0,
+          (orderContext?.packageTotal || 0) +
+          (orderContext?.productTotal || 0) -
+          (orderContext?.discount || 0),
+        );
+        const couponCheckRes = await orderService.checkCoupon({
+          coupon: appliedCoupon.code,
+          deliveryMethod: orderContext?.deliveryMethod || "home",
+          cartTotal: couponCartTotal,
+          packageTotal: orderContext?.packageTotal || 0,
+          hasPackages: hasPackageInCart,
+          cartId: orderContext?.cartId,
+        });
+        if (!couponCheckRes.data || !couponCheckRes.data.status) {
+          setIsConfirming(false);
+          setAppliedCoupon(null);
+          Alert.alert(
+            "Coupon Unavailable",
+            couponCheckRes.data?.message ||
+            "This coupon is no longer valid or has reached its usage limit.",
+          );
+          return;
+        }
+      } catch (couponErr: any) {
+        setIsConfirming(false);
+        setAppliedCoupon(null);
+        Alert.alert(
+          "Coupon Unavailable",
+          couponErr?.response?.data?.message ||
+          "This coupon is no longer valid or has reached its usage limit.",
+        );
+        return;
+      }
+    }
+
     const itemDiscount = orderContext?.discount || 0;
     const isFreeDelivery = Boolean(appliedCoupon?.isFreeDelivery);
     const couponVal = appliedCoupon
@@ -940,6 +1003,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1043,6 +1107,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1073,6 +1138,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 moneyPaid: 0,
                 appliedCoupon,
                 isCoupon: Boolean(appliedCoupon),
+                couponId: appliedCoupon?.couponId ?? null,
                 couponValue: couponVal,
                 couponDiscount: couponVal,
                 couponType: appliedCoupon?.type || null,
@@ -1083,6 +1149,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                     deliveryMethod: orderContext?.deliveryMethod || "home",
                   }),
                   isCoupon: Boolean(appliedCoupon),
+                  couponId: appliedCoupon?.couponId ?? null,
                   couponValue: couponVal,
                   couponType: appliedCoupon?.type || null,
                   couponCode: appliedCoupon?.code || null,
@@ -1100,13 +1167,23 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           setIsConfirming(false);
           setSubmitting(false);
           console.error("[PaymentMethod] Future card order error:", err);
+          const futureErrData = err?.response?.data;
+          if (futureErrData?.code === "COUPON_INVALID") {
+            setAppliedCoupon(null);
+            Alert.alert(
+              "Coupon Unavailable",
+              futureErrData?.message ||
+              "The coupon has already reached its maximum number of uses.",
+            );
+            return;
+          }
           const isTimeout =
             err?.code === "ECONNABORTED" || err?.message?.includes("timeout");
           Alert.alert(
             isTimeout ? "Order Processing Delay" : "Order Failed",
             isTimeout
               ? "Your order is taking longer than usual to process. Please check your Order History or contact support before trying again."
-              : err?.response?.data?.message ||
+              : futureErrData?.message ||
               err?.message ||
               "Could not place your order. Please try again.",
           );
@@ -1131,10 +1208,9 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     try {
       setIsConfirming(false);
       setSubmitting(true);
-      setProcessingStage(0); // Validating
+      setProcessingStage(0);
       setUnconfirmedState(null);
 
-      // Persist pending order intent
       await orderRecoveryService.savePendingOrder({
         correlationId: orderRecoveryService.generateCorrelationId(),
         flowType: "checkout",
@@ -1145,7 +1221,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         payload: null,
       });
 
-      setProcessingStage(1); // Payment / Credit
+      setProcessingStage(1);
       const payload = {
         cartId: orderContext?.cartId || 0,
         paymentMethod:
@@ -1167,6 +1243,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             deliveryMethod: orderContext?.deliveryMethod || "home",
           }),
           isCoupon: Boolean(appliedCoupon),
+          couponId: appliedCoupon?.couponId ?? null,
           couponValue: couponVal,
           couponType: appliedCoupon?.type || null,
           couponCode: appliedCoupon?.code || null,
@@ -1174,10 +1251,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         },
       };
 
-      setProcessingStage(2); // Creating order on server
+      setProcessingStage(2);
       const response = await orderService.createOrder(payload);
       if (response.data && response.data.status && response.data.data) {
-        setProcessingStage(3); // Finalizing invoice
+        setProcessingStage(3);
         await orderRecoveryService.clearPendingOrder();
         isOrderFinalizedRef.current = true;
         isNavigatingAwayRef.current = true;
@@ -1199,6 +1276,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: paymentAmount,
             appliedCoupon,
             isCoupon: Boolean(appliedCoupon),
+            couponId: appliedCoupon?.couponId ?? null,
             couponValue: couponVal,
             couponDiscount: couponVal,
             couponType: appliedCoupon?.type || null,
@@ -1209,6 +1287,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
               isCoupon: Boolean(appliedCoupon),
+              couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
@@ -1332,6 +1411,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       console.error("Order error in PaymentMethodScreen:", errorMsg, errorData);
       if (errorData?.code === "ITEMS_UNAVAILABLE") {
         setUnavailableModalVisible(true);
+      } else if (errorData?.code === "COUPON_INVALID") {
+        setAppliedCoupon(null);
+        await orderRecoveryService.clearPendingOrder().catch(() => null);
+        Alert.alert("Coupon Unavailable", errorMsg);
       } else {
         Alert.alert("Order Failed", errorMsg);
       }
@@ -1456,6 +1539,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             <AppliedCouponCard
               code={appliedCoupon.code}
               type={appliedCoupon.type}
+              category={appliedCoupon.category}
               discount={appliedCoupon.discount}
               isFreeDelivery={appliedCoupon.isFreeDelivery}
               deliveryCharge={initialDeliveryCharge}
@@ -1499,12 +1583,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    fontSize: 16,
+                    fontSize: 14,
                     fontWeight: "700",
                     color: "#111111",
                   }}
                 >
-                  Apply Coupon
+                  Apply Promo Coupon or Voucher
                 </Text>
                 <Text
                   style={{
@@ -1744,7 +1828,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             icon="money-bill-wave"
             iconColor="#00B83D"
             selected={paymentMethod === "cash"}
-            disabled={isCashDisabled}
+            disabled={isCashDisabled || isLimitLoading}
             onPress={() => setPaymentMethod("cash")}
           />
 
@@ -1753,6 +1837,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           {/* CARD */}
           <PaymentOptionCard
             title="Pay with Card"
+            titleImage={require("@/assets/images/payment/cards.webp")}
             description="Pay the full amount in using your card."
             total={paymentAmount}
             icon="credit-card"
@@ -1792,13 +1877,15 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               >
                 {isImmediateFinalize ? (
                   "Immediate Finalization requires card payment."
+                ) : isZeroCreditLimit ? (
+                  "Cash on delivery payment is not available right now. Please use Online Payment."
                 ) : (
                   <>
                     Cash payment is not available for orders equal or greater
                     than{" "}
                     <Text style={{ fontWeight: "700", color: "#991B1B" }}>
                       Rs.{" "}
-                      {(cashLimit || 2000).toLocaleString("en-US", {
+                      {(cashLimit ?? 2000).toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
@@ -1899,7 +1986,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           totalAmount={totalAmount}
           submitting={submitting}
           loading={isConfirming}
-          disabled={isSessionExpired || remainingSeconds <= 0}
+          disabled={isSessionExpired || remainingSeconds <= 0 || isLimitLoading}
           onConfirm={handleConfirm}
         />
       </ScrollView>
@@ -1918,6 +2005,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           (orderContext?.productTotal || 0) -
           (orderContext?.discount || 0),
         )}
+        packageTotal={orderContext?.packageTotal || 0}
+        hasPackages={hasPackageInCart}
         cartId={orderContext?.cartId}
       />
 

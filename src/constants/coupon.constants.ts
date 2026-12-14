@@ -1,11 +1,3 @@
-/**
- * Coupon Types and Theme Configurations
- * Matches design specifications:
- * - Percentage: Primary/Border #5B18AD, Background #FCFAFD
- * - Fixed Amount: Primary/Border #009D3F, Background #F5FFF8
- * - Free Delivery: Primary/Border #FF8F66, Background #FFF1E5
- */
-
 export type CouponType =
   | "Percentage"
   | "Fixed Amount"
@@ -59,6 +51,8 @@ export const getCouponTheme = (type?: string | null): CouponTheme => {
 export interface CouponItem {
   id: number;
   code: string;
+  category?: "Promos" | "Vouchers" | string;
+  applicatedTo?: "Package Only" | "Entire Value" | string | null;
   type: CouponType | string;
   percentage: number | null;
   status: string;
@@ -67,4 +61,6 @@ export interface CouponItem {
   fixDiscount: string | number | null;
   startDate: string;
   endDate: string;
+  allowCount?: number;
+  usedCount?: number;
 }

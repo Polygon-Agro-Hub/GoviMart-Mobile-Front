@@ -40,17 +40,11 @@ export const AuthPromptModal: React.FC<AuthPromptModalProps> = ({
     navigation.navigate("ChooseAuth");
   };
 
-  const handleLogin = () => {
-    onClose();
-    navigation.navigate("Login");
-  };
-
   const displayText =
     description ||
     subtitle ||
     "We're excited to have you here! To unlock the best experience, please log in or create a new account.";
 
-  // Safe bottom padding to ensure the continue button is never cut off or cramped on any phone screen
   const safeBottomPadding = Math.max(insets.bottom, 16) + 16;
 
   return (

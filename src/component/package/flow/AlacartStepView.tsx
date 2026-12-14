@@ -192,8 +192,6 @@ const AlacartStepView: React.FC<AlacartStepViewProps> = ({
                       disabled={isDisabled}
                       onToggle={() => {
                         if (!isDisabled) {
-                          // If it was previously selected and is now disabled,
-                          // remove it from selection
                           if (isSelected && isDisabled) {
                             removeAlacartItem(
                               Object.values(alacartSelection).find(

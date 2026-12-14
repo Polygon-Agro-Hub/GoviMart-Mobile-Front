@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Modal,
   BackHandler,
   RefreshControl,
 } from "react-native";
@@ -50,7 +49,6 @@ const ComplaintHistory: React.FC<ComplaintHistoryProps> = ({ navigation }) => {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [modalVisible, setModalVisible] = useState<boolean>(false);
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint>();
-
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -121,28 +119,6 @@ const ComplaintHistory: React.FC<ComplaintHistoryProps> = ({ navigation }) => {
     });
 
     return `${time} on ${formattedDate}`;
-  };
-
-  const formatReplyDate = (dateString?: string | null) => {
-    if (!dateString) return "";
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return "";
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}/${month}/${day}`;
-  };
-
-  const formatComplaintText = (text?: string | null): string => {
-    if (!text) return "";
-    return text
-      .replace(/\\r\\n/g, "\n")
-      .replace(/\\n/g, "\n")
-      .replace(/\\r/g, "\n")
-      .replace(/\r\n/g, "\n")
-      .replace(/\r/g, "\n");
   };
 
   useFocusEffect(

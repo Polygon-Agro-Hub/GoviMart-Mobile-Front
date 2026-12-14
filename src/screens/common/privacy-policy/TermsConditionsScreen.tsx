@@ -361,7 +361,6 @@ const BlockCard: React.FC<{ block: Block }> = ({ block }) => {
   );
 };
 
-/* ----------------------------- Screen ----------------------------- */
 const TermsConditionsScreen: React.FC<TermsConditionsProps> = ({
   navigation,
 }) => {

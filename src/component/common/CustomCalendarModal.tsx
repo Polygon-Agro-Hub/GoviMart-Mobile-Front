@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { View, Text, TouchableOpacity, Modal } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import {
+  DAYS_OF_WEEK,
+  MONTH_NAMES,
+  MONTH_NAMES_SHORT,
+} from "../../constants/days_month";
 
 interface CustomCalendarModalProps {
   visible: boolean;
@@ -15,9 +20,7 @@ interface CustomCalendarModalProps {
   alaCarteOnly?: boolean;
 }
 
-// ─── HELPERS ──────────────────────────────────────────────────────────────────
-const CUTOFF_HOUR = 18; 
-
+const CUTOFF_HOUR = 18;
 
 export const CALENDAR_START_DATE = new Date(2026, 11, 12, 0, 0, 0, 0);
 
@@ -51,11 +54,6 @@ export const getMinDeliveryDate = (
   return calculated;
 };
 
-/**
- * Earliest date the user can actually pick in the calendar / recurring schedule:
- * the real earliest date (getMinDeliveryDate) but never before CALENDAR_START_DATE.
- * Use getMinDeliveryDate for the "true" earliest date (1st-order badge, checkout data).
- */
 export const getSelectableMinDate = (
   buyerType?: string,
   alaCarteOnly: boolean = false
@@ -66,7 +64,6 @@ export const getSelectableMinDate = (
     : earliest;
 };
 
-// Parses "YYYY/MM/DD" or "YYYY-MM-DD" as a LOCAL date (avoids UTC day-shift bugs)
 const parseLocalDate = (dateStr: string): Date | null => {
   const match = dateStr.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (match) {
@@ -100,18 +97,12 @@ export const validateDeliveryDate = (
     : getSelectableMinDate(buyerType, alaCarteOnly);
   minDate.setHours(0, 0, 0, 0);
 
-  // Calendar start: nothing before this date can be selected
   const floor = new Date(CALENDAR_START_DATE);
   const effectiveMin = minDate < floor ? floor : minDate;
 
   if (selected < effectiveMin) {
-    const monthNames = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    const minFormatted = `${monthNames[effectiveMin.getMonth()]} ${effectiveMin.getDate()}, ${effectiveMin.getFullYear()}`;
+    const minFormatted = `${MONTH_NAMES_SHORT[effectiveMin.getMonth()]} ${effectiveMin.getDate()}, ${effectiveMin.getFullYear()}`;
 
-    // Custom min date given -> "earliest date" message
     if (minDeliveryDate) {
       return {
         isValid: false,
@@ -119,7 +110,6 @@ export const validateDeliveryDate = (
       };
     }
 
-    // Blocked only because the calendar has not opened yet (before Dec 12)
     const gapDate = getMinDeliveryDate(buyerType, alaCarteOnly);
     if (gapDate < CALENDAR_START_DATE) {
       return {
@@ -143,22 +133,6 @@ export const validateDeliveryDate = (
   return { isValid: true, error: "" };
 };
 
-const DAYS_OF_WEEK = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-const MONTH_NAMES = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
   visible,
   onClose,
@@ -171,8 +145,6 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
   buyerType,
   alaCarteOnly = false,
 }) => {
-  // Recomputed every time the modal opens so the 6 PM cutoff is always current.
-  // A custom minDate can never go below the calendar start.
   const minDate = useMemo(() => {
     const base = customMinDate
       ? new Date(customMinDate)
@@ -181,11 +153,8 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
     return base < CALENDAR_START_DATE
       ? new Date(CALENDAR_START_DATE)
       : base;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customMinDate, buyerType, alaCarteOnly, visible]);
 
-  // Max date comes only from a package expiry date (customMaxDate).
-  // No expiry date -> no limit.
   const maxDate = useMemo(() => {
     if (customMaxDate) return customMaxDate;
     return new Date(2100, 11, 31, 23, 59, 59, 999);
@@ -194,8 +163,8 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
   const shouldShowNotice =
     showPreparationNotice !== undefined ? showPreparationNotice : !customMinDate;
 
-  // Same gap the screen banner shows: required days - 1 (before 6 PM)
-  const baseGap = getRequiredDays(buyerType, alaCarteOnly, new Date(2000, 0, 1, 9)) - 1;
+  const baseGap =
+    getRequiredDays(buyerType, alaCarteOnly, new Date(2000, 0, 1, 9)) - 1;
   const gapLabel = `${baseGap} ${baseGap === 1 ? "day" : "days"}`;
   const afterCutoffLabel = `${baseGap + 1} days`;
 
@@ -208,7 +177,6 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
 
   const modalTitle = title || "Select Schedule Date";
 
-  // Default display date (selectedDate -> today if valid -> fallback)
   const getDefaultDate = useCallback(() => {
     if (selectedDate) {
       const parsed = parseLocalDate(selectedDate);
@@ -279,10 +247,8 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
     }
   };
 
-  // Calendar grid calculations
   const calendarDays = useMemo(() => {
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-    // Using noon (12:00) prevents DST midnight transition shifts on some device timezones
     const firstDayOfWeek = new Date(currentYear, currentMonth, 1, 12).getDay();
 
     const days: Array<{
@@ -349,7 +315,6 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
     return days;
   }, [currentYear, currentMonth, minDate, maxDate, internalSelectedDate]);
 
-  // Group days into rows of exactly 7 days to eliminate any flexWrap column-shifting on all devices
   const weeks = useMemo(() => {
     const rows: (typeof calendarDays)[] = [];
     for (let i = 0; i < calendarDays.length; i += 7) {
@@ -540,7 +505,7 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
             ))}
           </View>
 
-          {/* Calendar Grid (Strict 7-day rows, completely immune to flexWrap column shifts) */}
+          {/* Calendar Grid */}
           <View style={{ width: "100%" }}>
             {weeks.map((week, weekIndex) => (
               <View
@@ -590,8 +555,8 @@ const CustomCalendarModal: React.FC<CustomCalendarModalProps> = ({
                             color: item.isDisabled
                               ? "#D1D5DB"
                               : item.isSelected
-                              ? "#FFFFFF"
-                              : "#111827",
+                                ? "#FFFFFF"
+                                : "#111827",
                           }}
                         >
                           {String(item.day)}

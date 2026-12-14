@@ -23,7 +23,6 @@ import {
 } from "@/store/cartSlice";
 import { RootStackParamList } from "@/types/types";
 import BottomCart from "@/component/common/BottomCart";
-
 import CartToast from "@/component/common/CartToast";
 import ViewCartPopup from "@/component/common/ViewCartPopup";
 import AuthPromptModal from "@/component/common/AuthPromptModal";
@@ -42,13 +41,13 @@ type InfoPopup = {
   products: string[];
   loading: boolean;
   error: boolean;
-  iconLeft: number; // x of the icon's left edge (window coords)
-  iconCenterY: number; // y of the icon's center (window coords)
+  iconLeft: number;
+  iconCenterY: number;
 } | null;
 
 const ICON_SIZE = 18;
-const SIDE_MARGIN = 20; // matches the list's horizontal padding
-const ARROW_GAP = 12; // space between popup and icon for the arrow
+const SIDE_MARGIN = 20;
+const ARROW_GAP = 12;
 const ARROW_SIZE = 14;
 
 const getDeliveryCutoffDate = (endDateStr?: string | null): string | null => {
@@ -78,7 +77,6 @@ const getDeliveryCutoffDate = (endDateStr?: string | null): string | null => {
 
     if (isNaN(year) || isNaN(month) || isNaN(day)) return null;
 
-    // Delivery cutoff is [Expire Date] - 2 days
     const cutoffDate = new Date(year, month, day);
     cutoffDate.setDate(cutoffDate.getDate() - 2);
 
@@ -129,30 +127,26 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     cartPackages.reduce((sum, p) => sum + (p.quantity || 1), 0);
 
   const existingPackage = cartPackages.find((p) => p.id === packageId);
-
   const [packageType, setPackageType] = useState<string | null>(null);
   const [endDate, setEndDate] = useState<string | null>(null);
-
   const [packageItems, setPackageItems] = useState<PackageItem[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [quantity, setQuantity] = useState(
     existingPackage ? existingPackage.quantity : 1,
   );
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [authModalVisible, setAuthModalVisible] = useState(false);
-
   const [infoPopup, setInfoPopup] = useState<InfoPopup>(null);
   const [popupHeight, setPopupHeight] = useState(0);
   const [productsCache, setProductsCache] = useState<Record<number, string[]>>(
     {},
   );
   const iconRefs = useRef<Record<number, View | null>>({});
-
   const [viewCartVisible, setViewCartVisible] = useState(
     !!existingPackage || totalCartCount > 0,
   );
+  const totalPrice = price * quantity;
 
   useEffect(() => {
     if (existingPackage) {
@@ -239,6 +233,16 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     if (quantity > 1) setQuantity((prev) => prev - 1);
   };
 
+  const showCartMessage = (message: string) => {
+    setToastMessage(message);
+    setToastVisible(true);
+    setViewCartVisible(true);
+
+    setTimeout(() => {
+      setToastVisible(false);
+    }, 4000);
+  };
+
   const onAddToCart = async () => {
     if (!token) {
       setAuthModalVisible(true);
@@ -256,11 +260,9 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         endDate: endDate || null,
       }),
     );
-    if (token) {
-      cartService
-        .syncCartPackage(packageId, quantity)
-        .catch((err) => console.error("DB cart sync error:", err));
-    }
+    cartService
+      .syncCartPackage(packageId, quantity)
+      .catch((err) => console.error("DB cart sync error:", err));
     showCartMessage("Added to Cart");
   };
 
@@ -275,11 +277,9 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         quantity: quantity,
       }),
     );
-    if (token) {
-      cartService
-        .syncCartPackage(packageId, quantity)
-        .catch((err) => console.error("DB cart sync error:", err));
-    }
+    cartService
+      .syncCartPackage(packageId, quantity)
+      .catch((err) => console.error("DB cart sync error:", err));
     showCartMessage("Cart Updated");
   };
 
@@ -292,16 +292,6 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     }
     showCartMessage("Removed from Cart");
     setViewCartVisible(false);
-  };
-
-  const showCartMessage = (message: string) => {
-    setToastMessage(message);
-    setToastVisible(true);
-    setViewCartVisible(true);
-
-    setTimeout(() => {
-      setToastVisible(false);
-    }, 4000);
   };
 
   const openInfoPopup = (item: PackageItem, index: number) => {
@@ -328,7 +318,6 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         return;
       }
 
-      // Cached: open instantly
       if (productsCache[typeId]) {
         setInfoPopup({
           productTypeId: typeId,
@@ -356,8 +345,8 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         const response = await productService.getPackageItemProducts(typeId);
         const names: string[] = Array.isArray(response.data?.products)
           ? response.data.products
-              .map((p: any) => p.displayName)
-              .filter((n: any) => !!n)
+            .map((p: any) => p.displayName)
+            .filter((n: any) => !!n)
           : [];
 
         setProductsCache((prev) => ({ ...prev, [typeId]: names }));
@@ -377,21 +366,20 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     });
   };
 
-  // ---- popup geometry ----
   const popupRightEdge = infoPopup ? infoPopup.iconLeft - ARROW_GAP : 0;
   const popupWidth = Math.max(200, popupRightEdge - SIDE_MARGIN);
   const popupTop = infoPopup
     ? Math.min(
-        Math.max(40, infoPopup.iconCenterY - popupHeight / 2),
-        Math.max(40, windowHeight - popupHeight - 20),
-      )
+      Math.max(40, infoPopup.iconCenterY - popupHeight / 2),
+      Math.max(40, windowHeight - popupHeight - 20),
+    )
     : 0;
   const arrowTop = infoPopup
     ? Math.min(
-        Math.max(infoPopup.iconCenterY - popupTop, 28),
-        Math.max(28, popupHeight - 28),
-      ) -
-      ARROW_SIZE / 2
+      Math.max(infoPopup.iconCenterY - popupTop, 28),
+      Math.max(28, popupHeight - 28),
+    ) -
+    ARROW_SIZE / 2
     : 0;
 
   if (loading) {
@@ -465,21 +453,27 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
             {packageName}
           </Text>
 
-          {/* Price */}
-          <Text
+          {/* Qty (left) + total price (right) on one line */}
+          <View
             style={{
-              fontSize: 20,
-              fontWeight: "800",
-              color: "#000",
-              marginBottom: 6,
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
             }}
           >
-            Rs.{" "}
-            {price.toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </Text>
+            <Text style={{ fontSize: 18, color: "#494A65" }}>
+              Qty : {quantity}
+            </Text>
+
+            <Text style={{ fontSize: 22, fontWeight: "800", color: "#000" }}>
+              Rs.{" "}
+              {totalPrice.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </Text>
+          </View>
+
           <View
             style={{
               height: 1,
@@ -488,7 +482,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
             }}
           />
 
-          {/* Seasonal Package Section (Only for One Time packages) */}
+          {/* Seasonal Package Section */}
           {showSeasonalSection && (
             <View
               style={{
@@ -643,7 +637,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
         <Pressable style={{ flex: 1 }} onPress={() => setInfoPopup(null)}>
           {infoPopup && (
             <Pressable
-              onPress={() => {}}
+              onPress={() => { }}
               onLayout={(e) => setPopupHeight(e.nativeEvent.layout.height)}
               style={{
                 position: "absolute",

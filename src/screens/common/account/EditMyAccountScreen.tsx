@@ -22,12 +22,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store";
 import { updateUserProfileImage, updateUserProfile } from "@/store/authSlice";
-
 import { RootStackParamList } from "@/types/types";
 import { getSignUpStorageKeys } from "@/screens/common/auth/SignUpOTPScreen";
 import { DropdownField, InputField } from "@/component/common/CustomField";
-
-const defaultUserIcon = require("@/assets/images/auth/user-vector-icon.webp");
 import CustomHeader from "@/component/common/CustomHeader";
 import GlobalSearchModal from "@/component/common/GlobalSearchModal";
 import { AlertModal } from "@/component/common/AlertModal";
@@ -41,6 +38,8 @@ import {
   validatePhone,
 } from "@/utils/phoneValidation";
 import { TITLES } from "@/constants/titles";
+
+const defaultUserIcon = require("@/assets/images/auth/user-vector-icon.webp");
 
 const renderCountryItem = (
   item: any,
@@ -89,27 +88,21 @@ const capitalizeName = (text: string): string => {
 };
 
 const sanitizeFirstNameLive = (text: string): string => {
-  // Disallow ALL spaces, allow only letters, apostrophes, hyphens
   let cleaned = text.replace(/\s/g, "").replace(/[^a-zA-Z'-]/g, "");
   if (!cleaned) return "";
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 };
 
 const sanitizeLastNameLive = (text: string): string => {
-  // Allow letters, apostrophes, hyphens, and spaces
   let cleaned = text.replace(/[^a-zA-Z' -]/g, "");
-  // Prevent leading spaces
   cleaned = cleaned.replace(/^\s+/, "");
-  // Prevent multiple consecutive spaces
   cleaned = cleaned.replace(/\s{2,}/g, " ");
   if (!cleaned) return "";
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 };
 
 const sanitizeCompanyNameLive = (text: string): string => {
-  // Prevent leading spaces
   let cleaned = text.replace(/^\s+/, "");
-  // Prevent multiple consecutive spaces
   cleaned = cleaned.replace(/\s{2,}/g, " ");
   if (!cleaned) return "";
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
@@ -159,12 +152,10 @@ const validateDocNumber = (value: string, currentDocType?: string): string => {
     return "Must contain only letters and numbers";
   }
 
-  // When docType is "PASS" (Passport), the length validation should not be applied
   if (isPass) {
     return "";
   }
 
-  // When docType is "NIC", apply NIC format and length checks
   if (clean.length > 12) {
     return "NIC cannot exceed 12 characters";
   }
@@ -231,7 +222,6 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
     (state: RootState) => (state.auth.userProfile as any)?.docType,
   );
   const [buyerType, setBuyerType] = useState("");
-
   const [title, setTitle] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -264,12 +254,28 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
   const [profileImageError, setProfileImageError] = useState<string | null>(
     null,
   );
-
-  // AlertModal States
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
   const [alertType, setAlertType] = useState<"success" | "error">("error");
+  const [updating, setUpdating] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [originalMobileCode, setOriginalMobileCode] = useState("");
+  const [originalMobileNumber, setOriginalMobileNumber] = useState("");
+  const [originalAccountData, setOriginalAccountData] = useState<{
+    title: string;
+    firstName: string;
+    lastName: string;
+    mobileCode: string;
+    mobileNumber: string;
+    email: string;
+    companyName: string;
+    companyMobileCode: string;
+    companyMobile: string;
+    image: string;
+    nic?: string;
+    docType?: string;
+  } | null>(null);
 
   const showAlert = (
     title: string,
@@ -282,7 +288,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
     setAlertVisible(true);
   };
 
-  const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+  const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
   const checkImageSize = async (
     asset: ImagePicker.ImagePickerAsset,
@@ -313,24 +319,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
     return true;
   };
 
-  const [updating, setUpdating] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [originalMobileCode, setOriginalMobileCode] = useState("");
-  const [originalMobileNumber, setOriginalMobileNumber] = useState("");
-  const [originalAccountData, setOriginalAccountData] = useState<{
-    title: string;
-    firstName: string;
-    lastName: string;
-    mobileCode: string;
-    mobileNumber: string;
-    email: string;
-    companyName: string;
-    companyMobileCode: string;
-    companyMobile: string;
-    image: string;
-    nic?: string;
-    docType?: string;
-  } | null>(null);
+
 
   const isWholesale =
     (buyerType || reduxBuyerType || "").toString().trim().toLowerCase() ===
@@ -394,7 +383,6 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
               docType: (data.docType || "").trim(),
             });
           }
-          console.log("acc details fetching success: ", response.data.data);
         } catch (error) {
           console.log("error fetching acc details: ", error);
         } finally {
@@ -459,26 +447,20 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
     setTimeout(() => Alert.alert(...args), Platform.OS === "ios" ? 400 : 0);
   };
 
-  // UPDATE ACCOUNT
   const handleUpdate = async () => {
     if (updating) return;
-
-    // Validate EXACTLY what the user typed (no truncation), then send the same
-    // value with leading zeros removed. Nothing is cut down to "look" valid.
     const rawMobile = mobileNumber.trim();
     const cleanedMobile = rawMobile.replace(/^0+/, "");
     const effectiveCompanyCode = companyMobileCode || mobileCode;
     const rawCompanyMobile = companyMobile.trim();
     const cleanedCompanyMobile = rawCompanyMobile.replace(/^0+/, "");
 
-    // 1) Always close the keyboard first so it never swallows a tap
     Keyboard.dismiss();
 
-    // 2) PHONE CHECK RUNS FIRST ON EVERY CLICK – stop here if invalid
     const phoneGateErr = validatePhone(mobileCode, rawMobile);
     if (phoneGateErr) {
       setMobileNumberError(phoneGateErr);
-      scrollToTop(); // make sure the error is visible
+      scrollToTop();
       return;
     }
 
@@ -522,7 +504,6 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
       hasError = true;
     }
 
-    // Personal mobile (retail + wholesale) – country specific
     const mobileErr = validatePhone(mobileCode, rawMobile);
     if (mobileErr) {
       setMobileNumberError(mobileErr);
@@ -556,7 +537,6 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
       }
     }
 
-    // Company name & number (wholesale only, required) – country specific
     if (isWholesale) {
       if (!companyName.trim()) {
         setCompanyNameError("Company name is required");
@@ -590,25 +570,24 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
         lastName.trim() === originalAccountData.lastName &&
         mobileCode.trim() === originalAccountData.mobileCode &&
         cleanedMobile ===
-          cleanPhoneInput(
-            originalAccountData.mobileNumber,
-            originalAccountData.mobileCode,
-          ) &&
+        cleanPhoneInput(
+          originalAccountData.mobileNumber,
+          originalAccountData.mobileCode,
+        ) &&
         email.trim().toLowerCase() ===
-          originalAccountData.email.toLowerCase() &&
+        originalAccountData.email.toLowerCase() &&
         cleanedNic === (originalAccountData.nic || "").trim().toUpperCase() &&
         (!isWholesale ||
           (companyName.trim() === originalAccountData.companyName &&
             (companyMobileCode || mobileCode).trim() ===
-              originalAccountData.companyMobileCode &&
+            originalAccountData.companyMobileCode &&
             cleanedCompanyMobile ===
-              cleanPhoneInput(
-                originalAccountData.companyMobile,
-                originalAccountData.companyMobileCode,
-              )));
+            cleanPhoneInput(
+              originalAccountData.companyMobile,
+              originalAccountData.companyMobileCode,
+            )));
 
       if (isUnchanged) {
-        // Popup is not open yet here, so a normal Alert is fine
         Alert.alert(
           "No Changes Detected",
           "You haven't made any changes to your account details to update.",
@@ -652,11 +631,10 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
 
       const phoneChanged =
         cleanedMobile !==
-          cleanPhoneInput(originalMobileNumber, originalMobileCode) ||
+        cleanPhoneInput(originalMobileNumber, originalMobileCode) ||
         mobileCode !== originalMobileCode;
 
       if (phoneChanged) {
-        // Last-line guard: never request an OTP for an invalid number
         const guardErr = validatePhone(mobileCode, rawMobile);
         if (guardErr) {
           setMobileNumberError(guardErr);
@@ -743,8 +721,8 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
               const raw = await AsyncStorage.getItem(key);
               const existing = raw
                 ? JSON.parse(raw).filter(
-                    (ts: number) => now - ts < RATE_LIMIT_WINDOW_MS,
-                  )
+                  (ts: number) => now - ts < RATE_LIMIT_WINDOW_MS,
+                )
                 : [];
               const updated = [...existing, now];
               await AsyncStorage.setItem(key, JSON.stringify(updated));
@@ -865,7 +843,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
           delayedAlert(
             "Success",
             response.data.message ||
-              "Your account information has been updated.",
+            "Your account information has been updated.",
             [
               {
                 text: "OK",
@@ -1108,8 +1086,8 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
             elevation: 8,
             borderWidth: 1,
             borderColor: "#EEEEEE",
-            justifyContent:"center",
-            alignItems:"center"
+            justifyContent: "center",
+            alignItems: "center"
           }}
         >
           <TouchableOpacity
@@ -1316,7 +1294,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
                     setOpen={() => { if (!isWholesale) setTitleModalOpen(true); }}
                     disabled={isWholesale}
                     options={[]}
-                    onSelect={() => {}}
+                    onSelect={() => { }}
                     icon="user"
                     error={titleError}
                     showArrow={!isWholesale}
@@ -1403,7 +1381,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
                     setOpen={() => { if (!isWholesale) setIsPhoneCodeModalOpen(true); }}
                     disabled={isWholesale}
                     options={[]}
-                    onSelect={() => {}}
+                    onSelect={() => { }}
                     icon="flag"
                     circleSize={30}
                     iconSize={14}
@@ -1569,7 +1547,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
                         setOpen={() => { if (!isWholesale) setIsCompanyPhoneCodeModalOpen(true); }}
                         disabled={isWholesale}
                         options={[]}
-                        onSelect={() => {}}
+                        onSelect={() => { }}
                         icon="flag"
                         circleSize={30}
                         iconSize={14}
@@ -1682,7 +1660,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
         transparent
         animationType="fade"
         statusBarTranslucent
-        onRequestClose={() => {}} // block Android back button while updating
+        onRequestClose={() => { }}
       >
         <View
           style={{
@@ -1731,7 +1709,6 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
           if (items.length > 0) {
             const code = items[0];
             setMobileCode(code);
-            // trim to the new country's max length and clear stale error
             setMobileNumber((prev) => prev.slice(0, getPhoneMaxLength(code)));
             setMobileNumberError("");
             if (codeError) setCodeError("");
@@ -1979,7 +1956,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
       <Modal
         visible={showCameraPermission}
         animationType="slide"
-        onRequestClose={() => {}}
+        onRequestClose={() => { }}
       >
         <CameraAccess
           onRequestPermission={ImagePicker.requestCameraPermissionsAsync}

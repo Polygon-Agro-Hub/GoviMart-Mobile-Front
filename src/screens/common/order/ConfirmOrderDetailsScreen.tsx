@@ -5,7 +5,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  Alert,
 } from "react-native";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
@@ -61,19 +60,11 @@ interface CartItem {
   price: number;
   image: string;
   oldPrice?: number;
-  /** Today's effective price for this ala carte item (from marketplaceitems) */
   todayPrice?: number;
-  /** Today's normal (undiscounted) price for this line (from marketplaceitems) */
   todayNormalPrice?: number;
   rawDiscount?: number;
 }
 
-// Fixed service fee for orderApp = "Dash" AND isPackage = 0
-// (must match DASH_SERVICE_FEE on the server). Added on top of the delivery fee.
-const DASH_SERVICE_FEE = 180;
-
-// ─── SCHEDULE HELPERS ────────────────────────────────────────────────────────
-// Used for ALL orders (delivery + pickup). The time comes from the order data.
 const MONTHS = [
   "Jan",
   "Feb",
@@ -89,8 +80,6 @@ const MONTHS = [
   "Dec",
 ];
 
-// "2026-10-24" or "2026-10-24 05:30:00" -> "Oct 24, 2026"
-// Reads the date digits literally, so a timezone can never shift the day.
 const formatScheduleDate = (raw: any): string | null => {
   if (!raw) return null;
   const str = raw instanceof Date ? raw.toISOString() : String(raw);
@@ -99,7 +88,6 @@ const formatScheduleDate = (raw: any): string | null => {
   return `${MONTHS[parseInt(m[2], 10) - 1]} ${parseInt(m[3], 10)}, ${m[1]}`;
 };
 
-// "21:30:00" -> "09:30 PM"; "09:30 PM" / "09:00 AM - 12:00 PM" -> unchanged
 const formatScheduleTime = (raw: any): string | null => {
   if (!raw) return null;
   const str = String(raw).trim();
@@ -109,15 +97,13 @@ const formatScheduleTime = (raw: any): string | null => {
   const h = parseInt(m[1], 10);
   const min = parseInt(m[2], 10);
   const hh = h % 12 || 12;
-  return `${String(hh).padStart(2, "0")}:${String(min).padStart(2, "0")} ${
-    h >= 12 ? "PM" : "AM"
-  }`;
+  return `${String(hh).padStart(2, "0")}:${String(min).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"
+    }`;
 };
 
 const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
   const orderId = route.params?.orderId;
   const userProfile = useSelector((state: RootState) => state.auth?.userProfile);
-
   const [order, setOrder] = useState<any>(null);
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
 
@@ -143,14 +129,8 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [packageModalVisible, setPackageModalVisible] = useState(false);
-  const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
-  const [submitting, setSubmitting] = useState<"confirm" | "cancel" | null>(
-    null,
-  );
   const packagesCount = packages.reduce((sum, p) => sum + (p.quantity || 1), 0);
-  // ─── SHARED TOTALS (same formula as OrderConfirmation screen) ──────────────
-  // Everything is calculated from today's marketplace prices.
-  // The stored order.fullTotal / order.discount are only fallbacks.
+
   const computeTotals = () => {
     const isPickup =
       (
@@ -172,20 +152,17 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
       0,
     );
 
-    // gross = current normal price (only current values!)
     const itemsGross = cartItems.reduce(
       (a, i) => a + (i.todayNormalPrice ?? i.todayPrice ?? i.price),
       0,
     );
-    // net = current effective price
+
     const itemsNet = cartItems.reduce(
       (a, i) => a + (i.todayPrice ?? i.price),
       0,
     );
     const hasLivePrices = cartItems.some((i) => i.todayPrice != null);
 
-    // Current discount from active marketplace promotions only:
-    // If today normalPrice == discountedPrice (e.g. 300 == 300), discount is 0!
     const productDiscount = hasLivePrices
       ? Math.max(0, itemsGross - itemsNet)
       : parseFloat(order?.discount || 0) || 0;
@@ -199,55 +176,50 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
       isPickup || isFreeDeliveryCoupon
         ? 0
         : parseFloat(
-            order?.curDlvrCharge ||
-              order?.delivaryCharge ||
-              order?.deliveryCharge ||
-              0,
-          ) || 0;
+          order?.curDlvrCharge ||
+          order?.delivaryCharge ||
+          order?.deliveryCharge ||
+          0,
+        ) || 0;
 
-    // DASH SERVICE FEE (same rule as the OrderConfirmation screen):
-// applies when orderApp = "Dash" AND isPackage = 0.
-// Amount = stored fullTotal - stored delivery charge - stored additional items total.
-// It can be 180 or 0 depending on the order, so it is never hardcoded.
-const isPackageValue = order?.isPackage;
-const isZeroPackage =
-  isPackageValue != null && String(isPackageValue).trim() !== ""
-    ? Number(isPackageValue) === 0
-    : packagesTotal === 0;
-const isDashServiceFee =
-  String(order?.orderApp || order?.appName || "")
-    .trim()
-    .toLowerCase() === "dash" && isZeroPackage;
+    const isPackageValue = order?.isPackage;
+    const isZeroPackage =
+      isPackageValue != null && String(isPackageValue).trim() !== ""
+        ? Number(isPackageValue) === 0
+        : packagesTotal === 0;
+    const isDashServiceFee =
+      String(order?.orderApp || order?.appName || "")
+        .trim()
+        .toLowerCase() === "dash" && isZeroPackage;
 
-const storedFullTotal =
-  parseFloat(order?.fullTotal ?? order?.fulltotal ?? order?.total ?? 0) || 0;
+    const storedFullTotal =
+      parseFloat(order?.fullTotal ?? order?.fulltotal ?? order?.total ?? 0) || 0;
 
-// Raw delivery charge (not zeroed for pickup / free coupon), like OrderConfirmation
-const rawDeliveryCharge =
-  parseFloat(
-    order?.curDlvrCharge != null && order?.curDlvrCharge !== ""
-      ? order.curDlvrCharge
-      : order?.delivaryCharge ?? order?.deliveryCharge ?? 0,
-  ) || 0;
+    const rawDeliveryCharge =
+      parseFloat(
+        order?.curDlvrCharge != null && order?.curDlvrCharge !== ""
+          ? order.curDlvrCharge
+          : order?.delivaryCharge ?? order?.deliveryCharge ?? 0,
+      ) || 0;
 
-// Stored additional items total (order-time prices, not today's prices)
-const storedItemsTotal = cartItems.reduce((a, i) => a + (i.price || 0), 0);
 
-const serviceFee = isDashServiceFee
-  ? Math.max(0, storedFullTotal - rawDeliveryCharge - storedItemsTotal)
-  : 0;
+    const storedItemsTotal = cartItems.reduce((a, i) => a + (i.price || 0), 0);
+
+    const serviceFee = isDashServiceFee
+      ? Math.max(0, storedFullTotal - rawDeliveryCharge - storedItemsTotal)
+      : 0;
 
     const hasData = packages.length > 0 || cartItems.length > 0;
     const total = hasData
       ? Math.max(
-          0,
-          packagesTotal +
-            itemsGross -
-            productDiscount -
-            couponDiscount +
-            deliveryFee +
-            serviceFee,
-        )
+        0,
+        packagesTotal +
+        itemsGross -
+        productDiscount -
+        couponDiscount +
+        deliveryFee +
+        serviceFee,
+      )
       : parseFloat(order?.fulltotal || order?.fullTotal || 0) || 0;
 
     return {
@@ -259,19 +231,18 @@ const serviceFee = isDashServiceFee
       couponDiscount,
       deliveryFee,
       serviceFee,
-      isDashServiceFee, 
+      isDashServiceFee,
       total,
       hasData,
     };
   };
 
-  // ─── SCHEDULE DATE + TIME (all orders) ─────────────────────────────────────
   const scheduleDateRaw = order?.sheduleDate || order?.scheduleDate;
 
   const scheduleDateLabel = formatScheduleDate(scheduleDateRaw) ?? "N/A";
   const scheduleTimeLabel =
     formatScheduleTime(order?.sheduleTime || order?.scheduleTime) ??
-    formatScheduleTime(scheduleDateRaw) ?? // fallback if the time is inside the date
+    formatScheduleTime(scheduleDateRaw) ??
     "N/A";
 
   const formatAmount = (amount: number | string) => {
@@ -279,20 +250,18 @@ const serviceFee = isDashServiceFee
       typeof amount === "number"
         ? amount
         : parseFloat(
-            String(amount || "")
-              .replace(/Rs\.?/gi, "")
-              .replace(/LKR/gi, "")
-              .replace(/,/g, "")
-              .trim(),
-          ) || 0;
+          String(amount || "")
+            .replace(/Rs\.?/gi, "")
+            .replace(/LKR/gi, "")
+            .replace(/,/g, "")
+            .trim(),
+        ) || 0;
     return n.toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
   };
 
-  // Parses a price-ish value (number, "Rs. 1,200.00", null) into a plain
-  // number, or null if there's nothing there.
   const parsePriceValue = (value: unknown): number | null => {
     if (value == null || value === "") return null;
     if (typeof value === "number") return value;
@@ -377,11 +346,11 @@ const serviceFee = isDashServiceFee
                 : typeof p.productPrice === "number"
                   ? p.productPrice
                   : parseFloat(
-                      String(p.productPrice || "")
-                        .replace(/Rs\.?/i, "")
-                        .replace(/,/g, "")
-                        .trim(),
-                    ) || 0;
+                    String(p.productPrice || "")
+                      .replace(/Rs\.?/i, "")
+                      .replace(/,/g, "")
+                      .trim(),
+                  ) || 0;
             const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
 
             if (packageMap.has(key)) {
@@ -423,7 +392,7 @@ const serviceFee = isDashServiceFee
             (item: any, idx: number) => {
               const priceNum = parsePriceValue(item.price) ?? 0;
 
-              // The "original" (pre-discount) price stored on the order line.
+
               const originalPriceNum =
                 parsePriceValue(item.normalPrice) ??
                 parsePriceValue(item.originalPrice) ??
@@ -436,15 +405,14 @@ const serviceFee = isDashServiceFee
 
               const qty = parseFloat(item.qty) || 1;
 
-              // ── Today's live marketplace price (marketplaceitems table) ──
-              // marketNormalPrice is per-kg; multiply by qty in kg.
+
               const qtyInKg =
                 String(item.unit || "kg").toLowerCase() === "g"
                   ? qty / 1000
                   : qty;
               const mktNormal = parsePriceValue(item.marketNormalPrice);
               const mktDiscounted = parsePriceValue(item.marketDiscountedPrice);
-              // Effective today's price: discounted if available, else normal
+
               const todayPriceRaw =
                 mktDiscounted != null && mktDiscounted > 0
                   ? mktDiscounted * qtyInKg
@@ -454,7 +422,7 @@ const serviceFee = isDashServiceFee
               const todayNormalRaw =
                 mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
 
-              // ONLY CURRENT MARKETPLACE VALUES ARE USED (never compare with previous order prices):
+
               const currentNormal = todayNormalRaw ?? priceNum;
               const currentNet = todayPriceRaw ?? priceNum;
               const hasCurrentPromo =
@@ -467,7 +435,7 @@ const serviceFee = isDashServiceFee
                 name: item.displayName || "Unknown Item",
                 quantity: `${qty} ${item.unit || "units"}`,
                 price: priceNum,
-                // Do not show oldPrice from previous order when live marketplace price exists
+
                 oldPrice:
                   todayPriceRaw == null && hasDiscount
                     ? originalPriceNum!
@@ -522,7 +490,7 @@ const serviceFee = isDashServiceFee
     const returnReasonText =
       order?.returnNote || order?.returnReason || "Customer didn't answer.";
 
-    // --- PICKUP DELIVERY METHOD FLOW ---
+
     if (isPickup) {
       const PICKUP_STAGES = [
         "Ordered",
@@ -553,7 +521,6 @@ const serviceFee = isDashServiceFee
           order?.returnReason ||
           "Customer did not picked up the order during the day.";
 
-        // Scheduled pickup date + time from the order itself
         const pickupReturnTime =
           scheduleDateLabel !== "N/A"
             ? `${scheduleDateLabel}, ${scheduleTimeLabel}`
@@ -599,13 +566,13 @@ const serviceFee = isDashServiceFee
           },
           ...(isConfirmed
             ? [
-                {
-                  title: "Processing",
-                  date: processingTime,
-                  icon: "box-open",
-                  active: true,
-                },
-              ]
+              {
+                title: "Processing",
+                date: processingTime,
+                icon: "box-open",
+                active: true,
+              },
+            ]
             : []),
           {
             title: "Cancelled",
@@ -644,9 +611,6 @@ const serviceFee = isDashServiceFee
       ];
     }
 
-    // --- DELIVERY FLOW ---
-
-    // If order had any hold history or is on hold, construct a dynamic timeline
     const holdHistory: Array<{
       holdTime?: string | Date | null;
       restartedTime?: string | Date | null;
@@ -672,37 +636,37 @@ const serviceFee = isDashServiceFee
         active: boolean;
         description?: string;
       }> = [
-        {
-          title: "Ordered",
-          date: orderTime || "Just now",
-          icon: "cart-shopping",
-          active: true,
-        },
-        {
-          title: "Processing",
-          date: processingTime,
-          icon: "box-open",
-          active: true,
-        },
-        {
-          title: "Out For Delivery",
-          date: outTime || updateTime,
-          icon: "dolly",
-          active: true,
-        },
-        {
-          title: "Collected",
-          date: collectedTime || updateTime,
-          icon: "truck",
-          active: true,
-        },
-        {
-          title: "On the way",
-          date: onTheWayTime || updateTime,
-          icon: "truck-fast",
-          active: true,
-        },
-      ];
+          {
+            title: "Ordered",
+            date: orderTime || "Just now",
+            icon: "cart-shopping",
+            active: true,
+          },
+          {
+            title: "Processing",
+            date: processingTime,
+            icon: "box-open",
+            active: true,
+          },
+          {
+            title: "Out For Delivery",
+            date: outTime || updateTime,
+            icon: "dolly",
+            active: true,
+          },
+          {
+            title: "Collected",
+            date: collectedTime || updateTime,
+            icon: "truck",
+            active: true,
+          },
+          {
+            title: "On the way",
+            date: onTheWayTime || updateTime,
+            icon: "truck-fast",
+            active: true,
+          },
+        ];
 
       // Add each hold event (and restarted "On the way" step)
       holdHistory.forEach((hld) => {
@@ -836,13 +800,13 @@ const serviceFee = isDashServiceFee
         },
         ...(isConfirmed
           ? [
-              {
-                title: "Processing",
-                date: processingTime,
-                icon: "box-open",
-                active: true,
-              },
-            ]
+            {
+              title: "Processing",
+              date: processingTime,
+              icon: "box-open",
+              active: true,
+            },
+          ]
           : []),
         {
           title: "Cancelled",
@@ -1523,13 +1487,6 @@ const serviceFee = isDashServiceFee
           const isOrderReturned =
             status === "Return" || status === "Return Received";
 
-          // ─── CARD PAYMENT BREAKDOWN ───────────────────────────────────────
-          // "Paid with Card" = money REALLY received by card.
-          // "Pay with Card"  = card amount still to be paid, e.g. a product
-          //                    price increased on an order that was already
-          //                    fully paid by credit. isPaid can be 1 only
-          //                    because credit covered the old total, so it
-          //                    must never make the extra amount "paid".
           const cardPaidAmount = isOrderReturned
             ? isCardOrder
               ? Math.max(0, orderFullTotal - creditPaid)
@@ -1538,7 +1495,7 @@ const serviceFee = isDashServiceFee
               ? moneyPaid > 0
                 ? moneyPaid
                 : isCardOrder && creditPaid === 0
-                  ? orderFullTotal // legacy: card order marked paid, no split stored
+                  ? orderFullTotal
                   : 0
               : 0;
 
@@ -1546,8 +1503,7 @@ const serviceFee = isDashServiceFee
             ? 0
             : Math.max(0, orderFullTotal - creditPaid - cardPaidAmount);
 
-          // Card rows apply to card orders and to credit-paid orders whose
-          // extra amount has to be paid by card (never cash orders).
+
           const showCardRows =
             !isCashOrder && (isCardOrder || isCreditOrder || creditPaid > 0);
 
@@ -1555,9 +1511,9 @@ const serviceFee = isDashServiceFee
           const handlingFee = parseFloat(order?.returnHandlingFee || 350);
           const deliveryFeeDeduction = parseFloat(
             order?.curDlvrCharge ||
-              order?.delivaryCharge ||
-              order?.deliveryCharge ||
-              300,
+            order?.delivaryCharge ||
+            order?.deliveryCharge ||
+            300,
           );
           const restoredCredit =
             totalPaidByCustomer > 0
@@ -1817,7 +1773,7 @@ const serviceFee = isDashServiceFee
                 </View>
               )}
 
-              {/* ORDER SUMMARY DUE TO RETURN */}
+
               {isOrderReturned && (
                 <View
                   style={{
@@ -1909,7 +1865,6 @@ const serviceFee = isDashServiceFee
         })()}
       </ScrollView>
 
-      {/* PACKAGE DETAILS MODAL */}
       <PackageModal
         visible={packageModalVisible}
         onVisible={setPackageModalVisible}

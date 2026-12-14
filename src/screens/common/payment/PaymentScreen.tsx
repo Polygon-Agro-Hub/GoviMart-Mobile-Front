@@ -7,7 +7,7 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
-import { Ionicons, FontAwesome6, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RouteProp, useFocusEffect } from "@react-navigation/native";
 import { useDispatch, useSelector } from "react-redux";
@@ -424,7 +424,6 @@ const PaymentScreen: React.FC<Props> = ({ navigation, route }) => {
           }
         }
 
-        // Update order in backend: isPaid = 1, amount = fullTotal, moneyPaid = fullTotal, isConfirmed = 1
         try {
           await orderService.payReminderOrder({
             orderId: orderIdParam,

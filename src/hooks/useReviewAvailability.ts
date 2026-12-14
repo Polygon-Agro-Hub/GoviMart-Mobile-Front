@@ -44,7 +44,6 @@ export const useReviewAvailability = ({
     Record<string, boolean>
   >({});
 
-  // Helper: check if any packages or ala carte items in the current review are still enabled in marketplaceitems/marketplacepackages
   const checkAllAvailability = useCallback(async () => {
     try {
       const packageIds = packagesMeta
@@ -99,21 +98,12 @@ export const useReviewAvailability = ({
     }
   }, [packagesMeta, alacartSelection]);
 
-  // Re-check availability whenever packagesMeta or alacartSelection changes
   useEffect(() => {
     checkAllAvailability();
   }, [checkAllAvailability]);
 
-  // Real-time Ala Carte Products & Package Availability update via Socket.IO
   useEffect(() => {
-    const unsubscribe = socketService.onCatalogUpdate((data) => {
-      console.log(
-        "📦 [ReviewPackageScreen] Real-time catalog update received via Socket.IO:",
-        data,
-      );
-      // Re-fetch the currently selected ala carte category (don't reset category).
-      // Keep ALL products (including newly-disabled ones) so AlacartProductCard
-      // can show them as red "No longer available" instead of silently vanishing.
+    const unsubscribe = socketService.onCatalogUpdate((data) => {      
       if (mode === "flow" && currentStep.type === "alacart") {
         productService
           .getProductsByCategory(selectedAlaCartCategory)
@@ -131,7 +121,6 @@ export const useReviewAvailability = ({
           })
           .catch(() => { });
       }
-      // Re-check both packages and ala carte items availability in real time via socket
       checkAllAvailability();
     });
     return () => {
@@ -139,20 +128,14 @@ export const useReviewAvailability = ({
     };
   }, [mode, currentStep, selectedAlaCartCategory, checkAllAvailability, setAlaCartProducts]);
 
-  // Check package & product availability whenever the user enters the confirm step
+
   useEffect(() => {
     if (mode === "flow" && currentStep.type === "confirm") {
       checkAllAvailability();
     }
   }, [mode, currentStep, checkAllAvailability]);
 
-  // When alaCartProducts updates (initial load or socket catalog update),
-  // collect any product IDs marked as disabled (isEnable === 0 / false).
-  // These IDs are used to render "No longer available" red cards in BOTH:
-  //   • the ala carte selection grid (step: alacart)
-  //   • the ala carte items list     (step: confirm)
-  // Items are NOT auto-removed from alacartSelection so the user can see
-  // what became unavailable and decide to delete manually via the trash icon.
+
   useEffect(() => {
     if (alaCartProducts.length === 0) return;
     const newDisabledIds = new Set(
@@ -161,10 +144,7 @@ export const useReviewAvailability = ({
         .map((p) => String(p.id)),
     );
     setDisabledAlacartProductIds((prev) => {
-      // Merge: once a product is marked disabled it stays disabled
-      // until a fresh category load clears/replaces the set.
       const merged = new Set([...prev, ...newDisabledIds]);
-      // If the product appears again as enabled, remove it from disabled set.
       alaCartProducts.forEach((p) => {
         if (
           p.isEnable === 1 ||
@@ -201,7 +181,6 @@ export const useReviewAvailability = ({
                 unreadReminderDays: slotData.unreadReminderDays,
               }),
             );
-            // Keep reminder count in sync (drives the schedule date shift)
             const rc = Number(slotData.reminderCount);
             if (Number.isFinite(rc) && rc > 0) setReminderCount(rc);
           }

@@ -1,5 +1,8 @@
 import { ReviewProduct, OriginalAlacartEntry } from "@/types/types";
-import { AlacartSelectedProduct } from "@/store/packageReviewSlice";
+import { AlacartSelectedProduct, PackageMeta } from "@/store/packageReviewSlice";
+
+export const getOverviewPackagePrice = (pkg: PackageMeta): number =>
+  pkg.packageFee ?? pkg.unitPrice + pkg.serviceFee + pkg.packingFee;
 
 export const formatPrice = (value: number | string) =>
   (Number(value) || 0).toLocaleString("en-US", {
