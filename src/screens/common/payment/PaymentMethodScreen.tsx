@@ -193,6 +193,30 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     setIsConfirming(false);
   }, [stopSessionCountdown]);
 
+  const navigateToOrigin = useCallback(() => {
+    if (isSubscription) {
+      const subPkg = orderContext?.packages?.[0];
+      if (subPkg?.id) {
+        navigation.navigate("ViewPackage", {
+          packageId: subPkg.id,
+          packageName: subPkg.name || "Package",
+          image: subPkg.image || "",
+          price: Number(subPkg.price) || 0,
+          packageType: subPkg.packageType || "Recurring",
+          endDate: subPkg.endDate || undefined,
+        });
+        return;
+      }
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+        return;
+      }
+      navigation.navigate("Home");
+      return;
+    }
+    navigation.navigate("MyCart");
+  }, [isSubscription, orderContext, navigation]);
+
   const handleSessionExpiry = useCallback(() => {
     if (
       isOrderFinalizedRef.current ||
@@ -217,18 +241,18 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
     Alert.alert(
       "Session Expired",
-      "Your payment session has expired. You are being redirected to your cart.",
+      isSubscription
+        ? "Your payment session has expired. You are being redirected back to the package."
+        : "Your payment session has expired. You are being redirected to your cart.",
       [
         {
           text: "OK",
-          onPress: () => {
-            navigation.navigate("MyCart");
-          },
+          onPress: navigateToOrigin,
         },
       ],
       { cancelable: false },
     );
-  }, [navigation, clearSessionTimers]);
+  }, [clearSessionTimers, isSubscription, navigateToOrigin]);
 
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
   const [selectedCardOption, setSelectedCardOption] = useState<
@@ -1554,8 +1578,9 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                   fontWeight: "400",
                 }}
               >
-                This page will close in 5 minutes and you will be redirected to
-                the cart.
+                {isSubscription
+                  ? "This page will close in 5 minutes and your checkout session will expire."
+                  : "This page will close in 5 minutes and you will be redirected to the cart."}
               </Text>
             </View>
           </View>
@@ -2050,7 +2075,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         onClose={() => setUnavailableModalVisible(false)}
         onViewCart={() => {
           setUnavailableModalVisible(false);
-          navigation.navigate("MyCart");
+          navigateToOrigin();
         }}
       />
 
@@ -2065,7 +2090,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           setBackConfirmVisible(false);
           isNavigatingAwayRef.current = true;
           clearSessionTimers();
-          navigation.navigate("MyCart");
+          navigateToOrigin();
         }}
         onCancel={() => {
           setBackConfirmVisible(false);
