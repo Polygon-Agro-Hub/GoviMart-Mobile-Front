@@ -74,6 +74,8 @@ import ChangeProductQuantity from "@/screens/retail/products/SetQuantityProductS
 import ReplaceProduct from "@/screens/retail/products/ReplaceProductScreen";
 import ExcludeListAdd from "@/screens/retail/exclude-items/ExcludeListAddScreen";
 import ExcludeListSummery from "@/screens/retail/exclude-items/ExcludeListSummeryScreen";
+import PauseOrders from "@/screens/common/order/PauseOrders";
+import CancelSubscription from "@/screens/common/order/CancelSubscription";
 
 const Stack = createStackNavigator<RootStackParamList>();
 
@@ -244,6 +246,8 @@ export const RETAIL_STACK_SCREENS: StackRouteConfig[] = [
   { name: "PackageConfirmation", component: PackageConfirmation, allowedRoles: [ROLES.RETAIL] },
   { name: "ExcludeListAdd", component: ExcludeListAdd, allowedRoles: [ROLES.RETAIL] },
   { name: "ExcludeListSummery", component: ExcludeListSummery, allowedRoles: [ROLES.RETAIL] },
+  { name: "PauseOrders", component: PauseOrders, allowedRoles: [ROLES.RETAIL] },
+  { name: "CancelSubscription", component: CancelSubscription, allowedRoles: [ROLES.RETAIL] },
 ];
 
 // ============================================================================

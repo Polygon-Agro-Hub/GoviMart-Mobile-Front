@@ -162,6 +162,8 @@ export type RootStackParamList = {
   SaveCardInfo: undefined;
   Developer: undefined;
   Notification: undefined;
+  PauseOrders:undefined;
+  CancelSubscription:undefined;
   CheckoutScreen: { orderContext: OrderContext };
   ScheduleOrder: { orderContext: OrderContext };
   PaymentMethod: {
