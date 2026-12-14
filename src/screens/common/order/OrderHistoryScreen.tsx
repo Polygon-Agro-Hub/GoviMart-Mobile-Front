@@ -95,6 +95,14 @@ const parseNumericPrice = (value: unknown): number | null => {
   return Number.isNaN(parsed) ? null : parsed;
 };
 
+const formatAmount = (amount: number | string) => {
+  const num = parseNumericPrice(amount) ?? 0;
+  return num.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+};
+
 /* ----------------------------- Small components ---------------------------- */
 
 const OrderTypeToggle = ({
@@ -558,23 +566,6 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
       return () => subscription.remove();
     }, [handleBackPress]),
   );
-
-  const formatAmount = (amount: number | string) => {
-    const num =
-      typeof amount === "number"
-        ? amount
-        : parseFloat(
-            String(amount || "")
-              .replace(/Rs\.?/gi, "")
-              .replace(/LKR/gi, "")
-              .replace(/,/g, "")
-              .trim(),
-          ) || 0;
-    return num.toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  };
 
   const isFutureDate = (dateStr: string) => {
     const today = new Date();
