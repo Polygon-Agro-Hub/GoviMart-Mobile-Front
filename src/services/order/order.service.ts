@@ -8,6 +8,11 @@ class OrderService {
         return apiClient.get(ENDPOINTS.ORDER.GET_ORDER_HISTORY, { headers });
     }
 
+    async getRecurringOrderDetails(parentOrderId: string) {
+        const headers = await getAuthHeader();
+        return apiClient.get(ENDPOINTS.ORDER.GET_RECURRING_ORDER_DETAILS.replace(":parentOrderId", parentOrderId), { headers });
+    }
+
     async getScheduleOrders(sheduleDate?: string) {
         const headers = await getAuthHeader();
         const url = sheduleDate

@@ -39,11 +39,19 @@ interface Order {
   total: number;
   rawOrderDate?: string;
   rawScheduleDate?: string;
-  // used to split one-time vs recurring
+  // from orders + ordersubcriptions (see getRetailOrderHistoryDao)
+  ordType?: string;
+  validityPeriod?: number | null;
   scheduleType: string;
-  groupKey: string;
+  subscriptionType: "One Time" | "Recurring" | "Package";
+  groupKey: string; // parentOrderId
   deliveryType: string;
-  scheduleDay: string;
+  groupStatus: string; // ordersubcriptions.grpStatus
+  plan: string; // "4 Weeks" | "12 Months"
+  ordersUntil?: string;
+  selectedDays: string[];
+  packageName: string;
+  packagePrice: number | null;
 }
 
 interface RecurringOrder {
@@ -64,9 +72,36 @@ const filterOptions = [
   { label: "Scheduled Date", value: "Scheduled Date" },
 ];
 
-// scheduleType === "One Time" (case / spacing tolerant) => one-time order
-const isOneTime = (o: Order) =>
-  o.scheduleType.toLowerCase().replace(/[\s_-]/g, "") === "onetime";
+// API sends subscriptionType: "One Time" | "Recurring" | "Package"
+const isOneTime = (o: Order) => {
+  if (o.subscriptionType && o.subscriptionType !== "One Time") return false;
+  const ot = String(o.ordType || "").trim().toLowerCase();
+  if (ot === "subcription" || ot === "subscription") return false;
+  const st = String(o.scheduleType || "").trim().toLowerCase();
+  if (st && st !== "one time" && st !== "one time order") return false;
+  return true;
+};
+
+const parseNumericPrice = (value: unknown): number | null => {
+  if (value == null || value === "") return null;
+  if (typeof value === "number") return Number.isNaN(value) ? null : value;
+  const parsed = parseFloat(
+    String(value)
+      .replace(/Rs\.?/gi, "")
+      .replace(/LKR/gi, "")
+      .replace(/,/g, "")
+      .trim(),
+  );
+  return Number.isNaN(parsed) ? null : parsed;
+};
+
+const formatAmount = (amount: number | string) => {
+  const num = parseNumericPrice(amount) ?? 0;
+  return num.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+};
 
 /* ----------------------------- Small components ---------------------------- */
 
@@ -135,6 +170,12 @@ const getRecurringStatusStyle = (status: string) => {
   }
   if (s === "active") {
     return { bg: "#DCFCE7", text: "#15803D", dot: "#22C55E" };
+  }
+  if (s === "paused") {
+    return { bg: "#FEF3C7", text: "#B45309", dot: "#F59E0B" };
+  }
+  if (s === "cancelled" || s === "canceled") {
+    return { bg: "#FEE2E2", text: "#B91C1C", dot: "#EF4444" };
   }
   return { bg: "#F1F1F5", text: "#333333", dot: "#747990" };
 };
@@ -331,52 +372,56 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
   const oneTimeOrders = useMemo(() => orders.filter(isOneTime), [orders]);
 
   const recurringOrders: RecurringOrder[] = useMemo(() => {
-  const groups = new Map<string, Order[]>();
-  orders
-    .filter((o) => !isOneTime(o))
-    .forEach((o) => {
-      const list = groups.get(o.groupKey) || [];
-      list.push(o);
-      groups.set(o.groupKey, list);
+    const groups = new Map<string, Order[]>();
+    orders
+      .filter((o) => !isOneTime(o))
+      .forEach((o) => {
+        const list = groups.get(o.groupKey) || [];
+        list.push(o);
+        groups.set(o.groupKey, list);
+      });
+
+    return Array.from(groups.entries()).map(([key, list]) => {
+      // Pick the most recent invoice within this parentOrderId group by scheduleDate / processOrderId
+      const recent = [...list].sort((a, b) => {
+        const schedDiff =
+          new Date(b.rawScheduleDate || 0).getTime() -
+          new Date(a.rawScheduleDate || 0).getTime();
+        if (!Number.isNaN(schedDiff) && schedDiff !== 0) return schedDiff;
+        const idDiff = (parseInt(b.id, 10) || 0) - (parseInt(a.id, 10) || 0);
+        if (idDiff !== 0) return idDiff;
+        return (
+          new Date(b.rawOrderDate || 0).getTime() -
+          new Date(a.rawOrderDate || 0).getTime()
+        );
+      })[0];
+      const ot = String(recent.ordType || "").trim().toLowerCase();
+      const isPackage =
+        recent.subscriptionType === "Package" ||
+        ot === "subcription" ||
+        ot === "subscription";
+
+      const priceText =
+        recent.packagePrice !== null
+          ? ` (Rs. ${formatAmount(recent.packagePrice)})`
+          : "";
+
+      return {
+        id: key,
+        title: isPackage
+          ? "Package Subscription"
+          : `${recent.scheduleType || "Recurring"} Recurring Order`,
+        status: recent.groupStatus || "Active",
+        subtitle: isPackage
+          ? `${recent.packageName || "Package"}${recent.plan ? ` · ${recent.plan}` : ""}${priceText}`
+          : `Recurring for : ${recent.plan || recent.scheduleType}`,
+        days: recent.selectedDays.join(" & "),
+        fulfilment: recent.deliveryType,
+        recentInvoiceNumber: recent.invoiceNumber,
+        recentStatus: recent.status,
+      };
     });
-
-  const closedStatuses = ["delivered", "completed", "cancelled", "return"];
-
-  return Array.from(groups.entries()).map(([key, list]) => {
-    // most recent order in the group
-    const recent = [...list].sort(
-      (a, b) =>
-        new Date(b.rawOrderDate || 0).getTime() -
-        new Date(a.rawOrderDate || 0).getTime(),
-    )[0];
-
-    // weekdays derived from the scheduled dates, e.g. "Wednesday & Thursday"
-    const weekdays = Array.from(
-      new Set(
-        list
-          .map((o) => (o.rawScheduleDate ? new Date(o.rawScheduleDate) : null))
-          .filter((d): d is Date => !!d && !isNaN(d.getTime()))
-          .map((d) => d.toLocaleDateString("en-US", { weekday: "long" })),
-      ),
-    ).join(" & ");
-
-    // Finished once every order in the group is closed, otherwise Active
-    const allClosed = list.every((o) =>
-      closedStatuses.includes(o.status.toLowerCase()),
-    );
-
-    return {
-      id: key,
-      title: recent.scheduleType || "Recurring Order",
-      status: allClosed ? "Finished" : "Active",
-      subtitle: `${list.length} order${list.length > 1 ? "s" : ""}`,
-      days: weekdays,
-      fulfilment: recent.deliveryType,
-      recentInvoiceNumber: recent.invoiceNumber,
-      recentStatus: recent.status,
-    };
-  });
-}, [orders]);
+  }, [orders]);
 
   const formatOrderDate = (dateString: string) => {
     if (!dateString || dateString === "N/A") return "N/A";
@@ -444,7 +489,6 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
             response.data.status &&
             response.data.orderHistory
           ) {
-            console.log("orders list: ", response.data.orderHistory)
             const mappedOrders: Order[] = response.data.orderHistory.map(
               (bo: any) => {
                 const rawTotal =
@@ -465,6 +509,12 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
                   rawStatus.toLowerCase().includes("return")
                     ? "Return"
                     : rawStatus;
+                const ot = String(bo.ordType || "").trim().toLowerCase();
+                const resolvedSubType =
+                  bo.subscriptionType ||
+                  (ot === "subcription" || ot === "subscription"
+                    ? "Package"
+                    : "One Time");
                 return {
                   id: bo.orderId ? String(bo.orderId) : "N/A",
                   status: formattedStatus,
@@ -477,17 +527,21 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
                   total: totalVal,
                   rawOrderDate: bo.createdAt,
                   rawScheduleDate: bo.scheduleDate || bo.sheduleDate,
-                  // NEW — TODO: confirm these field names against your API
+                  ordType: bo.ordType || undefined,
+                  validityPeriod:
+                    bo.validityPeriod != null ? Number(bo.validityPeriod) : null,
                   scheduleType: String(bo.scheduleType || "").trim(),
-                  groupKey: String(
-                    bo.recurringId ??
-                      bo.parentOrderId ??
-                      bo.subscriptionId ??
-                      bo.orderId ??
-                      "",
-                  ),
-                  deliveryType: bo.deliveryType || bo.deliveryMethod || "",
-                  scheduleDay: bo.scheduleDay || "",
+                  subscriptionType: resolvedSubType,
+                  groupKey: String(bo.parentOrderId ?? bo.orderId ?? ""),
+                  deliveryType: bo.delivaryMethod || "",
+                  groupStatus: bo.groupStatus || "",
+                  plan: bo.plan || "",
+                  ordersUntil: bo.ordersUntil || undefined,
+                  selectedDays: Array.isArray(bo.selectedDays)
+                    ? bo.selectedDays
+                    : [],
+                  packageName: bo.packageName || "",
+                  packagePrice: parseNumericPrice(bo.packagePrice),
                 };
               },
             );
@@ -512,23 +566,6 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
       return () => subscription.remove();
     }, [handleBackPress]),
   );
-
-  const formatAmount = (amount: number | string) => {
-    const num =
-      typeof amount === "number"
-        ? amount
-        : parseFloat(
-            String(amount || "")
-              .replace(/Rs\.?/gi, "")
-              .replace(/LKR/gi, "")
-              .replace(/,/g, "")
-              .trim(),
-          ) || 0;
-    return num.toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  };
 
   const isFutureDate = (dateStr: string) => {
     const today = new Date();
