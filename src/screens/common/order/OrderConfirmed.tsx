@@ -29,6 +29,7 @@ import apiClient from "@/services/config-service/axio-config";
 import { ENDPOINTS } from "@/services/config-service/endpoints";
 import { getAuthHeader } from "@/services/config-service/auth-header";
 import { MONTH_NAMES } from "@/constants/days_month";
+import { TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW } from "@/constants/subscription";
 
 type OrderConfirmationNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -49,6 +50,7 @@ const CONFIRM_DEADLINE_MINUTE = 59;
 const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 11:59 PM.";
 
 const isPastConfirmDeadline = (): boolean => {
+  if (TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW) return false;
   const sl = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
   const slHour = sl.getUTCHours();
   const slMin = sl.getUTCMinutes();
