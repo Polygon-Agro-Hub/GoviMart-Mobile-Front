@@ -195,18 +195,39 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
   const navigateToOrigin = useCallback(() => {
     if (isSubscription) {
+      const state = navigation.getState?.();
+      const routes = state?.routes || [];
+      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("ViewPackage");
+      if (viewPkgIdx !== -1) {
+        const stepsBack = routes.length - 1 - viewPkgIdx;
+        if (stepsBack > 0) {
+          navigation.pop(stepsBack);
+          return;
+        }
+      }
+
       const subPkg = orderContext?.packages?.[0];
       if (subPkg?.id) {
-        navigation.navigate("ViewPackage", {
-          packageId: subPkg.id,
-          packageName: subPkg.name || "Package",
-          image: subPkg.image || "",
-          price: Number(subPkg.price) || 0,
-          packageType: subPkg.packageType || "Recurring",
-          endDate: subPkg.endDate || undefined,
+        navigation.reset({
+          index: 1,
+          routes: [
+            { name: "Home" },
+            {
+              name: "ViewPackage",
+              params: {
+                packageId: subPkg.id,
+                packageName: subPkg.name || "Package",
+                image: subPkg.image || "",
+                price: Number(subPkg.price) || 0,
+                packageType: subPkg.packageType || "Recurring",
+                endDate: subPkg.endDate || undefined,
+              },
+            },
+          ],
         });
         return;
       }
+
       if (navigation.canGoBack()) {
         navigation.goBack();
         return;
@@ -1949,6 +1970,40 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                     .
                   </>
                 )}
+              </Text>
+            </View>
+          )}
+
+          {isSubscription && (
+            <View
+              style={{
+                marginHorizontal: 15,
+                marginTop: 16,
+                backgroundColor: "#FFF5E9",
+                borderRadius: 18,
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: "700",
+                  color: "#111827",
+                  marginBottom: 4,
+                }}
+              >
+                Please Note :
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  color: "#4B5563",
+                  lineHeight: 18,
+                }}
+              >
+                Cash on delivery is not available for package subscription
+                orders.
               </Text>
             </View>
           )}

@@ -99,17 +99,21 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
     null,
   );
   const [loading, setLoading] = useState(true);
+  const [citiesLoading, setCitiesLoading] = useState(true);
   const [cities, setCities] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchCities = async () => {
       try {
+        setCitiesLoading(true);
         const res = await orderService.getDeliveryCities();
         if (res.data && res.data.status && Array.isArray(res.data.data)) {
           setCities(res.data.data);
         }
       } catch (err) {
         console.error("Error fetching delivery cities:", err);
+      } finally {
+        setCitiesLoading(false);
       }
     };
     fetchCities();
@@ -275,6 +279,8 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
     onCheckout: handleProceed,
   };
 
+  const isPageLoading = loading || citiesLoading;
+
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       {/* ─── HEADER ──────────────────────────────────────────────────────── */}
@@ -286,6 +292,17 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
       />
 
       {/* ─── CONTENT ─────────────────────────────────────────────────────── */}
+      {isPageLoading ? (
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <ActivityIndicator size="large" color="#000000" />
+        </View>
+      ) : (
       <ScrollView
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
@@ -377,11 +394,7 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
         </Text>
 
         {/* Addresses List or Empty State */}
-        {loading ? (
-          <View style={{ paddingVertical: 40, alignItems: "center" }}>
-            <ActivityIndicator size="small" color="#000000" />
-          </View>
-        ) : addresses.length === 0 ? (
+        {addresses.length === 0 ? (
           <View
             style={{
               paddingVertical: 40,
@@ -658,6 +671,7 @@ const CheckoutScreen: React.FC<Props> = ({ navigation, route }) => {
           />
         </View>
       </ScrollView>
+      )}
     </View>
   );
 };

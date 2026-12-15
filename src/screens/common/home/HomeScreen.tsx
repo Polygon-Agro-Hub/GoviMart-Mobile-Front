@@ -1397,11 +1397,6 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
                         (p: ProductCartItem) => p.id === product.id,
                       )
                       : null;
-                    const cartPackage = isPackage
-                      ? cartPackages.find(
-                        (p: PackageCartItem) => p.id === product.id,
-                      )
-                      : null;
 
                     const isExpanded = product.id === expandedItemId;
                     const snapshot = addTimeSnapshots[product.id];
@@ -1521,9 +1516,6 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
                     }
                     const calculatedProductPrice = cartItem
                       ? effectiveCartUnitPrice * weightMultiplier
-                      : basePrice;
-                    const calculatedPackagePrice = cartPackage
-                      ? basePrice * cartPackage.quantity
                       : basePrice;
                     const isMinimum = cartItem
                       ? cartItem.weight <= cartItem.minimumWeight
@@ -1900,12 +1892,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
                           {isPackage && (
                             <>
                               <Text className="text-black font-extrabold text-sm mt-2 text-center">
-                                Rs.{" "}
-                                {formatPrice(
-                                  cartPackage
-                                    ? calculatedPackagePrice
-                                    : basePrice,
-                                )}
+                                Rs. {formatPrice(basePrice)}
                               </Text>
 
                               {/* Add / Open ViewPackage Button */}

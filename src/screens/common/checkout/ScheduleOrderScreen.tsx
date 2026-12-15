@@ -1383,7 +1383,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
                         order.dateObj.getDate(),
                       ).getTime();
 
-                      if (orderTime !== earliestTime) return null;
+                      if (isSubscription || orderTime !== earliestTime) return null;
 
                       return (
                         <View
