@@ -369,6 +369,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
           },
         ],
         additionalItems: [],
+        isFinalizeImdt: 1,
         isSubscription: true,
         subscriptionPlan: {
           id: selectedPlan.id as "12m" | "6m" | "3m",

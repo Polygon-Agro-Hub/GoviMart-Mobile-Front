@@ -356,6 +356,14 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
       invoiceNo ||
       `INV-${Date.now()}`;
 
+    const isSubInvoice = Boolean(
+      apiInvoice?.isSubscription ||
+        isSubscription ||
+        ["subscription", "subcription"].includes(
+          String(apiInvoice?.ordType || "").trim().toLowerCase(),
+        ),
+    );
+
     const invoiceData: InvoiceData = {
       invoiceNumber: resolvedInvoiceNumber,
       invoiceDate: apiInvoice?.invoiceDate || new Date().toISOString(),
@@ -382,6 +390,8 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           : orderCtx.moneyPaid || 0,
       amountDue: apiInvoice?.amountDue,
       isFreeDeliveryCoupon: apiInvoice?.isFreeDeliveryCoupon,
+      isSubscription: isSubInvoice,
+      ordType: apiInvoice?.ordType,
       familyPackItems:
         apiInvoice?.familyPackItems ||
         (orderCtx.packageInfo
@@ -422,8 +432,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         (apiInvoice?.additionalItems && apiInvoice.additionalItems.length > 0)
           ? apiInvoice.additionalItemsTotal
           : productTotal,
-      deliveryFee:
-        apiInvoice?.deliveryFee !== undefined
+      deliveryFee: isSubInvoice
+        ? 0
+        : apiInvoice?.deliveryFee !== undefined
           ? apiInvoice.deliveryFee
           : deliveryFee,
       discount:
