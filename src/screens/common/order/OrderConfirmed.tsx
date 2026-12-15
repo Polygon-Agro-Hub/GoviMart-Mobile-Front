@@ -495,6 +495,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     : num(order?.fullTotal ?? order?.total);
 
   const pay = detectPayment(order);
+  const isSubscriptionOrder = ["subscription", "subcription"].includes(
+    String(order?.ordType || "").trim().toLowerCase(),
+  );
   const creditPaid = num(order?.creditPaid);
   const isCardOrder = pay.isCard;
   const isCashOrder = pay.isCash;
@@ -523,7 +526,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     : hasExtraDue
       ? extraDue
       : 0;
-  const needsGateway = gatewayAmount >= 0.01;
+  const needsGateway = !isSubscriptionOrder && gatewayAmount >= 0.01;
 
   const cardRowAmount = hasExtraDue
     ? Math.max(0, remaining - extraDue)
@@ -854,6 +857,8 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       deliveryFee,
       isFreeDeliveryCoupon,
       isPickup,
+      isSubscription: isSubscriptionOrder,
+      subscriptionRefundDate: order?.subscriptionRefundDate || null,
     });
   };
 
@@ -1025,7 +1030,39 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         </View>
 
         {/* PAYMENT NOTICE */}
-        {hasExtraDue ? (
+        {/* PAYMENT NOTICE */}
+        {isSubscriptionOrder ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: "#95F8DE4D",
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 14,
+            }}
+          >
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 20,
+                backgroundColor: "#A7F3D0",
+                justifyContent: "center",
+                alignItems: "center",
+                marginRight: 10,
+              }}
+            >
+              <Ionicons name="checkmark" size={18} color="#000000" />
+            </View>
+            <Text
+              style={{ flex: 1, fontSize: 12, color: "#1F7A3A", lineHeight: 16 }}
+            >
+              You have already paid for this subscription, so you won’t be charged
+              again today!
+            </Text>
+          </View>
+        ) : hasExtraDue ? (
           <View
             style={{
               backgroundColor: "#EEF3FF",
@@ -1072,9 +1109,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
                     color="#0066FF"
                     style={{ marginRight: 6 }}
                   />
-                  <Text
-                    style={{ fontSize: 11, fontWeight: "600", color: "#111" }}
-                  >
+                  <Text style={{ fontSize: 11, fontWeight: "600", color: "#111" }}>
                     Pay via Payment Gateway (Card)
                   </Text>
                 </>
@@ -1104,8 +1139,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
                     </>
                   ) : (
                     <>
-                      You will be redirected to the secure payment gateway to
-                      pay{" "}
+                      You will be redirected to the secure payment gateway to pay{" "}
                       <Text style={{ fontWeight: "700" }}>
                         Rs. {formatAmount(remaining)}
                       </Text>{" "}
@@ -1141,11 +1175,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
                         style={{ marginRight: 6 }}
                       />
                       <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: "600",
-                          color: "#111",
-                        }}
+                        style={{ fontSize: 11, fontWeight: "600", color: "#111" }}
                       >
                         Pay via Payment Gateway (Card)
                       </Text>
@@ -1172,12 +1202,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
                   style={{ marginRight: 8 }}
                 />
                 <Text
-                  style={{
-                    flex: 1,
-                    fontSize: 11,
-                    color: "#1F7A3A",
-                    lineHeight: 16,
-                  }}
+                  style={{ flex: 1, fontSize: 11, color: "#1F7A3A", lineHeight: 16 }}
                 >
                   Your order is fully covered by your credit balance.
                 </Text>
@@ -1202,12 +1227,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
                 style={{ marginRight: 8 }}
               />
               <Text
-                style={{
-                  flex: 1,
-                  fontSize: 11,
-                  color: "#1F7A3A",
-                  lineHeight: 16,
-                }}
+                style={{ flex: 1, fontSize: 11, color: "#1F7A3A", lineHeight: 16 }}
               >
                 This order has been paid online.
               </Text>
@@ -1232,12 +1252,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
               style={{ marginRight: 8 }}
             />
             <Text
-              style={{
-                flex: 1,
-                fontSize: 11,
-                color: "#1F7A3A",
-                lineHeight: 16,
-              }}
+              style={{ flex: 1, fontSize: 11, color: "#1F7A3A", lineHeight: 16 }}
             >
               Your order is fully covered by your credit balance.
             </Text>
@@ -1261,12 +1276,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
               style={{ marginRight: 8 }}
             />
             <Text
-              style={{
-                flex: 1,
-                fontSize: 11,
-                color: "#1F7A3A",
-                lineHeight: 16,
-              }}
+              style={{ flex: 1, fontSize: 11, color: "#1F7A3A", lineHeight: 16 }}
             >
               Once you accepted this order you can pay upon{" "}
               {isPickup ? "pickup" : "delivery"}.
@@ -1275,74 +1285,77 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         )}
 
         {/* PAYMENT SUMMARY */}
-        <View
-          style={{
-            borderWidth: 1,
-            borderColor: "#DDE3E8",
-            borderRadius: 12,
-            paddingHorizontal: 12,
-            paddingTop: 12,
-            paddingBottom: 12,
-            marginBottom: 20,
-          }}
-        >
-          <Text
+        {/* PAYMENT SUMMARY (hidden for subscription orders) */}
+        {!isSubscriptionOrder && (
+          <View
             style={{
-              fontSize: 12,
-              fontWeight: "600",
-              color: "#111",
-              marginBottom: 12,
+              borderWidth: 1,
+              borderColor: "#DDE3E8",
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingTop: 12,
+              paddingBottom: 12,
+              marginBottom: 20,
             }}
           >
-            Payment Summery
-          </Text>
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: "600",
+                color: "#111",
+                marginBottom: 12,
+              }}
+            >
+              Payment Summery
+            </Text>
 
-          {creditApplied > 0 && (
+            {creditApplied > 0 && (
+              <SummaryRow
+                label="Paid By Polygon Wallet"
+                value={`Rs. ${formatAmount(creditApplied)}`}
+                icon="wallet"
+                iconColor="#8D5B4C"
+              />
+            )}
+
+            {isCardOrder && cardRowAmount > 0 && (
+              <SummaryRow
+                label={pay.paid ? "Paid with Card" : "Pay with Card"}
+                value={`Rs. ${formatAmount(cardRowAmount)}`}
+                icon="credit-card"
+                iconColor="#0088FF"
+              />
+            )}
+
+            {hasExtraDue && (
+              <SummaryRow
+                label="Pay with Card"
+                value={`Rs. ${formatAmount(extraDue)}`}
+                icon="credit-card"
+                iconColor="#0088FF"
+                valueColor="#FF9114"
+              />
+            )}
+
+            {!isCardOrder && isCashOrder && remaining > 0 && (
+              <SummaryRow
+                label="Pay with Cash"
+                value={`Rs. ${formatAmount(remaining)}`}
+                icon="money-bill-wave"
+                iconColor="#00B83D"
+                valueColor="#FF9114"
+              />
+            )}
+
+            <View style={{ height: 4 }} />
+
             <SummaryRow
-              label="Paid By Polygon Wallet"
-              value={`Rs. ${formatAmount(creditApplied)}`}
-              icon="wallet"
-              iconColor="#8D5B4C"
+              label="Total"
+              value={`Rs. ${formatAmount(orderFullTotal)}`}
+              bold
             />
-          )}
-
-          {isCardOrder && cardRowAmount > 0 && (
-            <SummaryRow
-              label={pay.paid ? "Paid with Card" : "Pay with Card"}
-              value={`Rs. ${formatAmount(cardRowAmount)}`}
-              icon="credit-card"
-              iconColor="#0088FF"
-            />
-          )}
-
-          {hasExtraDue && (
-            <SummaryRow
-              label="Pay with Card"
-              value={`Rs. ${formatAmount(extraDue)}`}
-              icon="credit-card"
-              iconColor="#0088FF"
-              valueColor="#FF9114"
-            />
-          )}
-
-          {!isCardOrder && isCashOrder && remaining > 0 && (
-            <SummaryRow
-              label="Pay with Cash"
-              value={`Rs. ${formatAmount(remaining)}`}
-              icon="money-bill-wave"
-              iconColor="#00B83D"
-              valueColor="#FF9114"
-            />
-          )}
-
-          <View style={{ height: 4 }} />
-
-          <SummaryRow
-            label="Total"
-            value={`Rs. ${formatAmount(orderFullTotal)}`}
-            bold
-          />
-        </View>
+          </View>
+        )}
 
         {/* ACTIONS */}
         <TouchableOpacity

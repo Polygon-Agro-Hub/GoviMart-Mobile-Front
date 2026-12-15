@@ -256,6 +256,8 @@ export type RootStackParamList = {
     isPickup?: boolean;
     refundCreditAmount?: number;
     totalCardDue?: number;
+      isSubscription?: boolean;                  
+    subscriptionRefundDate?: string | null;    
     serviceFee?: number;
   } | undefined;
   OrderCancelConfirmation: {

@@ -880,7 +880,7 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
         <CustomHeader
           showBackButton
           navigation={navigation}
-          title="Order Details"
+          title="Order Details "
         />
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
@@ -1474,6 +1474,10 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
             (creditPaid > 0 && moneyPaid === 0 && !isCashOrder && !isCardOrder);
           const isPaid = Number(order?.isPaid) === 1;
 
+          const isSubscriptionOrder = ["subscription", "subcription"].includes(
+            String(order?.ordType || "").trim().toLowerCase(),
+          );
+
           // Remaining cash amount: total - creditPaid
           const cashRemainingAmount = Math.max(0, orderFullTotal - creditPaid);
 
@@ -1671,71 +1675,99 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
                 />
               </View>
 
-              {/* PAYMENT SUMMARY */}
-              {!isOrderCancelled && (
-                <View
-                  style={{
-                    borderWidth: 1,
-                    borderColor: "#DDE3E8",
-                    borderRadius: 20,
-                    paddingHorizontal: 13,
-                    paddingTop: 13,
-                    paddingBottom: 13,
-                  }}
-                >
-                  <Text
+
+              {/* PAYMENT SUMMARY / SUBSCRIPTION NOTICE */}
+              {!isOrderCancelled &&
+                (isSubscriptionOrder ? (
+                  <View
                     style={{
-                      fontSize: 14,
-                      fontWeight: "600",
-                      marginBottom: 15,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: "#95F8DE4D",
+                      borderRadius: 12,
+                      padding: 12,
                     }}
                   >
-                    Payment Summery
-                  </Text>
+                    <View
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 20,
+                        backgroundColor: "#A7F3D0",
+                        justifyContent: "center",
+                        alignItems: "center",
+                        marginRight: 10,
+                      }}
+                    >
+                      <Ionicons name="checkmark" size={18} color="#000000" />
+                    </View>
+                    <Text
+                      style={{ flex: 1, fontSize: 12, color: "#1F7A3A", lineHeight: 17 }}
+                    >
+                      You have already paid for this subscription, so you won’t be charged
+                      again today!
+                    </Text>
+                  </View>
+                ) : (
+                  <View
+                    style={{
+                      borderWidth: 1,
+                      borderColor: "#DDE3E8",
+                      borderRadius: 20,
+                      paddingHorizontal: 13,
+                      paddingTop: 13,
+                      paddingBottom: 13,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: "600",
+                        marginBottom: 15,
+                      }}
+                    >
+                      Payment Summery
+                    </Text>
 
-                  {/* Paid By Polygon Wallet */}
-                  {(creditPaid > 0 || isCreditOrder) && (
-                    <SummaryRow
-                      label="Paid By Polygon Wallet"
-                      value={`Rs. ${formatAmount(creditPaid > 0 ? creditPaid : orderFullTotal)}`}
-                      icon="wallet"
-                      iconColor="#8D5B4C"
-                    />
-                  )}
+                    {/* Paid By Polygon Wallet */}
+                    {(creditPaid > 0 || isCreditOrder) && (
+                      <SummaryRow
+                        label="Paid By Polygon Wallet"
+                        value={`Rs. ${formatAmount(creditPaid > 0 ? creditPaid : orderFullTotal)}`}
+                        icon="wallet"
+                        iconColor="#8D5B4C"
+                      />
+                    )}
 
-                  {/* Paid with Card: only money really received by card */}
-                  {showCardRows && cardPaidAmount > 0 && (
-                    <SummaryRow
-                      label={
-                        savedCard?.last4
-                          ? `Paid with Card (•••• ${savedCard.last4})`
-                          : "Paid with Card"
-                      }
-                      value={`Rs. ${formatAmount(cardPaidAmount)}`}
-                      icon="credit-card"
-                      iconColor="#0088FF"
-                    />
-                  )}
-
-                  {/* Pay with Card: extra / unpaid amount, stays "Pay" until
-                      the card payment is completed */}
-                  {showCardRows && cardDueAmount > 0 && (
-                    <SummaryRow
-                      label="Pay with Card"
-                      value={`Rs. ${formatAmount(cardDueAmount)}`}
-                      icon="credit-card"
-                      iconColor="#0088FF"
-                      valueColor="#FF9114"
-                    />
-                  )}
-
-                  {isCashOrder &&
-                    (isOrderReturned || cashRemainingAmount > 0) && (
+                    {/* Paid with Card: only money really received by card */}
+                    {showCardRows && cardPaidAmount > 0 && (
                       <SummaryRow
                         label={
-                          isOrderReturned || isPaid
-                            ? "Paid with Cash"
-                            : "Pay with Cash"
+                          savedCard?.last4
+                            ? `Paid with Card (•••• ${savedCard.last4})`
+                            : "Paid with Card"
+                        }
+                        value={`Rs. ${formatAmount(cardPaidAmount)}`}
+                        icon="credit-card"
+                        iconColor="#0088FF"
+                      />
+                    )}
+
+                    {/* Pay with Card: extra / unpaid amount */}
+                    {showCardRows && cardDueAmount > 0 && (
+                      <SummaryRow
+                        label="Pay with Card"
+                        value={`Rs. ${formatAmount(cardDueAmount)}`}
+                        icon="credit-card"
+                        iconColor="#0088FF"
+                        valueColor="#FF9114"
+                      />
+                    )}
+
+                    {isCashOrder && (isOrderReturned || cashRemainingAmount > 0) && (
+                      <SummaryRow
+                        label={
+                          isOrderReturned || isPaid ? "Paid with Cash" : "Pay with Cash"
                         }
                         value={
                           isOrderReturned
@@ -1744,34 +1776,32 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
                         }
                         icon="money-bill-wave"
                         iconColor="#00B83D"
-                        valueColor={
-                          isOrderReturned || isPaid ? "#00B83D" : "#FF9114"
-                        }
+                        valueColor={isOrderReturned || isPaid ? "#00B83D" : "#FF9114"}
                       />
                     )}
 
-                  {/* Fallback if none of the above matched */}
-                  {!isCardOrder &&
-                    !isCashOrder &&
-                    !isCreditOrder &&
-                    creditPaid === 0 && (
-                      <SummaryRow
-                        label={`Paid with ${order?.paymentMethod || "Card"}`}
-                        value={`Rs. ${formatAmount(orderFullTotal)}`}
-                        icon="credit-card"
-                        iconColor="#0088FF"
-                      />
-                    )}
+                    {/* Fallback if none of the above matched */}
+                    {!isCardOrder &&
+                      !isCashOrder &&
+                      !isCreditOrder &&
+                      creditPaid === 0 && (
+                        <SummaryRow
+                          label={`Paid with ${order?.paymentMethod || "Card"}`}
+                          value={`Rs. ${formatAmount(orderFullTotal)}`}
+                          icon="credit-card"
+                          iconColor="#0088FF"
+                        />
+                      )}
 
-                  <View style={{ height: 4 }} />
+                    <View style={{ height: 4 }} />
 
-                  <SummaryRow
-                    label="Total"
-                    value={`Rs. ${formatAmount(paymentSummaryTotal)}`}
-                    bold
-                  />
-                </View>
-              )}
+                    <SummaryRow
+                      label="Total"
+                      value={`Rs. ${formatAmount(paymentSummaryTotal)}`}
+                      bold
+                    />
+                  </View>
+                ))}
 
 
               {isOrderReturned && (
