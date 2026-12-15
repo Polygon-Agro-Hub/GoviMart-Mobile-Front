@@ -150,6 +150,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const isSubscription = Boolean(
     orderContext?.isSubscription && orderContext?.subscriptionPlan,
   );
+  const resolvedIsFinalizeImdt = isSubscription
+    ? 1
+    : orderContext?.isFinalizeImdt === 1
+      ? 1
+      : 0;
   const subscriptionOrderFields = isSubscription
     ? {
         cartId: 0,
@@ -408,7 +413,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       ? true
       : (cartPackages?.length || 0) > 0 ||
         (orderContext?.packageTotal || 0) > 0;
-    const isPackageFlow = orderContext?.isFinalizeImdt !== 1 && hasPkg;
+    const isPackageFlow = resolvedIsFinalizeImdt !== 1 && hasPkg;
     const alaCarteOnly = !hasPkg;
 
     const buyerType = userProfile?.buyerType || orderContext?.buyerType;
@@ -612,7 +617,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   );
   const [useCredit, setUseCredit] = useState(false);
 
-  const isImmediateFinalize = orderContext?.isFinalizeImdt === 1;
+  const isImmediateFinalize = resolvedIsFinalizeImdt === 1;
   const isZeroCreditLimit = cashLimit !== null && cashLimit <= 0;
   const isExceedCashLimit = cashLimit !== null && totalAmount >= cashLimit;
   const isCashDisabled =
@@ -1066,7 +1071,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: paymentAmount,
             isPaid: 1,
             amount: totalAmount,
-            isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+            isFinalizeImdt: resolvedIsFinalizeImdt,
             checkoutDetails: {
               ...(orderContext?.checkoutDetails || {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
@@ -1171,7 +1176,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: 0,
             isPaid: 0,
             amount: 0,
-            isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+            isFinalizeImdt: resolvedIsFinalizeImdt,
             checkoutDetails: {
               ...(orderContext?.checkoutDetails || {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
@@ -1308,7 +1313,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         moneyPaid: paymentAmount,
         // Full credit payment: processorders.isPaid = 1 and amount = total
         ...(isFullCredit ? { isPaid: 1, amount: totalAmount } : {}),
-        isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+        isFinalizeImdt: resolvedIsFinalizeImdt,
         checkoutDetails: {
           ...(orderContext?.checkoutDetails || {
             deliveryMethod: orderContext?.deliveryMethod || "home",
