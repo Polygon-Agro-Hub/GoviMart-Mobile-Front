@@ -9,12 +9,6 @@ import NoDataFound from "@/component/common/NoDataFound";
 import LoadingPage from "@/component/common/LoadingPage";
 import orderService from "@/services/order/order.service";
 
-/*
-  Add this to RootStackParamList in "@/types/types":
-    RecurringOrderDetails: { recurringId: string };
-  and register the screen in your navigator.
-*/
-
 type RecurringOrderDetailsNavigationProp = StackNavigationProp<RootStackParamList, "RecurringOrderDetails">;
 type Route = RouteProp<RootStackParamList, "RecurringOrderDetails">;
 
@@ -229,7 +223,7 @@ const OrderCard = ({
                 </Text>
             </View>
 
-            <View style={{ width: 1, height: 14, backgroundColor: "#E1E4E8" }} />
+            <View style={{ width: 1, height: 20, backgroundColor: "#E1E4E8",  marginHorizontal: 5 }} />
 
             <View
                 style={{
@@ -262,7 +256,7 @@ const OrderCard = ({
                 </Text>
             </View>
 
-            <View style={{ width: 1, height: 14, backgroundColor: "#E1E4E8" }} />
+            <View style={{ width: 1, height: 20, backgroundColor: "#E1E4E8",  marginHorizontal: 5 }} />
 
             <View style={{ flex: 1, paddingLeft: 5 }}>
                 <Text style={{ fontSize: 8.5, color: "#747990", fontWeight: "500" }}>
@@ -284,7 +278,7 @@ const OrderCard = ({
 
         {/* VIEW DETAILS */}
         <View style={{ flexDirection: "row", alignItems: "center", marginTop: 9 }}>
-            <Text style={{ fontSize: 13, color: "#60647A" }}>View Details</Text>
+            <Text style={{ fontSize: 13, color: "#60647A" }}>View Details </Text>
             <Ionicons
                 name="chevron-forward"
                 size={14}
@@ -309,7 +303,6 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
             const load = async () => {
                 try {
                     setLoading(true);
-                    // TODO: add getRecurringOrderDetails(parentOrderId) to your order service
                     // -> GET /recurring-order/:parentOrderId
                     const response =
                         await orderService.getRecurringOrderDetails(recurringId!);
