@@ -21,6 +21,14 @@ class OrderService {
         return apiClient.get(url, { headers });
     }
 
+    async getSubscriptionDeliveryConfirmation(orderId: string | number, sheduleDate: string) {
+        const headers = await getAuthHeader();
+        const url = ENDPOINTS.ORDER.GET_SUBSCRIPTION_ORDER_CONFIRMATION
+            .replace(":orderId", String(orderId))
+            .replace(":sheduleDate", encodeURIComponent(String(sheduleDate).slice(0, 10)));
+        return apiClient.get(url, { headers });
+    }
+
     async getOrderById(orderId: string) {
         const headers = await getAuthHeader();
         return apiClient.get(ENDPOINTS.ORDER.GET_ORDER_BY_ID.replace(":orderId", orderId), { headers });
@@ -188,6 +196,7 @@ class OrderService {
     async confirmOrderWithLivePrices(payload: {
         orderId?: number | string;
         processOrderId?: number | string;
+        sheduleDate?: string;
         newTotal?: number;
         isPaid?: number | boolean;
         amount?: number;

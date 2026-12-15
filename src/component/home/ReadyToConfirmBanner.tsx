@@ -4,7 +4,11 @@ import { Ionicons } from "@expo/vector-icons";
 
 export interface ReadyToConfirmOrderData {
   orderId: string | number;
-  invoiceNo: string;
+  processOrderId?: string | number | null;
+  invoiceNo?: string | null;
+  sheduleDate?: string;
+  isRecurring?: boolean;
+  ordType?: string;
   timeAgo?: string;
   createdAt?: string;
 }
@@ -42,7 +46,7 @@ export const getTimeElapsedFrom8AM = (): string => {
 export const isWithinConfirmWindow = (): boolean => {
   const now = new Date();
   const currentHour = now.getHours();
-  return currentHour >= 8 && currentHour < 18;
+  return currentHour >= 8 && currentHour <= 23;
 };
 
 const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
@@ -68,6 +72,10 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
   const displayInvoice = order.invoiceNo
     ? String(order.invoiceNo).replace(/^#/, "")
     : String(order.orderId);
+  const displayScheduleDate = order.sheduleDate
+    ? String(order.sheduleDate).slice(0, 10)
+    : "";
+  const isRecurringDelivery = Boolean(order.isRecurring && displayScheduleDate);
 
   return (
     <View
@@ -94,7 +102,7 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
           marginBottom: 14,
         }}
       >
-        {/* Left: Orange Dot + Title & Order No */}
+        {/* Left: Orange Dot + Title & Order No / Subscription Delivery Date */}
         <View
           style={{
             flexDirection: "row",
@@ -131,7 +139,9 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
                 marginTop: 2,
               }}
             >
-              Order : #{displayInvoice}
+              {isRecurringDelivery
+                ? `Subscription Delivery : ${displayScheduleDate}`
+                : `Order : #${displayInvoice}`}
             </Text>
           </View>
         </View>
@@ -174,10 +184,10 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
         </View>
       </View>
 
-      {/* Middle White Card: Delivery Box + Stepper */}
+      {/* Middle Card: Delivery Box + Stepper */}
       <View
         style={{
-          backgroundColor: "#FFFFFF",
+          backgroundColor: "#FFF5F0",
           borderRadius: 14,
           paddingVertical: 12,
           paddingHorizontal: 14,

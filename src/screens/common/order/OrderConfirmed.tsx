@@ -44,12 +44,15 @@ interface Props {
   route: OrderConfirmationRouteProp;
 }
 
-const CONFIRM_DEADLINE_HOUR = 18;
-const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 6:00 PM.";
+const CONFIRM_DEADLINE_HOUR = 23;
+const CONFIRM_DEADLINE_MINUTE = 59;
+const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 11:59 PM.";
 
 const isPastConfirmDeadline = (): boolean => {
   const sl = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-  return sl.getUTCHours() >= CONFIRM_DEADLINE_HOUR;
+  const slHour = sl.getUTCHours();
+  const slMin = sl.getUTCMinutes();
+  return slHour < 8 || (slHour === CONFIRM_DEADLINE_HOUR && slMin > CONFIRM_DEADLINE_MINUTE);
 };
 
 const formatLongDate = (raw: any): string => {
@@ -221,6 +224,10 @@ const Divider: React.FC<{ my?: number }> = ({ my = 8 }) => (
 
 const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const orderId = route.params?.orderId;
+  const parentOrderId = route.params?.parentOrderId;
+  const paramProcessOrderId = route.params?.processOrderId;
+  const paramSheduleDate = route.params?.sheduleDate;
+  const paramIsRecurring = Boolean(route.params?.isRecurring);
 
   const [order, setOrder] = useState<any>(null);
   const [packagesTotal, setPackagesTotal] = useState(0);
@@ -310,17 +317,99 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   }, [userProfile?.id]);
 
   useEffect(() => {
+    const applyPackagesList = (pkgList: any[]) => {
+      setRawPackagesData(pkgList);
+
+      const seen = new Map<string, { price: number; qty: number }>();
+      pkgList.forEach((p) => {
+        const key = String(p.packageId || p.displayName);
+        const price =
+          typeof p.priceNum === "number"
+            ? p.priceNum
+            : num(String(p.productPrice).replace(/Rs\.?|,/gi, ""));
+        const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
+        const ex = seen.get(key);
+        if (ex) ex.qty += qty;
+        else seen.set(key, { price, qty });
+      });
+      let total = 0;
+      seen.forEach((v) => (total += v.price * v.qty));
+      setPackagesTotal(total);
+    };
+
+    const applyItemsList = (items: any[]) => {
+      setRawItemsData(items);
+
+      let currentGrossTotal = 0;
+      let currentDiscountTotal = 0;
+
+      items.forEach((it) => {
+        const qty = parseFloat(it.qty) || 1;
+        const qtyInKg =
+          String(it.unit || "kg").toLowerCase() === "g" ? qty / 1000 : qty;
+
+        const storedPrice = parsePriceValue(it.price) ?? 0;
+        const mktNormal = parsePriceValue(it.marketNormalPrice);
+        const mktDisc = parsePriceValue(it.marketDiscountedPrice);
+
+        const todayNormal =
+          mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
+
+        const todayNet =
+          mktDisc != null && mktDisc > 0
+            ? mktDisc * qtyInKg
+            : mktNormal != null && mktNormal > 0
+              ? mktNormal * qtyInKg
+              : null;
+
+        const net = todayNet ?? storedPrice;
+        const hasPromo =
+          todayNormal != null &&
+          todayNet != null &&
+          todayNormal - todayNet > 0.01;
+        const gross = hasPromo ? todayNormal! : net;
+
+        currentGrossTotal += gross;
+        currentDiscountTotal += Math.max(0, gross - net);
+      });
+
+      setItemsTotal(currentGrossTotal);
+      setItemsDiscount(currentDiscountTotal);
+      setHasLiveItemPrices(items.length > 0);
+    };
+
     const fetchData = async () => {
-      if (!orderId) {
+      if (!orderId && !parentOrderId) {
         setLoading(false);
         return;
       }
       try {
         setLoading(true);
+        const recurringTargetId = parentOrderId || orderId;
+        if (paramIsRecurring && recurringTargetId && paramSheduleDate) {
+          const subRes = await orderService.getSubscriptionDeliveryConfirmation(
+            recurringTargetId,
+            paramSheduleDate,
+          );
+          const payload = subRes.data?.data;
+          if (subRes.data?.status && payload) {
+            if (payload.order) {
+              setOrder(payload.order);
+            }
+            if (Array.isArray(payload.packages)) {
+              applyPackagesList(payload.packages);
+            }
+            if (Array.isArray(payload.additionalItems)) {
+              applyItemsList(payload.additionalItems);
+            }
+          }
+          return;
+        }
+
         const [orderRes, packagesRes, itemsRes] = await Promise.all([
-          orderService.getOrderById(orderId),
-          orderService.getOrderPackages(orderId),
-          orderService.getOrderAdditionalItems(orderId),
+          orderService.getOrderById(String(orderId)),
+          orderService.getOrderPackages(String(orderId)),
+          orderService.getOrderAdditionalItems(String(orderId)),
         ]);
 
         if (orderRes.data?.status) {
@@ -328,67 +417,11 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         }
 
         if (packagesRes.data?.status) {
-          setRawPackagesData(packagesRes.data.data || []);
-
-          const seen = new Map<string, { price: number; qty: number }>();
-          (packagesRes.data.data as any[]).forEach((p) => {
-            const key = String(p.packageId || p.displayName);
-            const price =
-              typeof p.priceNum === "number"
-                ? p.priceNum
-                : num(String(p.productPrice).replace(/Rs\.?|,/gi, ""));
-            const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
-            const ex = seen.get(key);
-            if (ex) ex.qty += qty;
-            else seen.set(key, { price, qty });
-          });
-          let total = 0;
-          seen.forEach((v) => (total += v.price * v.qty));
-          setPackagesTotal(total);
+          applyPackagesList((packagesRes.data.data || []) as any[]);
         }
 
         if (itemsRes.data?.status) {
-          const items = (itemsRes.data.data || []) as any[];
-          setRawItemsData(items);
-
-          let currentGrossTotal = 0;
-          let currentDiscountTotal = 0;
-
-          items.forEach((it) => {
-            const qty = parseFloat(it.qty) || 1;
-            const qtyInKg =
-              String(it.unit || "kg").toLowerCase() === "g" ? qty / 1000 : qty;
-
-            const storedPrice = parsePriceValue(it.price) ?? 0;
-            const mktNormal = parsePriceValue(it.marketNormalPrice);
-            const mktDisc = parsePriceValue(it.marketDiscountedPrice);
-
-
-            const todayNormal =
-              mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
-
-            const todayNet =
-              mktDisc != null && mktDisc > 0
-                ? mktDisc * qtyInKg
-                : mktNormal != null && mktNormal > 0
-                  ? mktNormal * qtyInKg
-                  : null;
-
-            const net = todayNet ?? storedPrice;
-            const hasPromo =
-              todayNormal != null &&
-              todayNet != null &&
-              todayNormal - todayNet > 0.01;
-            const gross = hasPromo ? todayNormal! : net;
-
-            currentGrossTotal += gross;
-            currentDiscountTotal += Math.max(0, gross - net);
-          });
-
-          setItemsTotal(currentGrossTotal);
-          setItemsDiscount(currentDiscountTotal);
-
-          setHasLiveItemPrices(items.length > 0);
+          applyItemsList((itemsRes.data.data || []) as any[]);
         }
       } catch (err) {
         console.error("Error fetching order confirmation:", err);
@@ -397,7 +430,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       }
     };
     fetchData();
-  }, [orderId]);
+  }, [orderId, parentOrderId, paramIsRecurring, paramSheduleDate]);
 
 
   if (loading) {
@@ -646,14 +679,27 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     }
 
     const liveTotal = newTotalRef.current;
-    const effectiveOrderId = orderId ? String(orderId) : "";
+    const effectiveOrderId = parentOrderId
+      ? String(parentOrderId)
+      : order?.orderId
+        ? String(order.orderId)
+        : orderId
+          ? String(orderId)
+          : "";
+    const resolvedScheduleDate =
+      paramSheduleDate ||
+      (order?.sheduleDate ? String(order.sheduleDate).slice(0, 10) : undefined);
     const processOrderId =
-      order?.processOrderId || order?.proOrderId || order?.id || orderId;
+      paramProcessOrderId ??
+      order?.processOrderId ??
+      order?.proOrderId ??
+      (paramIsRecurring ? undefined : order?.id || orderId);
 
     if (needsGateway) {
       const confirmPayload = {
         orderId: effectiveOrderId,
         processOrderId: processOrderId || undefined,
+        ...(resolvedScheduleDate ? { sheduleDate: resolvedScheduleDate } : {}),
         ...(liveTotal != null ? { newTotal: liveTotal } : {}),
         isPaid: 1,
         ...(hasExtraDue ? { syncMoneyPaid: true } : {}),
@@ -704,15 +750,23 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
     try {
       setSubmitting("confirm");
-      if (orderId) {
-        await orderService.confirmOrderWithLivePrices({
-          orderId,
+      if (effectiveOrderId || processOrderId) {
+        const confirmRes = await orderService.confirmOrderWithLivePrices({
+          orderId: effectiveOrderId || orderId,
           processOrderId: processOrderId || undefined,
+          ...(resolvedScheduleDate ? { sheduleDate: resolvedScheduleDate } : {}),
           ...(liveTotal != null ? { newTotal: liveTotal } : {}),
           ...(isUnpaidCardOrder ? { isPaid: 1 } : {}),
         });
+        const confirmedInvNo = confirmRes?.data?.data?.invNo;
+        if (confirmedInvNo && invoiceNo === "N/A") {
+          setSuccessInvoiceNo(String(confirmedInvNo));
+        }
       }
-      showSuccess();
+      if (invoiceNo !== "N/A") {
+        setSuccessInvoiceNo(invoiceNo);
+      }
+      setShowSuccessOverlay(true);
     } catch (err: any) {
       console.error("Confirm order failed:", err?.response?.data || err);
       Alert.alert(
@@ -725,9 +779,18 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleCancel = () => {
-    const effectiveOrderId = orderId ? String(orderId) : "";
+    const effectiveOrderId = parentOrderId
+      ? String(parentOrderId)
+      : order?.orderId
+        ? String(order.orderId)
+        : orderId
+          ? String(orderId)
+          : "";
     const processOrderId =
-      order?.processOrderId || order?.proOrderId || order?.id || orderId;
+      paramProcessOrderId ??
+      order?.processOrderId ??
+      order?.proOrderId ??
+      (paramIsRecurring ? undefined : order?.id || orderId);
 
     const pkgMap = new Map<string, any>();
     rawPackagesData.forEach((p: any) => {
@@ -888,11 +951,20 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
             marginBottom: 12,
           }}
         >
-          Here is the updated total for your order{" "}
-          <Text style={{ fontWeight: "700", color: "#111" }}>
-            [{invoiceNo}]
-          </Text>
-          {placed.date ? ` placed at ${placed.time} on ${placed.date}.` : "."}
+          {invoiceNo && invoiceNo !== "N/A" ? (
+            <>
+              Here is the updated total for your order{" "}
+              <Text style={{ fontWeight: "700", color: "#111" }}>
+                [{invoiceNo}]
+              </Text>
+              {placed.date ? ` placed at ${placed.time} on ${placed.date}.` : "."}
+            </>
+          ) : (
+            <>
+              Here is the updated total for your scheduled delivery
+              {scheduleDate !== "N/A" ? ` on ${scheduleDate}.` : "."}
+            </>
+          )}
         </Text>
 
         {/* NOTICE */}
@@ -915,7 +987,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           <Text
             style={{ flex: 1, fontSize: 11, color: "#111", lineHeight: 16 }}
           >
-            Review & confirm your updated order details below by 6:00 PM today.
+            Review & confirm your updated order details below by 11:59 PM today.
             Please confirm to proceed with scheduling or cancel if no longer
             needed.
           </Text>
@@ -949,9 +1021,16 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => {
-              if (orderId) {
+              const targetId = orderId || parentOrderId;
+              if (targetId) {
                 navigation.navigate("ConfirmOrderDetailsScreen", {
-                  orderId: String(orderId),
+                  orderId: String(targetId),
+                  parentOrderId: parentOrderId ? String(parentOrderId) : undefined,
+                  processOrderId: paramProcessOrderId ?? order?.processOrderId ?? null,
+                  sheduleDate:
+                    paramSheduleDate ||
+                    (order?.sheduleDate ? String(order.sheduleDate).slice(0, 10) : undefined),
+                  isRecurring: paramIsRecurring,
                 });
               }
             }}

@@ -206,9 +206,21 @@ export type RootStackParamList = {
   ChoosePickupCentre: { orderContext?: OrderContext } | undefined;
   OrderHistory: undefined;
   OrderDetails: { orderId: string } | undefined;
-  ConfirmOrderDetailsScreen: { orderId: string } | undefined;
+  ConfirmOrderDetailsScreen: {
+    orderId: string;
+    parentOrderId?: string;
+    processOrderId?: string | number | null;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+  } | undefined;
   ViewLocation: { latitude: number; longitude: number; title: string };
-  OrderConfirmation: { orderId: string } | undefined;
+  OrderConfirmation: {
+    orderId: string;
+    parentOrderId?: string;
+    processOrderId?: string | number | null;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+  } | undefined;
   ReviewPackage: {
     orderId?: number | string;
     invoiceNo?: string;

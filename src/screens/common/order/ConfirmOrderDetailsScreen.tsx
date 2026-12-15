@@ -103,6 +103,9 @@ const formatScheduleTime = (raw: any): string | null => {
 
 const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
   const orderId = route.params?.orderId;
+  const parentOrderId = route.params?.parentOrderId;
+  const paramSheduleDate = route.params?.sheduleDate;
+  const paramIsRecurring = Boolean(route.params?.isRecurring);
   const userProfile = useSelector((state: RootState) => state.auth?.userProfile);
   const [order, setOrder] = useState<any>(null);
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
@@ -317,17 +320,148 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   useEffect(() => {
+    const applyOrderPackages = (rawPackages: any[]) => {
+      const packageMap = new Map<string, Package>();
+
+      rawPackages.forEach((p: any) => {
+        const key = String(p.packageId || p.displayName);
+        const priceNum =
+          typeof p.priceNum === "number"
+            ? p.priceNum
+            : typeof p.productPrice === "number"
+              ? p.productPrice
+              : parseFloat(
+                String(p.productPrice || "")
+                  .replace(/Rs\.?/i, "")
+                  .replace(/,/g, "")
+                  .trim(),
+              ) || 0;
+        const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
+
+        if (packageMap.has(key)) {
+          const existing = packageMap.get(key)!;
+          existing.quantity += qty;
+        } else {
+          packageMap.set(key, {
+            id: packageMap.size + 1,
+            name: p.displayName,
+            quantity: qty,
+            price: priceNum,
+            image:
+              p.packageImage ||
+              p.image ||
+              (p.products && p.products[0]?.image) ||
+              "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
+            packageImage: p.packageImage || p.image,
+            packingStatus: p.packingStatus,
+            items: (p.products || []).map((prod: any) => {
+              const qtyNum =
+                parseFloat(String(prod.qty ?? prod.quantity ?? 0)) || 0;
+              return {
+                itemName: prod.itemName || prod.typeName || "Item",
+                quantity: `${qtyNum} kg`,
+                image:
+                  prod.image ||
+                  "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
+              };
+            }),
+          });
+        }
+      });
+
+      setPackages(Array.from(packageMap.values()));
+    };
+
+    const applyOrderAdditionalItems = (rawItems: any[]) => {
+      const mappedItems: CartItem[] = rawItems.map(
+        (item: any, idx: number) => {
+          const priceNum = parsePriceValue(item.price) ?? 0;
+
+          const originalPriceNum =
+            parsePriceValue(item.normalPrice) ??
+            parsePriceValue(item.originalPrice) ??
+            parsePriceValue(item.oldPrice) ??
+            parsePriceValue(item.actualPrice) ??
+            parsePriceValue(item.comPrice);
+
+          const hasDiscount =
+            originalPriceNum != null && originalPriceNum > priceNum;
+
+          const qty = parseFloat(item.qty) || 1;
+
+          const qtyInKg =
+            String(item.unit || "kg").toLowerCase() === "g"
+              ? qty / 1000
+              : qty;
+          const mktNormal = parsePriceValue(item.marketNormalPrice);
+          const mktDiscounted = parsePriceValue(item.marketDiscountedPrice);
+
+          const todayPriceRaw =
+            mktDiscounted != null && mktDiscounted > 0
+              ? mktDiscounted * qtyInKg
+              : mktNormal != null && mktNormal > 0
+                ? mktNormal * qtyInKg
+                : null;
+          const todayNormalRaw =
+            mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
+
+          const currentNormal = todayNormalRaw ?? priceNum;
+          const currentNet = todayPriceRaw ?? priceNum;
+          const hasCurrentPromo =
+            todayNormalRaw != null &&
+            todayPriceRaw != null &&
+            todayNormalRaw - todayPriceRaw > 0.01;
+
+          return {
+            id: idx + 1,
+            name: item.displayName || "Unknown Item",
+            quantity: `${qty} ${item.unit || "units"}`,
+            price: priceNum,
+
+            oldPrice:
+              todayPriceRaw == null && hasDiscount
+                ? originalPriceNum!
+                : undefined,
+            image:
+              item.image ||
+              "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
+            todayPrice: currentNet,
+            todayNormalPrice: hasCurrentPromo ? currentNormal : undefined,
+            rawDiscount: parsePriceValue(item.discount) ?? 0,
+          };
+        },
+      );
+      setCartItems(mappedItems);
+    };
+
     const fetchAllOrderDetails = async () => {
-      if (!orderId) {
+      if (!orderId && !parentOrderId) {
         setLoading(false);
         return;
       }
       try {
         setLoading(true);
+        const recurringTargetId = parentOrderId || orderId;
+        if (paramIsRecurring && recurringTargetId && paramSheduleDate) {
+          const subRes = await orderService.getSubscriptionDeliveryConfirmation(
+            recurringTargetId,
+            paramSheduleDate,
+          );
+          const payload = subRes.data?.data;
+          if (subRes.data?.status && payload) {
+            if (payload.order) setOrder(payload.order);
+            if (Array.isArray(payload.packages)) applyOrderPackages(payload.packages);
+            if (Array.isArray(payload.additionalItems)) {
+              applyOrderAdditionalItems(payload.additionalItems);
+            }
+          }
+          return;
+        }
+
         const [orderRes, packagesRes, itemsRes] = await Promise.all([
-          orderService.getOrderById(orderId),
-          orderService.getOrderPackages(orderId),
-          orderService.getOrderAdditionalItems(orderId),
+          orderService.getOrderById(String(orderId)),
+          orderService.getOrderPackages(String(orderId)),
+          orderService.getOrderAdditionalItems(String(orderId)),
         ]);
 
         if (orderRes.data && orderRes.data.status) {
@@ -335,121 +469,11 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
         }
 
         if (packagesRes.data && packagesRes.data.status) {
-          const rawPackages: any[] = packagesRes.data.data;
-          const packageMap = new Map<string, Package>();
-
-          rawPackages.forEach((p: any) => {
-            const key = String(p.packageId || p.displayName);
-            const priceNum =
-              typeof p.priceNum === "number"
-                ? p.priceNum
-                : typeof p.productPrice === "number"
-                  ? p.productPrice
-                  : parseFloat(
-                    String(p.productPrice || "")
-                      .replace(/Rs\.?/i, "")
-                      .replace(/,/g, "")
-                      .trim(),
-                  ) || 0;
-            const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
-
-            if (packageMap.has(key)) {
-              const existing = packageMap.get(key)!;
-              existing.quantity += qty;
-            } else {
-              packageMap.set(key, {
-                id: packageMap.size + 1,
-                name: p.displayName,
-                quantity: qty,
-                price: priceNum,
-                image:
-                  p.packageImage ||
-                  p.image ||
-                  (p.products && p.products[0]?.image) ||
-                  "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
-                packageImage: p.packageImage || p.image,
-                packingStatus: p.packingStatus,
-                items: (p.products || []).map((prod: any) => {
-                  const qtyNum =
-                    parseFloat(String(prod.qty ?? prod.quantity ?? 0)) || 0;
-                  return {
-                    itemName: prod.itemName || prod.typeName || "Item",
-                    quantity: `${qtyNum} kg`,
-                    image:
-                      prod.image ||
-                      "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
-                  };
-                }),
-              });
-            }
-          });
-
-          setPackages(Array.from(packageMap.values()));
+          applyOrderPackages(packagesRes.data.data || []);
         }
 
         if (itemsRes.data && itemsRes.data.status) {
-          const mappedItems: CartItem[] = itemsRes.data.data.map(
-            (item: any, idx: number) => {
-              const priceNum = parsePriceValue(item.price) ?? 0;
-
-
-              const originalPriceNum =
-                parsePriceValue(item.normalPrice) ??
-                parsePriceValue(item.originalPrice) ??
-                parsePriceValue(item.oldPrice) ??
-                parsePriceValue(item.actualPrice) ??
-                parsePriceValue(item.comPrice);
-
-              const hasDiscount =
-                originalPriceNum != null && originalPriceNum > priceNum;
-
-              const qty = parseFloat(item.qty) || 1;
-
-
-              const qtyInKg =
-                String(item.unit || "kg").toLowerCase() === "g"
-                  ? qty / 1000
-                  : qty;
-              const mktNormal = parsePriceValue(item.marketNormalPrice);
-              const mktDiscounted = parsePriceValue(item.marketDiscountedPrice);
-
-              const todayPriceRaw =
-                mktDiscounted != null && mktDiscounted > 0
-                  ? mktDiscounted * qtyInKg
-                  : mktNormal != null && mktNormal > 0
-                    ? mktNormal * qtyInKg
-                    : null;
-              const todayNormalRaw =
-                mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
-
-
-              const currentNormal = todayNormalRaw ?? priceNum;
-              const currentNet = todayPriceRaw ?? priceNum;
-              const hasCurrentPromo =
-                todayNormalRaw != null &&
-                todayPriceRaw != null &&
-                todayNormalRaw - todayPriceRaw > 0.01;
-
-              return {
-                id: idx + 1,
-                name: item.displayName || "Unknown Item",
-                quantity: `${qty} ${item.unit || "units"}`,
-                price: priceNum,
-
-                oldPrice:
-                  todayPriceRaw == null && hasDiscount
-                    ? originalPriceNum!
-                    : undefined,
-                image:
-                  item.image ||
-                  "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
-                todayPrice: currentNet,
-                todayNormalPrice: hasCurrentPromo ? currentNormal : undefined,
-                rawDiscount: parsePriceValue(item.discount) ?? 0,
-              };
-            },
-          );
-          setCartItems(mappedItems);
+          applyOrderAdditionalItems(itemsRes.data.data || []);
         }
       } catch (err) {
         console.error("Error fetching order details:", err);
@@ -459,7 +483,7 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
     };
 
     fetchAllOrderDetails();
-  }, [orderId]);
+  }, [orderId, parentOrderId, paramIsRecurring, paramSheduleDate]);
 
   const NORMAL_STAGES = [
     "Ordered",
