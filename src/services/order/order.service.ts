@@ -13,6 +13,16 @@ class OrderService {
         return apiClient.get(ENDPOINTS.ORDER.GET_RECURRING_ORDER_DETAILS.replace(":parentOrderId", parentOrderId), { headers });
     }
 
+    async getPausableDates(orderId: string) {
+        const headers = await getAuthHeader();
+        return apiClient.get(ENDPOINTS.ORDER.GET_PAUSABLE_DATES.replace(":orderId", orderId), { headers });
+    }
+
+    async pauseOrders(payload: {orderId: string, pauseDates: string[]} ) {
+        const headers = await getAuthHeader();
+        return apiClient.post(ENDPOINTS.ORDER.PAUSE_ORDERS, payload ,{ headers });
+    }
+
     async getScheduleOrders(sheduleDate?: string) {
         const headers = await getAuthHeader();
         const url = sheduleDate
