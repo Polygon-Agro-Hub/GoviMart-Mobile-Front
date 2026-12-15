@@ -318,7 +318,7 @@ const PackageConfirmation: React.FC<Props> = ({ navigation, route }) => {
           >
             Two days before the delivery, the customer will receive an in-app
             notification with the exact produce and quantities.{"\n"}
-            Confirm the order between 8:00AM and 6:00PM to finalize it for
+            Confirm the order between 8:00AM and 11:59PM to finalize it for
             dispatch.
           </Text>
         </TouchableOpacity>
