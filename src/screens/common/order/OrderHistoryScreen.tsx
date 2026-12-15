@@ -1064,8 +1064,9 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
                         <View
                           style={{
                             width: 1,
-                            height: 14,
-                            backgroundColor: "#E1E4E8",
+                            height: 20,
+                            backgroundColor: "#E1E7EE",
+                            marginHorizontal: 5
                           }}
                         />
 
@@ -1110,8 +1111,9 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
                         <View
                           style={{
                             width: 1,
-                            height: 14,
+                            height: 20,
                             backgroundColor: "#E1E4E8",
+                            marginHorizontal: 5
                           }}
                         />
 
