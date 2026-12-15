@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { View, Text, TouchableOpacity, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW } from "@/constants/subscription";
 
 export interface ReadyToConfirmOrderData {
   orderId: string | number;
@@ -44,6 +45,7 @@ export const getTimeElapsedFrom8AM = (): string => {
 };
 
 export const isWithinConfirmWindow = (): boolean => {
+  if (TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW) return true;
   const now = new Date();
   const currentHour = now.getHours();
   return currentHour >= 8 && currentHour <= 23;
