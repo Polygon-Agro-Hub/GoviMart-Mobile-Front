@@ -400,7 +400,9 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
     };
 
     // TODO: wire up to your subscription APIs
-    const handlePauseSubscription = () => { };
+    const handlePauseSubscription = () => {
+        navigation.navigate("PauseOrders", { orderId: recurringId! });
+     };
     const handleCancelSubscription = () => { };
 
     const statusStyle = summary ? getStatusStyle(summary.status) : null;
