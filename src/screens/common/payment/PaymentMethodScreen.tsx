@@ -59,6 +59,7 @@ interface Props {
 }
 
 type PaymentType = "cash" | "card";
+type SelectedPaymentOption = "wallet" | "cash" | "card";
 
 let paymentSessionEndTime: number | null = null;
 
@@ -150,6 +151,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const isSubscription = Boolean(
     orderContext?.isSubscription && orderContext?.subscriptionPlan,
   );
+  const resolvedIsFinalizeImdt = isSubscription
+    ? 1
+    : orderContext?.isFinalizeImdt === 1
+      ? 1
+      : 0;
   const subscriptionOrderFields = isSubscription
     ? {
         cartId: 0,
@@ -195,18 +201,39 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
   const navigateToOrigin = useCallback(() => {
     if (isSubscription) {
+      const state = navigation.getState?.();
+      const routes = state?.routes || [];
+      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("ViewPackage");
+      if (viewPkgIdx !== -1) {
+        const stepsBack = routes.length - 1 - viewPkgIdx;
+        if (stepsBack > 0) {
+          navigation.pop(stepsBack);
+          return;
+        }
+      }
+
       const subPkg = orderContext?.packages?.[0];
       if (subPkg?.id) {
-        navigation.navigate("ViewPackage", {
-          packageId: subPkg.id,
-          packageName: subPkg.name || "Package",
-          image: subPkg.image || "",
-          price: Number(subPkg.price) || 0,
-          packageType: subPkg.packageType || "Recurring",
-          endDate: subPkg.endDate || undefined,
+        navigation.reset({
+          index: 1,
+          routes: [
+            { name: "Home" },
+            {
+              name: "ViewPackage",
+              params: {
+                packageId: subPkg.id,
+                packageName: subPkg.name || "Package",
+                image: subPkg.image || "",
+                price: Number(subPkg.price) || 0,
+                packageType: subPkg.packageType || "Recurring",
+                endDate: subPkg.endDate || undefined,
+              },
+            },
+          ],
         });
         return;
       }
+
       if (navigation.canGoBack()) {
         navigation.goBack();
         return;
@@ -387,7 +414,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       ? true
       : (cartPackages?.length || 0) > 0 ||
         (orderContext?.packageTotal || 0) > 0;
-    const isPackageFlow = orderContext?.isFinalizeImdt !== 1 && hasPkg;
+    const isPackageFlow = resolvedIsFinalizeImdt !== 1 && hasPkg;
     const alaCarteOnly = !hasPkg;
 
     const buyerType = userProfile?.buyerType || orderContext?.buyerType;
@@ -586,12 +613,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const [creditBalance, setCreditBalance] = useState<number>(0);
   const [cashLimit, setCashLimit] = useState<number | null>(null);
   const [isLimitLoading, setIsLimitLoading] = useState<boolean>(true);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentType>(
+  const [selectedOption, setSelectedOption] = useState<SelectedPaymentOption>(
     isSubscription ? "card" : "cash",
   );
-  const [useCredit, setUseCredit] = useState(false);
 
-  const isImmediateFinalize = orderContext?.isFinalizeImdt === 1;
+  const isImmediateFinalize = resolvedIsFinalizeImdt === 1;
   const isZeroCreditLimit = cashLimit !== null && cashLimit <= 0;
   const isExceedCashLimit = cashLimit !== null && totalAmount >= cashLimit;
   const isCashDisabled =
@@ -648,19 +674,28 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     fetchBalanceAndLimit();
   }, []);
 
-  useEffect(() => {
-    if (isCashDisabled) {
-      setPaymentMethod("card");
-    }
-  }, [isCashDisabled]);
+  const hasEnoughWalletBalance =
+    creditBalance > 0 && creditBalance >= totalAmount;
 
-  const creditUsed = useCredit ? Math.min(creditBalance, totalAmount) : 0;
+  useEffect(() => {
+    if (selectedOption === "cash" && isCashDisabled) {
+      setSelectedOption("card");
+    } else if (selectedOption === "wallet" && !hasEnoughWalletBalance) {
+      setSelectedOption(isCashDisabled ? "card" : "cash");
+    }
+  }, [selectedOption, isCashDisabled, hasEnoughWalletBalance]);
+
+  const useCredit = selectedOption === "wallet" && hasEnoughWalletBalance;
+  const paymentMethod: PaymentType =
+    selectedOption === "cash" ? "cash" : "card";
+
+  const creditUsed = useCredit ? totalAmount : 0;
 
   const remainingAfterCredit = totalAmount - creditUsed;
 
-  const paymentAmount = useCredit ? remainingAfterCredit : totalAmount;
+  const paymentAmount = useCredit ? 0 : totalAmount;
 
-  const isFullCredit = useCredit && creditUsed > 0 && paymentAmount <= 0;
+  const isFullCredit = useCredit && totalAmount > 0 && paymentAmount <= 0;
 
   const handleCheckoutSuccess = async (orderId: string, cardHolder?: string) => {
     // Prevent double invocation if WebView fires onSuccess multiple times
@@ -1045,7 +1080,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: paymentAmount,
             isPaid: 1,
             amount: totalAmount,
-            isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+            isFinalizeImdt: resolvedIsFinalizeImdt,
             checkoutDetails: {
               ...(orderContext?.checkoutDetails || {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
@@ -1150,7 +1185,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: 0,
             isPaid: 0,
             amount: 0,
-            isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+            isFinalizeImdt: resolvedIsFinalizeImdt,
             checkoutDetails: {
               ...(orderContext?.checkoutDetails || {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
@@ -1287,7 +1322,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         moneyPaid: paymentAmount,
         // Full credit payment: processorders.isPaid = 1 and amount = total
         ...(isFullCredit ? { isPaid: 1, amount: totalAmount } : {}),
-        isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+        isFinalizeImdt: resolvedIsFinalizeImdt,
         checkoutDetails: {
           ...(orderContext?.checkoutDetails || {
             deliveryMethod: orderContext?.deliveryMethod || "home",
@@ -1723,153 +1758,148 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             </Text>
           </View>
 
-          {/* CREDIT BALANCE */}
-          {creditBalance > 0 && (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setUseCredit(!useCredit)}
+          {/* POLYGON WALLET (only selectable when creditBalance >= totalAmount; mutually exclusive with Cash & Card) */}
+          <TouchableOpacity
+            activeOpacity={hasEnoughWalletBalance && !isLimitLoading ? 0.85 : 1}
+            disabled={!hasEnoughWalletBalance || isLimitLoading}
+            onPress={() => {
+              if (hasEnoughWalletBalance) {
+                setSelectedOption("wallet");
+              }
+            }}
+            style={{
+              marginHorizontal: 15,
+              borderWidth: 1.5,
+              borderColor:
+                useCredit && hasEnoughWalletBalance ? "#FF8A00" : "#E1E7EE",
+              borderRadius: 20,
+              paddingHorizontal: 16,
+              paddingVertical: 14,
+              backgroundColor: "#FFFFFF",
+              opacity: !hasEnoughWalletBalance && !isLimitLoading ? 0.42 : 1,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: useCredit && hasEnoughWalletBalance ? 0.08 : 0.03,
+              shadowRadius: 4,
+              elevation: useCredit && hasEnoughWalletBalance ? 3 : 1,
+              marginBottom: !isLimitLoading && !hasEnoughWalletBalance ? 8 : 14,
+            }}
+          >
+            {/* Radio / Check Circle */}
+            <View
               style={{
-                marginHorizontal: 15,
-                minHeight: 110,
-                borderWidth: 1.5,
-                borderColor: useCredit ? "#FF9114" : "#E1E7EE",
-                borderRadius: 20,
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-                backgroundColor: useCredit ? "#FFF4E8" : "#FFFFFF",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: useCredit ? 0.08 : 0.04,
-                shadowRadius: 4,
-                elevation: 2,
+                position: "absolute",
+                top: 12,
+                right: 12,
+                width: 22,
+                height: 22,
+                borderRadius: 11,
+                backgroundColor:
+                  useCredit && hasEnoughWalletBalance ? "#000000" : "#FFFFFF",
+                borderWidth: useCredit && hasEnoughWalletBalance ? 0 : 2,
+                borderColor: !hasEnoughWalletBalance ? "#CBD5E1" : "#BAC2C7",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              {useCredit && hasEnoughWalletBalance && (
+                <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+              )}
+            </View>
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
+              {/* Wallet Icon */}
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: "#FF9114",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  marginRight: 14,
+                }}
+              >
+                <FontAwesome6 name="wallet" solid size={18} color="#FFFFFF" />
+              </View>
+
+              {/* Wallet Text Details */}
+              <View style={{ flex: 1, paddingRight: 26 }}>
+                <Text
+                  style={{
+                    fontSize: 16,
+                    fontWeight: "700",
+                    color: "#111111",
+                  }}
+                >
+                  Use My Polygon Wallet
+                </Text>
+
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    color: "#6B7280",
+                    marginTop: 4,
+                  }}
+                >
+                  Available Balance :{" "}
+                  <Text
+                    style={{
+                      color: useCredit ? "#FF8A00" : "#111111",
+                      fontWeight: "700",
+                    }}
+                  >
+                    Rs.{" "}
+                    {creditBalance.toLocaleString("en-US", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </Text>
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {!isLimitLoading && !hasEnoughWalletBalance && (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-start",
+                marginHorizontal: 18,
                 marginBottom: 14,
               }}
             >
-              {/* Badge */}
-              <View
+              <Ionicons
+                name="alert-circle"
+                size={16}
+                color="#EF4444"
+                style={{ marginTop: 1, marginRight: 6 }}
+              />
+              <Text
                 style={{
-                  position: "absolute",
-                  top: 12,
-                  left: 60,
-                  backgroundColor: useCredit ? "#34C759" : "#000000",
-                  borderRadius: 4,
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
+                  flex: 1,
+                  fontSize: 12.5,
+                  color: "#EF4444",
+                  lineHeight: 17,
                 }}
               >
-                <View
-                  style={{ flexDirection: "row", gap: 4, alignItems: "center" }}
-                >
-                  <FontAwesome6
-                    name={useCredit ? "check" : "star"}
-                    solid
-                    size={11}
-                    color="#FFF"
-                  />
-                  <Text
-                    style={{
-                      color: "#FFF",
-                      fontSize: 11.5,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {useCredit ? "Applied" : "Recommended"}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Check */}
-              <View
-                style={{
-                  position: "absolute",
-                  top: 12,
-                  right: 12,
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  backgroundColor: useCredit ? "#FF9114" : "#FFF",
-                  borderWidth: useCredit ? 0 : 2,
-                  borderColor: "#BAC2C7",
-                  justifyContent: "center",
-                  alignItems: "center",
-                }}
-              >
-                {useCredit && (
-                  <Ionicons name="checkmark" size={14} color="#FFF" />
-                )}
-              </View>
-
-              {/* Content */}
-              <View
-                style={{
-                  flexDirection: "row",
-                  marginTop: 26,
-                }}
-              >
-                {/* Credit Icon */}
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: "#FF9114",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    marginRight: 12,
-                  }}
-                >
-                  <FontAwesome6 name="wallet" solid size={18} color="#FFF" />
-                </View>
-
-                {/* Content */}
-                <View style={{ flex: 1, paddingRight: 20 }}>
-                  <Text
-                    style={{
-                      fontSize: 15,
-                      fontWeight: "700",
-                      color: "#111111",
-                    }}
-                  >
-                    Use My Polygon Wallet
-                  </Text>
-
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      color: "#6B7280",
-                      marginTop: 4,
-                    }}
-                  >
-                    Available Balance :{" "}
-                    <Text
-                      style={{
-                        color: useCredit ? "#FF9114" : "#111111",
-                        fontWeight: "700",
-                      }}
-                    >
-                      Rs.{" "}
-                      {creditBalance.toLocaleString("en-US", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </Text>
-                  </Text>
-
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      color: "#6B7280",
-                      lineHeight: 17,
-                      marginTop: 4,
-                    }}
-                  >
-                    {isSubscription
-                      ? "Pay with your Polygon Wallet and pay the rest with card."
-                      : "Pay with your Polygon Wallet and pay the rest with cash or card."}
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
+                You only have{" "}
+                <Text style={{ fontWeight: "700" }}>
+                  Rs.{" "}
+                  {creditBalance.toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                  .
+                </Text>{" "}
+                Please recharge your polygon wallet to pay using polygon wallet.
+              </Text>
+            </View>
           )}
 
           {/* CASH (hidden for subscription orders) */}
@@ -1878,12 +1908,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               <PaymentOptionCard
                 title="Pay with Cash"
                 description="Pay the full amount in cash upon delivery."
-                total={paymentAmount}
+                total={totalAmount}
                 icon="money-bill-wave"
                 iconColor="#00B83D"
-                selected={paymentMethod === "cash"}
+                selected={selectedOption === "cash"}
                 disabled={isCashDisabled || isLimitLoading}
-                onPress={() => setPaymentMethod("cash")}
+                onPress={() => setSelectedOption("cash")}
               />
 
               <View style={{ height: 12 }} />
@@ -1895,11 +1925,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             title="Pay with Card"
             titleImage={require("@/assets/images/payment/cards.webp")}
             description="Pay the full amount in using your card."
-            total={paymentAmount}
+            total={totalAmount}
             icon="credit-card"
             iconColor="#0788FF"
-            selected={paymentMethod === "card"}
-            onPress={() => setPaymentMethod("card")}
+            selected={selectedOption === "card"}
+            onPress={() => setSelectedOption("card")}
           />
 
           {/* CASH UNAVAILABLE BANNER */}
@@ -1949,6 +1979,40 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                     .
                   </>
                 )}
+              </Text>
+            </View>
+          )}
+
+          {isSubscription && (
+            <View
+              style={{
+                marginHorizontal: 15,
+                marginTop: 16,
+                backgroundColor: "#FFF5E9",
+                borderRadius: 18,
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: "700",
+                  color: "#111827",
+                  marginBottom: 4,
+                }}
+              >
+                Please Note :
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  color: "#4B5563",
+                  lineHeight: 18,
+                }}
+              >
+                Cash on delivery is not available for package subscription
+                orders.
               </Text>
             </View>
           )}

@@ -229,7 +229,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
   const hideAlert = () =>
     setAlertConfig((prev) => ({ ...prev, visible: false }));
 
-  const PAYMENT_CUTOFF_HOUR = 18; // 6 PM
+  const PAYMENT_CUTOFF_HOUR = 24; // 11:59 PM
 
   const isSameLocalDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() &&
@@ -527,7 +527,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         return;
       }
 
-      // 3) Payment Reminder !!! -> PaymentScreen (today only, before 6 PM)
+      // 3) Payment Reminder !!! -> PaymentScreen (today only, until 11:59 PM)
       if (isPaymentReminderTitle(item.title)) {
         if (!targetId) return;
 
@@ -558,7 +558,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         if (now.getHours() >= PAYMENT_CUTOFF_HOUR) {
           showAlert(
             "Payment Closed!",
-            "Payment is only available until 6:00 PM on the day the order is placed.",
+            "Payment is only available until 11:59 PM on the day the order is placed.",
             "warning",
           );
           return;

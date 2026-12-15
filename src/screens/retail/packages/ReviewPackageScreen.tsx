@@ -111,7 +111,7 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
   const [successInvoiceNo, setSuccessInvoiceNo] = useState<string>("");
   const [reminderCount, setReminderCount] = useState<number>(1);
 
-  const REVIEW_END_HOUR = 18;
+  const REVIEW_END_HOUR = 24;
   const pulseAnim = useRef(new Animated.Value(0.3)).current;
 
   const steps: FlowStep[] = useMemo(() => {
@@ -459,7 +459,7 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
     if (isLastStep && new Date().getHours() >= REVIEW_END_HOUR) {
       Alert.alert(
         "Time Ran Out",
-        "Package review is not allowed after 6:00 PM. Please try again tomorrow.",
+        "Package review is not allowed after 11:59 PM. Please try again tomorrow.",
         [
           {
             text: "OK",

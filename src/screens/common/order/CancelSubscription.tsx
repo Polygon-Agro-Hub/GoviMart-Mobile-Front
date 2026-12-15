@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -12,36 +12,67 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
+import { RouteProp } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "@/types/types";
+import orderService from "@/services/order/order.service";
+import {
+  SUBSCRIPTION_CANCEL_CONFIRM_WORD,
+  SUBSCRIPTION_CANCEL_FEE,
+} from "@/constants/subscription";
 
 type CancelSubscriptionNavigationProp = StackNavigationProp<
   RootStackParamList,
   "CancelSubscription"
 >;
+type Route = RouteProp<RootStackParamList, "CancelSubscription">;
 
 interface Props {
   navigation: CancelSubscriptionNavigationProp;
+  route: Route;
 }
 
-// TODO: replace with data from your store / API.
-const PLAN_NAME = "Package Subscription (Every Wednesday)";
-const CANCELLATION_FEE = "Rs. 2,000.00";
-const CONFIRM_WORD = "CANCEL";
-
-// TODO: replace with your real API call.
-const cancelSubscription = async (): Promise<void> => {
-  throw new Error("Cancel subscription API is not connected yet.");
-};
+const CONFIRM_WORD = SUBSCRIPTION_CANCEL_CONFIRM_WORD;
 
 const bold = { fontWeight: "700" as const };
 
-const CancelSubscription: React.FC<Props> = ({ navigation }) => {
+const CancelSubscription: React.FC<Props> = ({ navigation, route }) => {
+  const orderId = String(route.params?.orderId ?? "");
+  const [resolvedPlanName, setResolvedPlanName] = useState<string>(
+    route.params?.planName || "Package Subscription",
+  );
+  const cancelFeeAmount = route.params?.cancelFee ?? SUBSCRIPTION_CANCEL_FEE;
+  const formattedCancellationFee = `Rs. ${cancelFeeAmount.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
   const insets = useSafeAreaInsets();
   const [confirmText, setConfirmText] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const canSubmit = confirmText.trim() === CONFIRM_WORD && !loading;
+  useEffect(() => {
+    if (route.params?.planName || !orderId) return;
+    let active = true;
+    orderService
+      .getRecurringOrderDetails(orderId)
+      .then((res) => {
+        if (!active) return;
+        const d = res?.data?.recurringOrder;
+        if (!d) return;
+        const days = Array.isArray(d.selectedDays) ? d.selectedDays : [];
+        const dayTag = days.length ? ` (Every ${days.join(" & ")})` : "";
+        setResolvedPlanName(`Package Subscription${dayTag}`);
+      })
+      .catch(() => {
+        /* keep fallback title */
+      });
+    return () => {
+      active = false;
+    };
+  }, [orderId, route.params?.planName]);
+
+  const canSubmit = Boolean(orderId) && confirmText.trim() === CONFIRM_WORD && !loading;
 
   const notes = [
     <>
@@ -50,7 +81,7 @@ const CancelSubscription: React.FC<Props> = ({ navigation }) => {
       subscription ends.
     </>,
     <>
-      A <Text style={bold}>{CANCELLATION_FEE}</Text> cancellation fee will be
+      A <Text style={bold}>{formattedCancellationFee}</Text> cancellation fee will be
       deducted from the total refund value.
     </>,
     <>
@@ -62,14 +93,22 @@ const CancelSubscription: React.FC<Props> = ({ navigation }) => {
   ];
 
   const handleCancel = async () => {
+    if (!orderId) {
+      Alert.alert("Couldn't cancel subscription", "Invalid subscription order.");
+      return;
+    }
     setLoading(true);
     try {
-      await cancelSubscription();
+      const response = await orderService.cancelSubscription({ orderId });
+      if (!response?.data?.status) {
+        throw new Error(response?.data?.message || "Please try again.");
+      }
       navigation.goBack();
-    } catch (error) {
+    } catch (error: any) {
       Alert.alert(
         "Couldn't cancel subscription",
-        error instanceof Error ? error.message : "Please try again."
+        error?.response?.data?.message ||
+          (error instanceof Error ? error.message : "Please try again."),
       );
     } finally {
       setLoading(false);
@@ -123,7 +162,7 @@ const CancelSubscription: React.FC<Props> = ({ navigation }) => {
         <Text style={{ fontSize: 14, lineHeight: 20, color: "#4B4B63" }}>
           Are you sure you want to cancel your{"\n"}
           <Text style={{ fontWeight: "700", color: "#111827" }}>
-            {PLAN_NAME}
+            {resolvedPlanName}
           </Text>
           ?
         </Text>

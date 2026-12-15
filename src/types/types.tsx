@@ -162,8 +162,14 @@ export type RootStackParamList = {
   SaveCardInfo: undefined;
   Developer: undefined;
   Notification: undefined;
-  PauseOrders:undefined;
-  CancelSubscription:undefined;
+  PauseOrders:{orderId: string} | undefined;
+  CancelSubscription:
+    | {
+        orderId: string;
+        planName?: string;
+        cancelFee?: number;
+      }
+    | undefined;
   CheckoutScreen: { orderContext: OrderContext };
   ScheduleOrder: { orderContext: OrderContext };
   PaymentMethod: {
@@ -206,9 +212,21 @@ export type RootStackParamList = {
   ChoosePickupCentre: { orderContext?: OrderContext } | undefined;
   OrderHistory: undefined;
   OrderDetails: { orderId: string } | undefined;
-  ConfirmOrderDetailsScreen: { orderId: string } | undefined;
+  ConfirmOrderDetailsScreen: {
+    orderId: string;
+    parentOrderId?: string;
+    processOrderId?: string | number | null;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+  } | undefined;
   ViewLocation: { latitude: number; longitude: number; title: string };
-  OrderConfirmation: { orderId: string } | undefined;
+  OrderConfirmation: {
+    orderId: string;
+    parentOrderId?: string;
+    processOrderId?: string | number | null;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+  } | undefined;
   ReviewPackage: {
     orderId?: number | string;
     invoiceNo?: string;
@@ -256,6 +274,8 @@ export type RootStackParamList = {
     isPickup?: boolean;
     refundCreditAmount?: number;
     totalCardDue?: number;
+      isSubscription?: boolean;                  
+    subscriptionRefundDate?: string | null;    
     serviceFee?: number;
   } | undefined;
   OrderCancelConfirmation: {

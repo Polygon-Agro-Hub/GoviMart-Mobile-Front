@@ -359,9 +359,21 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
         const targetId = ord.processOrderId || ord.orderId;
 
         if (targetId) {
+          const isRecurringOrder = Boolean(
+            ord.isRecurring ||
+              (ord.sheduleType &&
+                String(ord.sheduleType).trim().toLowerCase() !== "one time") ||
+              ["subscription", "subcription"].includes(
+                String(ord.ordType || "").trim().toLowerCase(),
+              ),
+          );
           setReadyOrder({
-            orderId: targetId,
-            invoiceNo: ord.invNo || ord.invoiceNo || String(targetId),
+            orderId: ord.orderId || targetId,
+            processOrderId: ord.processOrderId ?? null,
+            sheduleDate: ord.sheduleDate || sheduleDateStr,
+            isRecurring: isRecurringOrder,
+            ordType: ord.ordType,
+            invoiceNo: ord.invNo || ord.invoiceNo || (isRecurringOrder ? null : String(targetId)),
             timeAgo: getTimeElapsedFrom8AM(),
             createdAt: ord.createdAt,
           });
@@ -897,10 +909,15 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
   }, [navigation, userToken]);
 
   const handleOpenOrderConfirmation = useCallback(
-    (orderId: string | number) => {
-      if (!orderId) return;
+    (readyOrd: NonNullable<typeof readyOrder>) => {
+      if (!readyOrd?.orderId && !readyOrd?.processOrderId) return;
+      const targetOrderId = String(readyOrd.processOrderId || readyOrd.orderId);
       navigation.navigate("OrderConfirmation", {
-        orderId: String(orderId),
+        orderId: targetOrderId,
+        parentOrderId: String(readyOrd.orderId),
+        processOrderId: readyOrd.processOrderId ?? null,
+        sheduleDate: readyOrd.sheduleDate,
+        isRecurring: Boolean(readyOrd.isRecurring),
       });
     },
     [navigation],
@@ -1202,7 +1219,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
         {showReadyBanner && (
           <ReadyToConfirmBanner
             order={readyOrder!}
-            onPress={() => handleOpenOrderConfirmation(readyOrder!.orderId)}
+            onPress={() => handleOpenOrderConfirmation(readyOrder!)}
           />
         )}
 
@@ -1397,11 +1414,6 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
                         (p: ProductCartItem) => p.id === product.id,
                       )
                       : null;
-                    const cartPackage = isPackage
-                      ? cartPackages.find(
-                        (p: PackageCartItem) => p.id === product.id,
-                      )
-                      : null;
 
                     const isExpanded = product.id === expandedItemId;
                     const snapshot = addTimeSnapshots[product.id];
@@ -1521,9 +1533,6 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
                     }
                     const calculatedProductPrice = cartItem
                       ? effectiveCartUnitPrice * weightMultiplier
-                      : basePrice;
-                    const calculatedPackagePrice = cartPackage
-                      ? basePrice * cartPackage.quantity
                       : basePrice;
                     const isMinimum = cartItem
                       ? cartItem.weight <= cartItem.minimumWeight
@@ -1900,12 +1909,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
                           {isPackage && (
                             <>
                               <Text className="text-black font-extrabold text-sm mt-2 text-center">
-                                Rs.{" "}
-                                {formatPrice(
-                                  cartPackage
-                                    ? calculatedPackagePrice
-                                    : basePrice,
-                                )}
+                                Rs. {formatPrice(basePrice)}
                               </Text>
 
                               {/* Add / Open ViewPackage Button */}
