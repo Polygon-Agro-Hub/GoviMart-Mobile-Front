@@ -18,9 +18,19 @@ class OrderService {
         return apiClient.get(ENDPOINTS.ORDER.GET_PAUSABLE_DATES.replace(":orderId", orderId), { headers });
     }
 
+    async getPausedDates(orderId: string) {
+        const headers = await getAuthHeader();
+        return apiClient.get(ENDPOINTS.ORDER.GET_PAUSED_DATES.replace(":orderId", orderId), { headers });
+    }
+
     async pauseOrders(payload: {orderId: string, pauseDates: string[]} ) {
         const headers = await getAuthHeader();
         return apiClient.post(ENDPOINTS.ORDER.PAUSE_ORDERS, payload ,{ headers });
+    }
+
+    async cancelSubscription(payload: { orderId: string }) {
+        const headers = await getAuthHeader();
+        return apiClient.post(ENDPOINTS.ORDER.CANCEL_SUBSCRIPTION, payload, { headers });
     }
 
     async getScheduleOrders(sheduleDate?: string) {

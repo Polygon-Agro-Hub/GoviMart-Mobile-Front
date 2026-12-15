@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RootStackParamList } from "@/types/types";
 import { RouteProp } from "@react-navigation/native";
 import orderService from "@/services/order/order.service";
+import { formatOrdinalLongDate as formatLongDate } from "@/utils/subscriptionDateUtils";
 
 type PauseOrdersNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -40,44 +41,6 @@ interface PauseInfo {
 }
 
 const CONFIRM_WORD = "PAUSE";
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-const ordinal = (n: number) => {
-  const v = n % 100;
-  if (v >= 11 && v <= 13) return `${n}th`;
-  switch (n % 10) {
-    case 1:
-      return `${n}st`;
-    case 2:
-      return `${n}nd`;
-    case 3:
-      return `${n}rd`;
-    default:
-      return `${n}th`;
-  }
-};
-
-// "2026-12-23" -> "23rd December 2026"
-const formatLongDate = (iso: string | null) => {
-  if (!iso) return "N/A";
-  const [y, m, d] = iso.split("-").map(Number);
-  if (!y || !m || !d) return iso;
-  return `${ordinal(d)} ${MONTHS[m - 1]} ${y}`;
-};
 
 const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
   const orderId = String(route.params?.orderId ?? "");

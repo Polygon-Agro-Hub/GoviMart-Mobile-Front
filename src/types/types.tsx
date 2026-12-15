@@ -163,7 +163,13 @@ export type RootStackParamList = {
   Developer: undefined;
   Notification: undefined;
   PauseOrders:{orderId: string} | undefined;
-  CancelSubscription:undefined;
+  CancelSubscription:
+    | {
+        orderId: string;
+        planName?: string;
+        cancelFee?: number;
+      }
+    | undefined;
   CheckoutScreen: { orderContext: OrderContext };
   ScheduleOrder: { orderContext: OrderContext };
   PaymentMethod: {
