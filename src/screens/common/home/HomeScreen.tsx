@@ -402,6 +402,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
           if (response.data && response.data.data) {
             const data = response.data.data;
             const current = userProfileRef.current;
+            const nextCreditBalance = Number(data.creditBalance || 0);
             const isDifferent =
               !current ||
               current.firstName !== data.firstName ||
@@ -410,7 +411,8 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
               current.image !== data.image ||
               current.buyerType !== data.buyerType ||
               current.email !== data.email ||
-              current.phoneNumber !== data.phoneNumber;
+              current.phoneNumber !== data.phoneNumber ||
+              current.creditBalance !== nextCreditBalance;
 
             if (isDifferent) {
               const updatedProfile = {
@@ -423,6 +425,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
                 phoneNumber: data.phoneNumber || current?.phoneNumber || "",
                 firstTimeUser: current?.firstTimeUser ?? 0,
                 id: data.id || current?.id,
+                creditBalance: nextCreditBalance,
               };
               dispatch(updateUserProfile(updatedProfile));
               await AsyncStorage.setItem(
@@ -791,6 +794,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
                     data.phoneNumber || userProfile?.phoneNumber || "",
                   firstTimeUser: userProfile?.firstTimeUser ?? 0,
                   id: data.id || userProfile?.id,
+                  creditBalance: Number(data.creditBalance || 0),
                 };
                 dispatch(updateUserProfile(updatedProfile));
                 await AsyncStorage.setItem(

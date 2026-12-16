@@ -58,6 +58,7 @@ export interface OrderContext {
   deliveryMethod?: "home" | "pickup" | string;
   checkoutDetails?: CheckoutDetails;
   paymentMethod?: "cash" | "card" | string;
+  creditBalance?: number;
   creditPaid?: number;
   moneyPaid?: number;
   isCoupon?: boolean;
