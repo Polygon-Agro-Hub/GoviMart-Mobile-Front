@@ -8,6 +8,20 @@ import CustomHeader from "@/component/common/CustomHeader";
 import NoDataFound from "@/component/common/NoDataFound";
 import LoadingPage from "@/component/common/LoadingPage";
 import orderService from "@/services/order/order.service";
+import {
+    formatOrdinalLongDate,
+    subtractDaysFromIso,
+} from "@/utils/subscriptionDateUtils";
+
+interface PausedDatesInfo {
+    orderId: string;
+    groupStatus?: string;
+    validUntil?: string | null;
+    pausedDates: string[];
+    records?: { id: number; orderId: string; pauseDate: string }[];
+    nextOrderDate: string | null;
+    confirmDate: string | null;
+}
 
 type RecurringOrderDetailsNavigationProp = StackNavigationProp<RootStackParamList, "RecurringOrderDetails">;
 type Route = RouteProp<RootStackParamList, "RecurringOrderDetails">;
@@ -100,7 +114,7 @@ const getStatusStyle = (status: string) => {
     if (s === "paused") {
         return { bg: "#E0F2FE", text: "#0369A1", dot: "#0284C7" };
     }
-    if (s === "cancelled") {
+    if (s === "cancelled" || s === "canceled" || s === "cancel") {
         return { bg: "#FEE2E2", text: "#A3232C", dot: "#A3232C" };
     }
     return { bg: "#F1F1F5", text: "#333333", dot: "#747990" };
@@ -296,6 +310,7 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
 
     const [orders, setOrders] = useState<Order[]>([]);
     const [detail, setDetail] = useState<any>(null);
+    const [pausedInfo, setPausedInfo] = useState<PausedDatesInfo | null>(null);
     const [loading, setLoading] = useState(true);
 
     useFocusEffect(
@@ -303,10 +318,32 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
             const load = async () => {
                 try {
                     setLoading(true);
-                    // -> GET /recurring-order/:parentOrderId
-                    const response =
-                        await orderService.getRecurringOrderDetails(recurringId!);
+                    // -> GET /recurring-order/:parentOrderId and GET /paused-dates/:orderId
+                    const [response, pausedResponse] = await Promise.all([
+                        orderService.getRecurringOrderDetails(recurringId!),
+                        orderService
+                            .getPausedDates(String(recurringId!))
+                            .catch(() => null),
+                    ]);
                     const data = response?.data?.recurringOrder;
+                    const pausedBody = pausedResponse?.data?.data ?? pausedResponse?.data;
+                    if (pausedResponse?.data?.status && pausedBody) {
+                        setPausedInfo({
+                            orderId: String(pausedBody.orderId || recurringId),
+                            groupStatus: pausedBody.groupStatus,
+                            validUntil: pausedBody.validUntil ?? null,
+                            pausedDates: Array.isArray(pausedBody.pausedDates)
+                                ? pausedBody.pausedDates
+                                : [],
+                            records: Array.isArray(pausedBody.records)
+                                ? pausedBody.records
+                                : [],
+                            nextOrderDate: pausedBody.nextOrderDate ?? null,
+                            confirmDate: pausedBody.confirmDate ?? null,
+                        });
+                    } else {
+                        setPausedInfo(null);
+                    }
                     if (response?.data?.status && data) {
                         setDetail(data);
                         setOrders(
@@ -335,6 +372,7 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                     console.log("Failed to load recurring order details: ", error);
                     setDetail(null);
                     setOrders([]);
+                    setPausedInfo(null);
                 } finally {
                     setLoading(false);
                 }
@@ -375,12 +413,29 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
             ).sort((a, b) => WEEK_ORDER.indexOf(a) - WEEK_ORDER.indexOf(b));
         }
 
+        const status = detail.groupStatus || pausedInfo?.groupStatus || "Active";
+        const normalizedStatus = String(status).trim().toLowerCase();
+        const isPaused = normalizedStatus === "paused";
+        const isCancelledOrFinished =
+            normalizedStatus === "cancelled" ||
+            normalizedStatus === "canceled" ||
+            normalizedStatus === "cancel" ||
+            normalizedStatus === "finished";
+        const nextOrderDate = pausedInfo?.nextOrderDate ?? null;
+        const confirmDate = nextOrderDate
+            ? (pausedInfo?.confirmDate ?? subtractDaysFromIso(nextOrderDate, 3))
+            : null;
+
         return {
             isPackage,
+            isPaused,
+            isCancelledOrFinished,
+            nextOrderDate,
+            confirmDate,
             title: isPackage
                 ? "Package Subscription"
                 : `${detail.scheduleType || "Recurring"} Recurring Order`,
-            status: detail.groupStatus || "Active", // ordersubcriptions.grpStatus
+            status, // ordersubcriptions.grpStatus
             packageLine:
                 isPackage && detail.packageName
                     ? `${detail.packageName}${hasValidPkgPrice ? ` · Rs. ${formatAmount(parsedPkgPrice)} / per package` : ""}`
@@ -393,17 +448,24 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                 detail.ordersUntil ? new Date(detail.ordersUntil) : null,
             ), // ordersubcriptions.lastSheduleDate
         };
-    }, [detail, orders]);
+    }, [detail, orders, pausedInfo]);
 
     const handleViewDetails = (order: Order) => {
         navigation.navigate("OrderDetails", { orderId: order.id });
     };
 
-    // TODO: wire up to your subscription APIs
     const handlePauseSubscription = () => {
         navigation.navigate("PauseOrders", { orderId: recurringId! });
-     };
-    const handleCancelSubscription = () => { };
+    };
+    const handleCancelSubscription = () => {
+        const planName = summary?.dayTag
+            ? `${summary.title} (${summary.dayTag})`
+            : summary?.title || "Package Subscription";
+        navigation.navigate("CancelSubscription", {
+            orderId: String(recurringId!),
+            planName,
+        });
+    };
 
     const statusStyle = summary ? getStatusStyle(summary.status) : null;
 
@@ -545,6 +607,63 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                             </View>
                         )}
 
+                        {/* Next Order / Final Pause Notice (when subscription is paused) */}
+                        {summary.isPackage && summary.isPaused && (
+                            <View
+                                style={{
+                                    flexDirection: "row",
+                                    alignItems: "flex-start",
+                                    backgroundColor: "#FFF5E9",
+                                    borderRadius: 12,
+                                    paddingHorizontal: 12,
+                                    paddingVertical: 10,
+                                    marginTop: 12,
+                                }}
+                            >
+                                <View
+                                    style={{
+                                        width: 8,
+                                        height: 8,
+                                        borderRadius: 4,
+                                        backgroundColor: "#F97316",
+                                        marginRight: 10,
+                                        marginTop: 5,
+                                    }}
+                                />
+                                <View style={{ flex: 1 }}>
+                                    {summary.nextOrderDate && summary.confirmDate ? (
+                                        <Text
+                                            style={{
+                                                fontSize: 12.5,
+                                                lineHeight: 18,
+                                                color: "#1F2937",
+                                            }}
+                                        >
+                                            You will get your next order by{" "}
+                                            <Text style={{ fontWeight: "700", color: "#111111" }}>
+                                                {formatOrdinalLongDate(summary.nextOrderDate)}
+                                            </Text>
+                                            . Confirm it by{" "}
+                                            <Text style={{ fontWeight: "700", color: "#111111" }}>
+                                                {formatOrdinalLongDate(summary.confirmDate)}
+                                            </Text>
+                                            .
+                                        </Text>
+                                    ) : (
+                                        <Text
+                                            style={{
+                                                fontSize: 12.5,
+                                                lineHeight: 18,
+                                                color: "#1F2937",
+                                            }}
+                                        >
+                                            You won’t receive any further orders under this subscription, as you’ve paused deliveries until the final delivery date.
+                                        </Text>
+                                    )}
+                                </View>
+                            </View>
+                        )}
+
                         <View
                             style={{
                                 height: 1,
@@ -564,8 +683,8 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                             <InfoItem label="Orders Until" value={summary.ordersUntil} />
                         </View>
 
-                        {/* Pause / Cancel (package subscription only) */}
-                        {summary.isPackage && (
+                        {/* Pause / Cancel (package subscription only; hidden when Cancelled or Finished) */}
+                        {summary.isPackage && !summary.isCancelledOrFinished && (
                             <>
                                 <View
                                     style={{
@@ -576,29 +695,33 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                                     }}
                                 />
                                 <View style={{ flexDirection: "row" }}>
-                                    <TouchableOpacity
-                                        activeOpacity={0.85}
-                                        onPress={handlePauseSubscription}
-                                        style={{
-                                            flex: 1,
-                                            height: 44,
-                                            borderRadius: 22,
-                                            backgroundColor: "#000000",
-                                            justifyContent: "center",
-                                            alignItems: "center",
-                                            marginRight: 10,
-                                        }}
-                                    >
-                                        <Text
+                                    {summary.isPaused ? (
+                                        <View style={{ flex: 1, marginRight: 10 }} />
+                                    ) : (
+                                        <TouchableOpacity
+                                            activeOpacity={0.85}
+                                            onPress={handlePauseSubscription}
                                             style={{
-                                                color: "#FFFFFF",
-                                                fontSize: 13,
-                                                fontWeight: "600",
+                                                flex: 1,
+                                                height: 44,
+                                                borderRadius: 22,
+                                                backgroundColor: "#000000",
+                                                justifyContent: "center",
+                                                alignItems: "center",
+                                                marginRight: 10,
                                             }}
                                         >
-                                            Pause Subscription
-                                        </Text>
-                                    </TouchableOpacity>
+                                            <Text
+                                                style={{
+                                                    color: "#FFFFFF",
+                                                    fontSize: 13,
+                                                    fontWeight: "600",
+                                                }}
+                                            >
+                                                Pause Subscription
+                                            </Text>
+                                        </TouchableOpacity>
+                                    )}
 
                                     <TouchableOpacity
                                         activeOpacity={0.85}

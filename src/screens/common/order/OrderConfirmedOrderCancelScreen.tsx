@@ -73,6 +73,23 @@ const groupPackages = (list: PackageItem[]): PackageItem[] => {
   return Array.from(map.values());
 };
 
+const MONTH_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+const ordinal = (n: number) => {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
+};
+
+// "2027-12-12" -> "12th December 2027 at 7:00 AM"
+const formatRefundDate = (raw?: string | null): string | null => {
+  const m = String(raw || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return `${ordinal(parseInt(m[3], 10))} ${MONTH_LONG[parseInt(m[2], 10) - 1]} ${m[1]} at 7:00 AM`;
+};
 
 const formatPrice = (value: number | string | null | undefined): string => {
   const num = Number(value ?? 0);
@@ -142,6 +159,8 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   const {
     orderId,
     processOrderId,
+    sheduleDate,
+    isPaid: passedIsPaid,
     hasAlaCarte: passedHasAlaCarte,
     hasAlacart: passedHasAlacart,
     packages: passedPackages,
@@ -157,6 +176,8 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     deliveryFee: passedDeliveryFee,
     isFreeDeliveryCoupon: passedIsFreeDeliveryCoupon,
     isPickup: passedIsPickup,
+    isSubscription: passedIsSubscription,
+    subscriptionRefundDate: passedSubscriptionRefundDate,
   } = (route.params || {}) as any;
 
   const hasAlaCarte = Boolean(
@@ -173,7 +194,9 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   const deliveryFeeCharged = isFreeDeliveryCoupon ? 0 : deliveryFee;
   const showDeliveryRow =
     !isPickup && (isFreeDeliveryCoupon || deliveryFee > 0);
-
+    
+    const isSubscription = Boolean(passedIsSubscription);
+  const refundDateLabel = formatRefundDate(passedSubscriptionRefundDate);
   const packages: PackageItem[] = useMemo(
     () =>
       passedPackages && passedPackages.length > 0
@@ -182,6 +205,8 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     [passedPackages],
   );
 
+
+  
   const [alaCarteItems, setAlaCarteItems] = useState<AlaCarteItem[]>([]);
 
   const [alaCarteLoading, setAlaCarteLoading] = useState<boolean>(
@@ -211,7 +236,11 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
         );
         if (!isMounted) return;
 
-        if (res.data?.status && Array.isArray(res.data.data)) {
+        if (
+          res.data?.status &&
+          Array.isArray(res.data.data) &&
+          (res.data.data.length > 0 || !passedAlaCarte?.length)
+        ) {
           const items: AlaCarteItem[] = res.data.data.map((it: any) => {
             const linePrice = parseFloat(it.price) || 0;
             const lineNormal = parseFloat(it.normalPrice) || 0;
@@ -356,7 +385,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     Number(passedTotalPaidCredit ?? 0),
     processOrderTotal,
   );
-
   const remainingAfterCredit = Math.max(0, processOrderTotal - totalPaidCredit);
 
   const isFullyPaidByCredit =
@@ -365,6 +393,11 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   const totalPaidCard = isFullyPaidByCredit
     ? 0
     : Math.min(Number(passedTotalPaidCard ?? 0), remainingAfterCredit);
+
+      // Amount the customer has already paid (shown in the banner)
+  const paidAmount = isSubscription
+    ? Number(passedTotalPaid ?? processOrderTotal)
+    : totalPaidCredit + totalPaidCard;
 
   const totalCardDue = isFullyPaidByCredit
     ? 0
@@ -394,6 +427,7 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
         await orderService.cancelOrderBeforeConfirm({
           orderId,
           processOrderId: processOrderId || undefined,
+          sheduleDate: sheduleDate || undefined,
         });
       }
       setAlertTitle("Order Cancelled");
@@ -477,23 +511,39 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
             scrollEventThrottle={16}
           >
             {/* Warning banner */}
-            <View className="mx-5 mt-2 bg-[#FDECEC] rounded-2xl p-4 flex-row">
+            <View className="mx-5 mt-2 bg-[#FFF4F6] rounded-2xl p-4 flex-row">
               <Ionicons
                 name="warning"
                 size={18}
-                color="#E11D48"
+                color="#FF383C"
                 style={{ marginTop: 2 }}
               />
-              <View className="ml-3 flex-1">
-                <Text className="text-[14px] font-bold text-[#E11D48]">
-                  You are about to cancel this order.
-                </Text>
-                <Text className="text-[13px] text-[#E11D48] mt-0.5">
-                  {refundCreditAmount > 0
-                    ? "The credit you paid for this order will be returned to your Polygon Wallet."
-                    : "This order will be cancelled immediately."}
-                </Text>
-              </View>
+         <View className="ml-3 flex-1">
+  <Text className="text-[14px] font-bold text-[#E11D48]">
+    You are about to cancel this order.
+  </Text>
+  <Text className="text-[13px] text-[#E11D48] mt-0.5">
+    
+    {paidAmount > 0 ? (
+      <>
+      This action cannot be undone.
+        {" "}The amount you have already paid,{" "}
+        <Text className="font-bold">Rs. {formatPrice(paidAmount)}</Text>, will
+        be refunded to your Polygon Wallet
+        {isSubscription && refundDateLabel ? (
+          <>
+            {" "}after your subscription ends on{" "}
+            <Text className="font-bold">{refundDateLabel}</Text>.
+          </>
+        ) : (
+          "."
+        )}
+      </>
+    ) : (
+      ""
+    )}
+  </Text>
+</View>
             </View>
 
             {/* Packages */}
@@ -625,26 +675,46 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
                 )}
 
                 {/* ── Payment breakdown ── */}
-                {totalPaidCard > 0 && (
+                {Boolean(passedIsPaid) &&
+                !method.includes("cash") &&
+                totalPaidCard + totalPaidCredit > 0 ? (
                   <SummaryRow
-                    label="Total Paid with Card"
-                    value={`Rs. ${formatPrice(totalPaidCard)}`}
+                    label="The amount you paid"
+                    value={`Rs. ${formatPrice(totalPaidCard + totalPaidCredit)}`}
                   />
+                ) : (
+                  <>
+                    {totalPaidCard > 0 && (
+                      <SummaryRow
+                        label="Total Paid with Card"
+                        value={`Rs. ${formatPrice(totalPaidCard)}`}
+                      />
+                    )}
+
+                    {totalCardDue > 0 && (
+                      <SummaryRow
+                        label="Total Pay with Card (Due)"
+                        value={`Rs. ${formatPrice(totalCardDue)}`}
+                      />
+                    )}
+
+                    {totalPaidCredit > 0 && (
+                      <SummaryRow
+                        label="Total Paid with Credit"
+                        value={`Rs. ${formatPrice(totalPaidCredit)}`}
+                      />
+                    )}
+                  </>
                 )}
 
-                {totalCardDue > 0 && (
-                  <SummaryRow
-                    label="Total Pay with Card (Due)"
-                    value={`Rs. ${formatPrice(totalCardDue)}`}
-                  />
-                )}
-
-                {totalPaidCredit > 0 && (
-                  <SummaryRow
-                    label="Total Paid with Credit"
-                    value={`Rs. ${formatPrice(totalPaidCredit)}`}
-                  />
-                )}
+                {Boolean(passedIsPaid) &&
+                  !method.includes("cash") &&
+                  totalCardDue > 0 && (
+                    <SummaryRow
+                      label="Total Pay with Card (Due)"
+                      value={`Rs. ${formatPrice(totalCardDue)}`}
+                    />
+                  )}
 
                 {totalCashDue > 0 && (
                   <SummaryRow
@@ -658,26 +728,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
                   value={`Rs. ${formatPrice(processOrderTotal)}`}
                   bold
                 />
-              </View>
-            )}
-
-            {/* Credit info component (only the credit that was paid) */}
-            {!alaCarteLoading && refundCreditAmount > 0 && (
-              <View className="mx-5 mt-6 bg-[#EAF9EE] border border-[#A6F4C5] rounded-3xl p-5 items-center">
-                <View className="w-12 h-12 rounded-full bg-[#22C55E] items-center justify-center">
-                  <Ionicons name="wallet" size={22} color="#fff" />
-                </View>
-                <Text className="text-[15px] font-bold text-[#15803D] mt-3 text-center">
-                  Amount will be credited to your Polygon Wallet
-                </Text>
-                <Text className="text-[13px] text-[#3F7A50] text-center mt-2 leading-5">
-                  After canceling, the credit amount you paid,{" "}
-                  <Text className="font-bold text-[#15803D]">
-                    Rs. {formatPrice(refundCreditAmount)}
-                  </Text>{" "}
-                  will be added back to your Polygon Wallet. You can use it for
-                  your next purchase.
-                </Text>
               </View>
             )}
 
@@ -702,7 +752,7 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
 
               <TextInput
                 value={confirmText}
-                onChangeText={setConfirmText}
+                onChangeText={(text) => setConfirmText(text.replace(/\s+$/, ""))}
                 placeholder="Type “CANCEL”"
                 placeholderTextColor="#B0B0B0"
                 autoCapitalize="characters"

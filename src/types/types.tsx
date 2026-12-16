@@ -163,7 +163,13 @@ export type RootStackParamList = {
   Developer: undefined;
   Notification: undefined;
   PauseOrders:{orderId: string} | undefined;
-  CancelSubscription:undefined;
+  CancelSubscription:
+    | {
+        orderId: string;
+        planName?: string;
+        cancelFee?: number;
+      }
+    | undefined;
   CheckoutScreen: { orderContext: OrderContext };
   ScheduleOrder: { orderContext: OrderContext };
   PaymentMethod: {
@@ -206,9 +212,21 @@ export type RootStackParamList = {
   ChoosePickupCentre: { orderContext?: OrderContext } | undefined;
   OrderHistory: undefined;
   OrderDetails: { orderId: string } | undefined;
-  ConfirmOrderDetailsScreen: { orderId: string } | undefined;
+  ConfirmOrderDetailsScreen: {
+    orderId: string;
+    parentOrderId?: string;
+    processOrderId?: string | number | null;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+  } | undefined;
   ViewLocation: { latitude: number; longitude: number; title: string };
-  OrderConfirmation: { orderId: string } | undefined;
+  OrderConfirmation: {
+    orderId: string;
+    parentOrderId?: string;
+    processOrderId?: string | number | null;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+  } | undefined;
   ReviewPackage: {
     orderId?: number | string;
     invoiceNo?: string;
@@ -222,6 +240,9 @@ export type RootStackParamList = {
   OrderConfirmedOrderCancelScreen: {
     orderId?: string | number;
     processOrderId?: string | number;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+    isPaid?: boolean;
     hasAlaCarte?: boolean;
     hasAlacart?: boolean;
     packages?: Array<{
@@ -256,6 +277,8 @@ export type RootStackParamList = {
     isPickup?: boolean;
     refundCreditAmount?: number;
     totalCardDue?: number;
+      isSubscription?: boolean;                  
+    subscriptionRefundDate?: string | null;    
     serviceFee?: number;
   } | undefined;
   OrderCancelConfirmation: {

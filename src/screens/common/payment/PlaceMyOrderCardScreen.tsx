@@ -200,14 +200,23 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
 
         // Flow 2: Order Confirmation (price changes)
         if (flowType === "order_confirmation") {
-          await orderService.confirmOrderWithLivePrices({
+          const confirmRes = await orderService.confirmOrderWithLivePrices({
             ...reviewPayload,
             isPaid: 1,
           });
+          const invCandidate = String(
+            confirmRes?.data?.data?.invNo ?? confirmRes?.data?.invNo ?? invoiceNumber ?? "",
+          ).trim();
+          const displayInv =
+            invCandidate && invCandidate.toUpperCase() !== "NULL" && invCandidate !== "N/A"
+              ? invCandidate
+              : "";
           setSubmitting(false);
           Alert.alert(
             "Successful!",
-            `Your order ${invoiceNumber || ""}\nconfirmed successfully!`,
+            displayInv
+              ? `Your order ${displayInv}\nconfirmed successfully!`
+              : "Your order confirmed successfully!",
             [
               {
                 text: "OK",
@@ -395,14 +404,23 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
 
       // Flow 2: Order Confirmation
       if (flowType === "order_confirmation") {
-        await orderService.confirmOrderWithLivePrices({
+        const confirmRes = await orderService.confirmOrderWithLivePrices({
           ...reviewPayload,
           isPaid: 1,
         });
+        const invCandidate = String(
+          confirmRes?.data?.data?.invNo ?? confirmRes?.data?.invNo ?? invoiceNumber ?? "",
+        ).trim();
+        const displayInv =
+          invCandidate && invCandidate.toUpperCase() !== "NULL" && invCandidate !== "N/A"
+            ? invCandidate
+            : "";
         setSubmitting(false);
         Alert.alert(
           "Successful!",
-          `Your order ${invoiceNumber || ""}\nconfirmed successfully!`,
+          displayInv
+            ? `Your order ${displayInv}\nconfirmed successfully!`
+            : "Your order confirmed successfully!",
           [
             {
               text: "OK",

@@ -18,9 +18,19 @@ class OrderService {
         return apiClient.get(ENDPOINTS.ORDER.GET_PAUSABLE_DATES.replace(":orderId", orderId), { headers });
     }
 
+    async getPausedDates(orderId: string) {
+        const headers = await getAuthHeader();
+        return apiClient.get(ENDPOINTS.ORDER.GET_PAUSED_DATES.replace(":orderId", orderId), { headers });
+    }
+
     async pauseOrders(payload: {orderId: string, pauseDates: string[]} ) {
         const headers = await getAuthHeader();
         return apiClient.post(ENDPOINTS.ORDER.PAUSE_ORDERS, payload ,{ headers });
+    }
+
+    async cancelSubscription(payload: { orderId: string }) {
+        const headers = await getAuthHeader();
+        return apiClient.post(ENDPOINTS.ORDER.CANCEL_SUBSCRIPTION, payload, { headers });
     }
 
     async getScheduleOrders(sheduleDate?: string) {
@@ -28,6 +38,14 @@ class OrderService {
         const url = sheduleDate
             ? `${ENDPOINTS.ORDER.GET_SCHEDULE_ORDERS}?sheduleDate=${sheduleDate}`
             : ENDPOINTS.ORDER.GET_SCHEDULE_ORDERS;
+        return apiClient.get(url, { headers });
+    }
+
+    async getSubscriptionDeliveryConfirmation(orderId: string | number, sheduleDate: string) {
+        const headers = await getAuthHeader();
+        const url = ENDPOINTS.ORDER.GET_SUBSCRIPTION_ORDER_CONFIRMATION
+            .replace(":orderId", String(orderId))
+            .replace(":sheduleDate", encodeURIComponent(String(sheduleDate).slice(0, 10)));
         return apiClient.get(url, { headers });
     }
 
@@ -198,6 +216,7 @@ class OrderService {
     async confirmOrderWithLivePrices(payload: {
         orderId?: number | string;
         processOrderId?: number | string;
+        sheduleDate?: string;
         newTotal?: number;
         isPaid?: number | boolean;
         amount?: number;
@@ -234,6 +253,7 @@ class OrderService {
     async cancelOrderBeforeConfirm(payload: {
         orderId?: number | string;
         processOrderId?: number | string;
+        sheduleDate?: string;
     }) {
         const headers = await getAuthHeader();
         return apiClient.post(ENDPOINTS.ORDER.CANCEL_ORDER_BEFORE_CONFIRM, payload, { headers });

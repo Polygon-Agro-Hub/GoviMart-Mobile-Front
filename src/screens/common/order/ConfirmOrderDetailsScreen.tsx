@@ -103,6 +103,9 @@ const formatScheduleTime = (raw: any): string | null => {
 
 const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
   const orderId = route.params?.orderId;
+  const parentOrderId = route.params?.parentOrderId;
+  const paramSheduleDate = route.params?.sheduleDate;
+  const paramIsRecurring = Boolean(route.params?.isRecurring);
   const userProfile = useSelector((state: RootState) => state.auth?.userProfile);
   const [order, setOrder] = useState<any>(null);
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
@@ -317,17 +320,148 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   useEffect(() => {
+    const applyOrderPackages = (rawPackages: any[]) => {
+      const packageMap = new Map<string, Package>();
+
+      rawPackages.forEach((p: any) => {
+        const key = String(p.packageId || p.displayName);
+        const priceNum =
+          typeof p.priceNum === "number"
+            ? p.priceNum
+            : typeof p.productPrice === "number"
+              ? p.productPrice
+              : parseFloat(
+                String(p.productPrice || "")
+                  .replace(/Rs\.?/i, "")
+                  .replace(/,/g, "")
+                  .trim(),
+              ) || 0;
+        const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
+
+        if (packageMap.has(key)) {
+          const existing = packageMap.get(key)!;
+          existing.quantity += qty;
+        } else {
+          packageMap.set(key, {
+            id: packageMap.size + 1,
+            name: p.displayName,
+            quantity: qty,
+            price: priceNum,
+            image:
+              p.packageImage ||
+              p.image ||
+              (p.products && p.products[0]?.image) ||
+              "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
+            packageImage: p.packageImage || p.image,
+            packingStatus: p.packingStatus,
+            items: (p.products || []).map((prod: any) => {
+              const qtyNum =
+                parseFloat(String(prod.qty ?? prod.quantity ?? 0)) || 0;
+              return {
+                itemName: prod.itemName || prod.typeName || "Item",
+                quantity: `${qtyNum} kg`,
+                image:
+                  prod.image ||
+                  "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
+              };
+            }),
+          });
+        }
+      });
+
+      setPackages(Array.from(packageMap.values()));
+    };
+
+    const applyOrderAdditionalItems = (rawItems: any[]) => {
+      const mappedItems: CartItem[] = rawItems.map(
+        (item: any, idx: number) => {
+          const priceNum = parsePriceValue(item.price) ?? 0;
+
+          const originalPriceNum =
+            parsePriceValue(item.normalPrice) ??
+            parsePriceValue(item.originalPrice) ??
+            parsePriceValue(item.oldPrice) ??
+            parsePriceValue(item.actualPrice) ??
+            parsePriceValue(item.comPrice);
+
+          const hasDiscount =
+            originalPriceNum != null && originalPriceNum > priceNum;
+
+          const qty = parseFloat(item.qty) || 1;
+
+          const qtyInKg =
+            String(item.unit || "kg").toLowerCase() === "g"
+              ? qty / 1000
+              : qty;
+          const mktNormal = parsePriceValue(item.marketNormalPrice);
+          const mktDiscounted = parsePriceValue(item.marketDiscountedPrice);
+
+          const todayPriceRaw =
+            mktDiscounted != null && mktDiscounted > 0
+              ? mktDiscounted * qtyInKg
+              : mktNormal != null && mktNormal > 0
+                ? mktNormal * qtyInKg
+                : null;
+          const todayNormalRaw =
+            mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
+
+          const currentNormal = todayNormalRaw ?? priceNum;
+          const currentNet = todayPriceRaw ?? priceNum;
+          const hasCurrentPromo =
+            todayNormalRaw != null &&
+            todayPriceRaw != null &&
+            todayNormalRaw - todayPriceRaw > 0.01;
+
+          return {
+            id: idx + 1,
+            name: item.displayName || "Unknown Item",
+            quantity: `${qty} ${item.unit || "units"}`,
+            price: priceNum,
+
+            oldPrice:
+              todayPriceRaw == null && hasDiscount
+                ? originalPriceNum!
+                : undefined,
+            image:
+              item.image ||
+              "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
+            todayPrice: currentNet,
+            todayNormalPrice: hasCurrentPromo ? currentNormal : undefined,
+            rawDiscount: parsePriceValue(item.discount) ?? 0,
+          };
+        },
+      );
+      setCartItems(mappedItems);
+    };
+
     const fetchAllOrderDetails = async () => {
-      if (!orderId) {
+      if (!orderId && !parentOrderId) {
         setLoading(false);
         return;
       }
       try {
         setLoading(true);
+        const recurringTargetId = parentOrderId || orderId;
+        if (paramIsRecurring && recurringTargetId && paramSheduleDate) {
+          const subRes = await orderService.getSubscriptionDeliveryConfirmation(
+            recurringTargetId,
+            paramSheduleDate,
+          );
+          const payload = subRes.data?.data;
+          if (subRes.data?.status && payload) {
+            if (payload.order) setOrder(payload.order);
+            if (Array.isArray(payload.packages)) applyOrderPackages(payload.packages);
+            if (Array.isArray(payload.additionalItems)) {
+              applyOrderAdditionalItems(payload.additionalItems);
+            }
+          }
+          return;
+        }
+
         const [orderRes, packagesRes, itemsRes] = await Promise.all([
-          orderService.getOrderById(orderId),
-          orderService.getOrderPackages(orderId),
-          orderService.getOrderAdditionalItems(orderId),
+          orderService.getOrderById(String(orderId)),
+          orderService.getOrderPackages(String(orderId)),
+          orderService.getOrderAdditionalItems(String(orderId)),
         ]);
 
         if (orderRes.data && orderRes.data.status) {
@@ -335,121 +469,11 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
         }
 
         if (packagesRes.data && packagesRes.data.status) {
-          const rawPackages: any[] = packagesRes.data.data;
-          const packageMap = new Map<string, Package>();
-
-          rawPackages.forEach((p: any) => {
-            const key = String(p.packageId || p.displayName);
-            const priceNum =
-              typeof p.priceNum === "number"
-                ? p.priceNum
-                : typeof p.productPrice === "number"
-                  ? p.productPrice
-                  : parseFloat(
-                    String(p.productPrice || "")
-                      .replace(/Rs\.?/i, "")
-                      .replace(/,/g, "")
-                      .trim(),
-                  ) || 0;
-            const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
-
-            if (packageMap.has(key)) {
-              const existing = packageMap.get(key)!;
-              existing.quantity += qty;
-            } else {
-              packageMap.set(key, {
-                id: packageMap.size + 1,
-                name: p.displayName,
-                quantity: qty,
-                price: priceNum,
-                image:
-                  p.packageImage ||
-                  p.image ||
-                  (p.products && p.products[0]?.image) ||
-                  "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
-                packageImage: p.packageImage || p.image,
-                packingStatus: p.packingStatus,
-                items: (p.products || []).map((prod: any) => {
-                  const qtyNum =
-                    parseFloat(String(prod.qty ?? prod.quantity ?? 0)) || 0;
-                  return {
-                    itemName: prod.itemName || prod.typeName || "Item",
-                    quantity: `${qtyNum} kg`,
-                    image:
-                      prod.image ||
-                      "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
-                  };
-                }),
-              });
-            }
-          });
-
-          setPackages(Array.from(packageMap.values()));
+          applyOrderPackages(packagesRes.data.data || []);
         }
 
         if (itemsRes.data && itemsRes.data.status) {
-          const mappedItems: CartItem[] = itemsRes.data.data.map(
-            (item: any, idx: number) => {
-              const priceNum = parsePriceValue(item.price) ?? 0;
-
-
-              const originalPriceNum =
-                parsePriceValue(item.normalPrice) ??
-                parsePriceValue(item.originalPrice) ??
-                parsePriceValue(item.oldPrice) ??
-                parsePriceValue(item.actualPrice) ??
-                parsePriceValue(item.comPrice);
-
-              const hasDiscount =
-                originalPriceNum != null && originalPriceNum > priceNum;
-
-              const qty = parseFloat(item.qty) || 1;
-
-
-              const qtyInKg =
-                String(item.unit || "kg").toLowerCase() === "g"
-                  ? qty / 1000
-                  : qty;
-              const mktNormal = parsePriceValue(item.marketNormalPrice);
-              const mktDiscounted = parsePriceValue(item.marketDiscountedPrice);
-
-              const todayPriceRaw =
-                mktDiscounted != null && mktDiscounted > 0
-                  ? mktDiscounted * qtyInKg
-                  : mktNormal != null && mktNormal > 0
-                    ? mktNormal * qtyInKg
-                    : null;
-              const todayNormalRaw =
-                mktNormal != null && mktNormal > 0 ? mktNormal * qtyInKg : null;
-
-
-              const currentNormal = todayNormalRaw ?? priceNum;
-              const currentNet = todayPriceRaw ?? priceNum;
-              const hasCurrentPromo =
-                todayNormalRaw != null &&
-                todayPriceRaw != null &&
-                todayNormalRaw - todayPriceRaw > 0.01;
-
-              return {
-                id: idx + 1,
-                name: item.displayName || "Unknown Item",
-                quantity: `${qty} ${item.unit || "units"}`,
-                price: priceNum,
-
-                oldPrice:
-                  todayPriceRaw == null && hasDiscount
-                    ? originalPriceNum!
-                    : undefined,
-                image:
-                  item.image ||
-                  "https://images.unsplash.com/photo-1542838132-92c53300491e?w=200",
-                todayPrice: currentNet,
-                todayNormalPrice: hasCurrentPromo ? currentNormal : undefined,
-                rawDiscount: parsePriceValue(item.discount) ?? 0,
-              };
-            },
-          );
-          setCartItems(mappedItems);
+          applyOrderAdditionalItems(itemsRes.data.data || []);
         }
       } catch (err) {
         console.error("Error fetching order details:", err);
@@ -459,7 +483,7 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
     };
 
     fetchAllOrderDetails();
-  }, [orderId]);
+  }, [orderId, parentOrderId, paramIsRecurring, paramSheduleDate]);
 
   const NORMAL_STAGES = [
     "Ordered",
@@ -880,7 +904,7 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
         <CustomHeader
           showBackButton
           navigation={navigation}
-          title="Order Details"
+          title="Order Details "
         />
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
@@ -1474,6 +1498,10 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
             (creditPaid > 0 && moneyPaid === 0 && !isCashOrder && !isCardOrder);
           const isPaid = Number(order?.isPaid) === 1;
 
+          const isSubscriptionOrder = ["subscription", "subcription"].includes(
+            String(order?.ordType || "").trim().toLowerCase(),
+          );
+
           // Remaining cash amount: total - creditPaid
           const cashRemainingAmount = Math.max(0, orderFullTotal - creditPaid);
 
@@ -1551,10 +1579,13 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
 
                 {packages.length > 0 && (
                   <>
-                    <SummaryRow
-                      label="Packages"
-                      value={`Rs. ${formatAmount(t.packagesTotal)}`}
-                    />
+                    {packages.map((pkg, idx) => (
+                      <SummaryRow
+                        key={`${pkg.id}-${idx}`}
+                        label={pkg.name || "Package"}
+                        value={`Rs. ${formatAmount(pkg.price * pkg.quantity)}`}
+                      />
+                    ))}
                     <View
                       style={{
                         height: 1,
@@ -1671,71 +1702,99 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
                 />
               </View>
 
-              {/* PAYMENT SUMMARY */}
-              {!isOrderCancelled && (
-                <View
-                  style={{
-                    borderWidth: 1,
-                    borderColor: "#DDE3E8",
-                    borderRadius: 20,
-                    paddingHorizontal: 13,
-                    paddingTop: 13,
-                    paddingBottom: 13,
-                  }}
-                >
-                  <Text
+
+              {/* PAYMENT SUMMARY / SUBSCRIPTION NOTICE */}
+              {!isOrderCancelled &&
+                (isSubscriptionOrder ? (
+                  <View
                     style={{
-                      fontSize: 14,
-                      fontWeight: "600",
-                      marginBottom: 15,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      backgroundColor: "#95F8DE4D",
+                      borderRadius: 12,
+                      padding: 12,
                     }}
                   >
-                    Payment Summery
-                  </Text>
+                    <View
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 20,
+                        backgroundColor: "#A7F3D0",
+                        justifyContent: "center",
+                        alignItems: "center",
+                        marginRight: 10,
+                      }}
+                    >
+                      <Ionicons name="checkmark" size={18} color="#000000" />
+                    </View>
+                    <Text
+                      style={{ flex: 1, fontSize: 12, color: "#1F7A3A", lineHeight: 17 }}
+                    >
+                      You have already paid for this subscription, so you won’t be charged
+                      again today!
+                    </Text>
+                  </View>
+                ) : (
+                  <View
+                    style={{
+                      borderWidth: 1,
+                      borderColor: "#DDE3E8",
+                      borderRadius: 20,
+                      paddingHorizontal: 13,
+                      paddingTop: 13,
+                      paddingBottom: 13,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: "600",
+                        marginBottom: 15,
+                      }}
+                    >
+                      Payment Summery
+                    </Text>
 
-                  {/* Paid By Polygon Wallet */}
-                  {(creditPaid > 0 || isCreditOrder) && (
-                    <SummaryRow
-                      label="Paid By Polygon Wallet"
-                      value={`Rs. ${formatAmount(creditPaid > 0 ? creditPaid : orderFullTotal)}`}
-                      icon="wallet"
-                      iconColor="#8D5B4C"
-                    />
-                  )}
+                    {/* Paid By Polygon Wallet */}
+                    {(creditPaid > 0 || isCreditOrder) && (
+                      <SummaryRow
+                        label="Paid By Polygon Wallet"
+                        value={`Rs. ${formatAmount(creditPaid > 0 ? creditPaid : orderFullTotal)}`}
+                        icon="wallet"
+                        iconColor="#8D5B4C"
+                      />
+                    )}
 
-                  {/* Paid with Card: only money really received by card */}
-                  {showCardRows && cardPaidAmount > 0 && (
-                    <SummaryRow
-                      label={
-                        savedCard?.last4
-                          ? `Paid with Card (•••• ${savedCard.last4})`
-                          : "Paid with Card"
-                      }
-                      value={`Rs. ${formatAmount(cardPaidAmount)}`}
-                      icon="credit-card"
-                      iconColor="#0088FF"
-                    />
-                  )}
-
-                  {/* Pay with Card: extra / unpaid amount, stays "Pay" until
-                      the card payment is completed */}
-                  {showCardRows && cardDueAmount > 0 && (
-                    <SummaryRow
-                      label="Pay with Card"
-                      value={`Rs. ${formatAmount(cardDueAmount)}`}
-                      icon="credit-card"
-                      iconColor="#0088FF"
-                      valueColor="#FF9114"
-                    />
-                  )}
-
-                  {isCashOrder &&
-                    (isOrderReturned || cashRemainingAmount > 0) && (
+                    {/* Paid with Card: only money really received by card */}
+                    {showCardRows && cardPaidAmount > 0 && (
                       <SummaryRow
                         label={
-                          isOrderReturned || isPaid
-                            ? "Paid with Cash"
-                            : "Pay with Cash"
+                          savedCard?.last4
+                            ? `Paid with Card (•••• ${savedCard.last4})`
+                            : "Paid with Card"
+                        }
+                        value={`Rs. ${formatAmount(cardPaidAmount)}`}
+                        icon="credit-card"
+                        iconColor="#0088FF"
+                      />
+                    )}
+
+                    {/* Pay with Card: extra / unpaid amount */}
+                    {showCardRows && cardDueAmount > 0 && (
+                      <SummaryRow
+                        label="Pay with Card"
+                        value={`Rs. ${formatAmount(cardDueAmount)}`}
+                        icon="credit-card"
+                        iconColor="#0088FF"
+                        valueColor="#FF9114"
+                      />
+                    )}
+
+                    {isCashOrder && (isOrderReturned || cashRemainingAmount > 0) && (
+                      <SummaryRow
+                        label={
+                          isOrderReturned || isPaid ? "Paid with Cash" : "Pay with Cash"
                         }
                         value={
                           isOrderReturned
@@ -1744,34 +1803,32 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
                         }
                         icon="money-bill-wave"
                         iconColor="#00B83D"
-                        valueColor={
-                          isOrderReturned || isPaid ? "#00B83D" : "#FF9114"
-                        }
+                        valueColor={isOrderReturned || isPaid ? "#00B83D" : "#FF9114"}
                       />
                     )}
 
-                  {/* Fallback if none of the above matched */}
-                  {!isCardOrder &&
-                    !isCashOrder &&
-                    !isCreditOrder &&
-                    creditPaid === 0 && (
-                      <SummaryRow
-                        label={`Paid with ${order?.paymentMethod || "Card"}`}
-                        value={`Rs. ${formatAmount(orderFullTotal)}`}
-                        icon="credit-card"
-                        iconColor="#0088FF"
-                      />
-                    )}
+                    {/* Fallback if none of the above matched */}
+                    {!isCardOrder &&
+                      !isCashOrder &&
+                      !isCreditOrder &&
+                      creditPaid === 0 && (
+                        <SummaryRow
+                          label={`Paid with ${order?.paymentMethod || "Card"}`}
+                          value={`Rs. ${formatAmount(orderFullTotal)}`}
+                          icon="credit-card"
+                          iconColor="#0088FF"
+                        />
+                      )}
 
-                  <View style={{ height: 4 }} />
+                    <View style={{ height: 4 }} />
 
-                  <SummaryRow
-                    label="Total"
-                    value={`Rs. ${formatAmount(paymentSummaryTotal)}`}
-                    bold
-                  />
-                </View>
-              )}
+                    <SummaryRow
+                      label="Total"
+                      value={`Rs. ${formatAmount(paymentSummaryTotal)}`}
+                      bold
+                    />
+                  </View>
+                ))}
 
 
               {isOrderReturned && (

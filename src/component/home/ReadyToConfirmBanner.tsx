@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { View, Text, TouchableOpacity, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW } from "@/constants/subscription";
 
 export interface ReadyToConfirmOrderData {
   orderId: string | number;
-  invoiceNo: string;
+  processOrderId?: string | number | null;
+  invoiceNo?: string | null;
+  sheduleDate?: string;
+  isRecurring?: boolean;
+  ordType?: string;
   timeAgo?: string;
   createdAt?: string;
 }
@@ -40,9 +45,10 @@ export const getTimeElapsedFrom8AM = (): string => {
 };
 
 export const isWithinConfirmWindow = (): boolean => {
+  if (TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW) return true;
   const now = new Date();
   const currentHour = now.getHours();
-  return currentHour >= 8 && currentHour < 18;
+  return currentHour >= 8 && currentHour <= 23;
 };
 
 const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
@@ -68,6 +74,16 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
   const displayInvoice = order.invoiceNo
     ? String(order.invoiceNo).replace(/^#/, "")
     : String(order.orderId);
+  const rawScheduleDate = order.sheduleDate
+    ? String(order.sheduleDate).slice(0, 10)
+    : "";
+  const displayScheduleDate = /^\d{4}-\d{2}-\d{2}$/.test(rawScheduleDate)
+    ? rawScheduleDate.slice(2)
+    : rawScheduleDate;
+  const isSubscriptionOrder = ["subscription", "subcription"].includes(
+    String(order.ordType || "").trim().toLowerCase(),
+  );
+  const isRecurringDelivery = Boolean(order.isRecurring && displayScheduleDate);
 
   return (
     <View
@@ -94,7 +110,7 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
           marginBottom: 14,
         }}
       >
-        {/* Left: Orange Dot + Title & Order No */}
+        {/* Left: Orange Dot + Title & Order No / Subscription Delivery Date */}
         <View
           style={{
             flexDirection: "row",
@@ -131,7 +147,9 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
                 marginTop: 2,
               }}
             >
-              Order : #{displayInvoice}
+              {isRecurringDelivery
+                ? `${isSubscriptionOrder ? "Subscription Order" : "Recurring Order"} : ${displayScheduleDate}`
+                : `Order : #${displayInvoice}`}
             </Text>
           </View>
         </View>
@@ -174,10 +192,10 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
         </View>
       </View>
 
-      {/* Middle White Card: Delivery Box + Stepper */}
+      {/* Middle Card: Delivery Box + Stepper */}
       <View
         style={{
-          backgroundColor: "#FFFFFF",
+          backgroundColor: "#FFF5F0",
           borderRadius: 14,
           paddingVertical: 12,
           paddingHorizontal: 14,

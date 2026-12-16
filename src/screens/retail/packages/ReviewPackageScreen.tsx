@@ -57,6 +57,7 @@ import { useReviewPayment } from "@/hooks/useReviewPayment";
 import { useReviewAvailability } from "@/hooks/useReviewAvailability";
 import { useReviewAlacart } from "@/hooks/useReviewAlacart";
 import { useReviewData } from "@/hooks/useReviewData";
+import { TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW } from "@/constants/subscription";
 
 type Props = StackScreenProps<RootStackParamList, "ReviewPackage">;
 
@@ -111,7 +112,7 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
   const [successInvoiceNo, setSuccessInvoiceNo] = useState<string>("");
   const [reminderCount, setReminderCount] = useState<number>(1);
 
-  const REVIEW_END_HOUR = 18;
+  const REVIEW_END_HOUR = 24;
   const pulseAnim = useRef(new Animated.Value(0.3)).current;
 
   const steps: FlowStep[] = useMemo(() => {
@@ -217,8 +218,9 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
   } = payment;
 
   const isTimeRanOut = useMemo(() => {
+    if (TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW) return false;
     const currentHour = new Date().getHours();
-    return currentHour >= 18 || currentHour < 8;
+    return currentHour >= REVIEW_END_HOUR || currentHour < 8;
   }, []);
 
   const reminderShiftDays = Math.min(Math.max(reminderCount - 1, 0), 2);
@@ -456,10 +458,14 @@ const ReviewPackage: React.FC<Props> = ({ navigation, route }) => {
     const isLastStep = currentStepIndex >= steps.length - 1;
 
 
-    if (isLastStep && new Date().getHours() >= REVIEW_END_HOUR) {
+    if (
+      isLastStep &&
+      !TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW &&
+      new Date().getHours() >= REVIEW_END_HOUR
+    ) {
       Alert.alert(
         "Time Ran Out",
-        "Package review is not allowed after 6:00 PM. Please try again tomorrow.",
+        "Package review is not allowed after 11:59 PM. Please try again tomorrow.",
         [
           {
             text: "OK",
