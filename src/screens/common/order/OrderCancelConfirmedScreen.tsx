@@ -177,7 +177,7 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
   // Free-delivery coupon => nothing is charged for delivery
   const deliveryFeeCharged = isFreeDeliveryCoupon ? 0 : deliveryFee;
   // Show the Delivery Fee row for delivery orders (not for pickup)
-  const showDeliveryRow = !isPickup;
+  const showDeliveryRow = !isPickup && (isFreeDeliveryCoupon || deliveryFee > 0);
 
   const packages: PackageItem[] = useMemo(
     () =>

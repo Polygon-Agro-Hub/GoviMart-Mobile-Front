@@ -192,8 +192,7 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   const isFreeDeliveryCoupon = Boolean(passedIsFreeDeliveryCoupon);
   const deliveryFee = isPickup ? 0 : Number(passedDeliveryFee ?? 0);
   const deliveryFeeCharged = isFreeDeliveryCoupon ? 0 : deliveryFee;
-  const showDeliveryRow =
-    !isPickup && (isFreeDeliveryCoupon || deliveryFee > 0);
+  const showDeliveryRow = !isPickup;
     
     const isSubscription = Boolean(passedIsSubscription);
   const refundDateLabel = formatRefundDate(passedSubscriptionRefundDate);
@@ -563,7 +562,7 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
                         <View className="ml-3 flex-1">
                           <Text className="text-[15px] font-bold text-black">
                             {pkg.name}
-                            {pkg.qty > 1 && (
+                            {pkg.qty > 0 && (
                               <Text className="text-[14px] font-semibold text-[#4A4A4A]">
                                 {" "}
                                 (X{pkg.qty})
@@ -572,7 +571,7 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
                           </Text>
                           <Text className="text-[13px] text-black mt-0.5">
                             Rs. {formatPrice(unitPrice)}
-                            {pkg.qty > 1
+                            {pkg.qty > 0
                               ? ` x ${pkg.qty} = Rs. ${formatPrice(unitPrice * pkg.qty)}`
                               : ""}
                           </Text>
