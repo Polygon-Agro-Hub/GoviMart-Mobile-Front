@@ -87,7 +87,7 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
         if (active) {
           setLoadError(
             error?.response?.data?.message ||
-              "Couldn't load your upcoming orders."
+            "Couldn't load your upcoming orders."
           );
         }
       } finally {
@@ -130,7 +130,7 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
       Alert.alert(
         "Couldn't pause orders",
         error?.response?.data?.message ||
-          (error instanceof Error ? error.message : "Please try again.")
+        (error instanceof Error ? error.message : "Please try again.")
       );
     } finally {
       setLoading(false);
@@ -243,7 +243,8 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
                   </Text>
                 ) : (
                   <Text style={{ fontSize: 13, lineHeight: 18, color: "#111827" }}>
-                    There are no further scheduled orders after the paused dates.
+                    You won’t receive any further orders under this
+                    subscription, as you’ve paused deliveries until the final delivery date.
                   </Text>
                 )}
               </View>
