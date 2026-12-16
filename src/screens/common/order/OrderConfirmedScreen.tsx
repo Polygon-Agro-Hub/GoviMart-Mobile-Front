@@ -150,7 +150,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   const hasPackagesInOrder =
     (orderContext?.packages?.length || 0) > 0 || Number(packageTotal) > 0;
   const confirmationPriorDays = isSubscription
-    ? 2
+    ? 3
     : hasPackagesInOrder
       ? 3
       : 2;
