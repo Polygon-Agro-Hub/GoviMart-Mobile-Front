@@ -752,7 +752,7 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
 
               <TextInput
                 value={confirmText}
-                onChangeText={(text) => setConfirmText(text.replace(/\s+$/, ""))}
+                onChangeText={(text) => setConfirmText(text.replace(/\s+/g, ""))}
                 placeholder="Type “CANCEL”"
                 placeholderTextColor="#B0B0B0"
                 autoCapitalize="characters"

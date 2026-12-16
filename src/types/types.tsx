@@ -211,7 +211,7 @@ export type RootStackParamList = {
   SetLocation: undefined;
   ChoosePickupCentre: { orderContext?: OrderContext } | undefined;
   OrderHistory: undefined;
-  OrderDetails: { orderId: string } | undefined;
+  OrderDetails: { orderId: string; recurringId?: string } | undefined;
   ConfirmOrderDetailsScreen: {
     orderId: string;
     parentOrderId?: string;

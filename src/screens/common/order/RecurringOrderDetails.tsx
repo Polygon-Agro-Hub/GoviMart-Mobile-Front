@@ -451,7 +451,10 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
     }, [detail, orders, pausedInfo]);
 
     const handleViewDetails = (order: Order) => {
-        navigation.navigate("OrderDetails", { orderId: order.id });
+        navigation.navigate("OrderDetails", {
+            orderId: order.id,
+            recurringId: recurringId ? String(recurringId) : undefined,
+        });
     };
 
     const handlePauseSubscription = () => {
