@@ -256,7 +256,7 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
             <TextInput
               style={[{ height: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: "#E2E5EC", fontSize: 14, color: "#111827" }, confirmText.length > 0 && { color: "#A3232D", fontWeight: "700" }]}
               value={confirmText}
-              onChangeText={(text) => setConfirmText(text.replace(/\s+/g, ""))}
+              onChangeText={(text) => setConfirmText(text.replace(/\s+/g, "").toUpperCase())}
               placeholder={CONFIRM_WORD}
               placeholderTextColor="#6B7280"
               autoCapitalize="characters"
