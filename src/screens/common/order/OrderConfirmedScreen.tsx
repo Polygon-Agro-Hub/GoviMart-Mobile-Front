@@ -147,6 +147,13 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   const productTotal = orderContext?.productTotal || 0;
   const discount = orderContext?.discount || 0;
   const deliveryFee = isSubscription ? 0 : (orderContext?.deliveryCharge || 0);
+  const hasPackagesInOrder =
+    (orderContext?.packages?.length || 0) > 0 || Number(packageTotal) > 0;
+  const confirmationPriorDays = isSubscription
+    ? 2
+    : hasPackagesInOrder
+      ? 3
+      : 2;
 
   const subPlan = orderContext?.subscriptionPlan;
   const subPackageName =
@@ -771,9 +778,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             marginBottom: 16,
           }}
         >
-          {isSubscription
-            ? "Thank you! Your order has been placed successfully. We’ll send you a confirmation 2 days prior to the scheduled date."
-            : "Thank you! Your order has been placed\nsuccessfully. We'll deliver it as scheduled."}
+          Thank you! Your order has been placed successfully. We’ll send you a confirmation {confirmationPriorDays} days prior to the scheduled date.
         </Text>
 
 

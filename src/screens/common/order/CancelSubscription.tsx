@@ -224,7 +224,7 @@ const CancelSubscription: React.FC<Props> = ({ navigation, route }) => {
             fontWeight: confirmText ? "700" : "400",
           }}
           value={confirmText}
-          onChangeText={setConfirmText}
+          onChangeText={(text) => setConfirmText(text.replace(/\s+$/, ""))}
           placeholder={CONFIRM_WORD}
           placeholderTextColor="#6B7280"
           autoCapitalize="characters"

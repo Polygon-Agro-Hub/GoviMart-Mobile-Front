@@ -1579,10 +1579,13 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
 
                 {packages.length > 0 && (
                   <>
-                    <SummaryRow
-                      label="Packages"
-                      value={`Rs. ${formatAmount(t.packagesTotal)}`}
-                    />
+                    {packages.map((pkg, idx) => (
+                      <SummaryRow
+                        key={`${pkg.id}-${idx}`}
+                        label={pkg.name || "Package"}
+                        value={`Rs. ${formatAmount(pkg.price * pkg.quantity)}`}
+                      />
+                    ))}
                     <View
                       style={{
                         height: 1,

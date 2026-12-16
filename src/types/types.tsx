@@ -240,6 +240,9 @@ export type RootStackParamList = {
   OrderConfirmedOrderCancelScreen: {
     orderId?: string | number;
     processOrderId?: string | number;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+    isPaid?: boolean;
     hasAlaCarte?: boolean;
     hasAlacart?: boolean;
     packages?: Array<{

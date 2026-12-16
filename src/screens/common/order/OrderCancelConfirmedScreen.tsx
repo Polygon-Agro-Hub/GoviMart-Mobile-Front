@@ -705,7 +705,7 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
               <TextInput
                 value={confirmText}
-                onChangeText={setConfirmText}
+                onChangeText={(text) => setConfirmText(text.replace(/\s+$/, ""))}
                 placeholder="Type “CANCEL”"
                 placeholderTextColor="#B0B0B0"
                 autoCapitalize="characters"

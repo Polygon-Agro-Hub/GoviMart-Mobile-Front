@@ -253,6 +253,7 @@ class OrderService {
     async cancelOrderBeforeConfirm(payload: {
         orderId?: number | string;
         processOrderId?: number | string;
+        sheduleDate?: string;
     }) {
         const headers = await getAuthHeader();
         return apiClient.post(ENDPOINTS.ORDER.CANCEL_ORDER_BEFORE_CONFIRM, payload, { headers });
