@@ -26,6 +26,68 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Asset } from "expo-asset";
 import { buildInvoiceHtml, InvoiceData } from "@/utils/invoiceGenerator";
+import { getMinDeliveryDate } from "@/component/common/CustomCalendarModal";
+
+const parseDateOnly = (val: any): Date | null => {
+  if (!val) return null;
+  if (val instanceof Date) {
+    return new Date(val.getFullYear(), val.getMonth(), val.getDate());
+  }
+  const s = String(val).trim().replace(/\//g, "-");
+  if (s.includes("-")) {
+    const parts = s.split("T")[0].split("-");
+    if (parts.length === 3) {
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10) - 1;
+      const d = parseInt(parts[2], 10);
+      if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+        return new Date(y, m, d);
+      }
+    }
+  }
+
+  const englishMonths: Record<string, number> = {
+    january: 0,
+    jan: 0,
+    february: 1,
+    feb: 1,
+    march: 2,
+    mar: 2,
+    april: 3,
+    apr: 3,
+    may: 4,
+    june: 5,
+    jun: 5,
+    july: 6,
+    jul: 6,
+    august: 7,
+    aug: 7,
+    september: 8,
+    sep: 8,
+    sept: 8,
+    october: 9,
+    oct: 9,
+    november: 10,
+    nov: 10,
+    december: 11,
+    dec: 11,
+  };
+
+  const match = s.match(/^([a-zA-Z]+)\s+(\d{1,2}),?\s+(\d{4})/);
+  if (match) {
+    const monthName = match[1].toLowerCase();
+    const day = parseInt(match[2], 10);
+    const year = parseInt(match[3], 10);
+    if (englishMonths[monthName] !== undefined && !isNaN(day) && !isNaN(year)) {
+      return new Date(year, englishMonths[monthName], day);
+    }
+  }
+
+  const parsed = new Date(s);
+  return isNaN(parsed.getTime())
+    ? null
+    : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+};
 
 type OrderConfirmedNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -154,6 +216,48 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     : hasPackagesInOrder
       ? 3
       : 2;
+
+  const scheduleTypeStr = String(
+    orderContext?.checkoutDetails?.scheduleType || "",
+  )
+    .trim()
+    .toLowerCase();
+  const isOneTimeOrder =
+    !isSubscription &&
+    (scheduleTypeStr === "one time" ||
+      scheduleTypeStr === "onetime" ||
+      (!scheduleTypeStr && calcOrders.length <= 1));
+
+  const isEarliestPossibleDate = (() => {
+    if (orderContext?.checkoutDetails?.hasPackageUnavailableOnEarliest) {
+      return false;
+    }
+    if (orderContext?.checkoutDetails?.earliestDeliveryDate === null) {
+      return false;
+    }
+
+    const scheduledDateRaw =
+      orderContext?.checkoutDetails?.deliveryDate ||
+      calcOrders[0]?.date ||
+      route.params?.deliveryDate ||
+      route.params?.scheduleDate;
+    const scheduledDate = parseDateOnly(scheduledDateRaw);
+    if (!scheduledDate) return false;
+
+    const earliestFromContext = parseDateOnly(
+      orderContext?.checkoutDetails?.earliestDeliveryDate,
+    );
+    if (earliestFromContext) {
+      return scheduledDate.getTime() === earliestFromContext.getTime();
+    }
+
+    const buyerType = userProfile?.buyerType || orderContext?.buyerType;
+    const sysEarliestDate = getMinDeliveryDate(buyerType, !hasPackagesInOrder);
+    sysEarliestDate.setHours(0, 0, 0, 0);
+    return scheduledDate.getTime() === sysEarliestDate.getTime();
+  })();
+
+  const isOneTimeEpsd = isOneTimeOrder && isEarliestPossibleDate;
 
   const subPlan = orderContext?.subscriptionPlan;
   const subPackageName =
@@ -778,7 +882,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             marginBottom: 16,
           }}
         >
-          Thank you! Your order has been placed successfully. We’ll send you a confirmation {confirmationPriorDays} days prior to the scheduled date.
+          {isOneTimeEpsd
+            ? "Thank you! Your order has been placed successfully. We'll deliver it as scheduled."
+            : `Thank you! Your order has been placed successfully. We’ll send you a confirmation ${confirmationPriorDays} days prior to the scheduled date.`}
         </Text>
 
 
