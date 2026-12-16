@@ -177,8 +177,7 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
   // Free-delivery coupon => nothing is charged for delivery
   const deliveryFeeCharged = isFreeDeliveryCoupon ? 0 : deliveryFee;
   // Show the Delivery Fee row for delivery orders (not for pickup)
-  const showDeliveryRow =
-    !isPickup && (isFreeDeliveryCoupon || deliveryFee > 0);
+  const showDeliveryRow = !isPickup;
 
   const packages: PackageItem[] = useMemo(
     () =>
@@ -516,7 +515,7 @@ const OrderCancelConfirmation: React.FC<Props> = ({ navigation, route }) => {
                         <View className="ml-3 flex-1">
                           <Text className="text-[15px] font-bold text-black">
                             {pkg.name}
-                            {pkg.qty > 1 && (
+                            {pkg.qty > 0 && (
                               <Text className="text-[14px] font-semibold text-[#4A4A4A]">
                                 {" "}
                                 (X{pkg.qty})
