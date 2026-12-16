@@ -532,7 +532,7 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                                 numberOfLines={1}
                                 style={{
                                     flex: 1,
-                                    fontSize: 17,
+                                    fontSize: 15,
                                     fontWeight: "700",
                                     color: "#111111",
                                     marginRight: 8,
