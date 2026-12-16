@@ -67,6 +67,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
   const orderId = route.params?.orderId;
+  const recurringId = route.params?.recurringId;
   const userProfile = useSelector((state: RootState) => state.auth?.userProfile);
 
   const [order, setOrder] = useState<any>(null);
@@ -219,8 +220,18 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleBack = useCallback(() => {
+    if (recurringId) {
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        navigation.navigate("RecurringOrderDetails", {
+          recurringId: String(recurringId),
+        });
+      }
+      return;
+    }
     navigation.navigate("OrderHistory");
-  }, [navigation]);
+  }, [navigation, recurringId]);
 
   useFocusEffect(
     useCallback(() => {
