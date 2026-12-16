@@ -76,7 +76,7 @@ const CancelSubscription: React.FC<Props> = ({ navigation, route }) => {
 
   const notes = [
     <>
-      For paused orders, the amount you've already paid will be refunded to your{" "}
+      Any payments made for paused or upcoming orders that haven't been processed will be automatically refunded to your{" "}
       <Text style={bold}>Polygon Wallet</Text> at 7:00 AM on the day after your
       subscription ends.
     </>,
@@ -108,7 +108,7 @@ const CancelSubscription: React.FC<Props> = ({ navigation, route }) => {
       Alert.alert(
         "Couldn't cancel subscription",
         error?.response?.data?.message ||
-          (error instanceof Error ? error.message : "Please try again."),
+        (error instanceof Error ? error.message : "Please try again."),
       );
     } finally {
       setLoading(false);
