@@ -318,24 +318,38 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     };
   }, [userProfile?.id]);
 
+  const groupPackagesFromRaw = (pkgList: any[]) => {
+    const pkgMap = new Map<string, any>();
+    pkgList.forEach((p: any) => {
+      const key = String(p.packageId || p.displayName || p.id || "pkg");
+      const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
+      const existing = pkgMap.get(key);
+      if (existing) {
+        existing.qty += qty;
+        return;
+      }
+      pkgMap.set(key, {
+        id: key,
+        name: p.displayName || p.packageName || p.name || "Package",
+        icon: p.icon,
+        image: p.image || p.packageImage,
+        qty,
+        unitPrice:
+          typeof p.priceNum === "number"
+            ? p.priceNum
+            : num(String(p.productPrice || 0).replace(/Rs\.?|,/gi, "")),
+        serviceFee: parseFloat(p.serviceFee) || 0,
+        packingFee: parseFloat(p.packingFee) || 0,
+      });
+    });
+    return Array.from(pkgMap.values());
+  };
+
   useEffect(() => {
     const applyPackagesList = (pkgList: any[]) => {
       setRawPackagesData(pkgList);
-
-      const seen = new Map<string, { price: number; qty: number }>();
-      pkgList.forEach((p) => {
-        const key = String(p.packageId || p.displayName);
-        const price =
-          typeof p.priceNum === "number"
-            ? p.priceNum
-            : num(String(p.productPrice).replace(/Rs\.?|,/gi, ""));
-        const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
-        const ex = seen.get(key);
-        if (ex) ex.qty += qty;
-        else seen.set(key, { price, qty });
-      });
-      let total = 0;
-      seen.forEach((v) => (total += v.price * v.qty));
+      const grouped = groupPackagesFromRaw(pkgList);
+      const total = grouped.reduce((sum, v) => sum + v.unitPrice * v.qty, 0);
       setPackagesTotal(total);
     };
 
@@ -452,8 +466,13 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     );
   }
 
-  const invoiceNo =
-    order?.invoiceNo || order?.invNo || order?.invoiceNumber || "N/A";
+  const rawInvoiceNo =
+    order?.invoiceNo || order?.invNo || order?.invoiceNumber || "";
+  const validExistingInvoiceNo = (() => {
+    const s = String(rawInvoiceNo || "").trim();
+    return s && s.toUpperCase() !== "NULL" && s !== "N/A" ? s : "";
+  })();
+  const invoiceNo = validExistingInvoiceNo || "N/A";
   const placed = formatPlacedAt(order?.createdAt);
 
   const isPickup =
@@ -549,6 +568,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         ? num(order?.amount)
         : creditPaid + num(order?.moneyPaid)
       : creditPaid;
+  const refundAmount = isSubscriptionOrder
+    ? 0
+    : Math.round(Math.max(0, alreadyPaid - orderFullTotal) * 100) / 100;
 
   const extraDue =
     pay.paid && !isCashOrder
@@ -581,8 +603,18 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     !checkoutModalVisible &&
     !showSuccessOverlay;
 
-  const showSuccess = () => {
-    setSuccessInvoiceNo(invoiceNo);
+  const extractConfirmedInvNo = (res: any): string => {
+    const candidate =
+      res?.data?.data?.invNo ??
+      res?.data?.data?.invoiceNumber ??
+      res?.data?.invNo ??
+      "";
+    const s = String(candidate || "").trim();
+    return s && s.toUpperCase() !== "NULL" && s !== "N/A" ? s : "";
+  };
+
+  const showSuccess = (confirmedInvNo?: string) => {
+    setSuccessInvoiceNo(confirmedInvNo || validExistingInvoiceNo);
     setShowSuccessOverlay(true);
   };
 
@@ -606,16 +638,17 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       const { syncMoneyPaid, ...apiPayload } = payload;
 
 
-      await orderService.confirmOrderWithLivePrices({
+      const confirmRes = await orderService.confirmOrderWithLivePrices({
         ...apiPayload,
         isPaid: 1,
       });
+      let resolvedConfirmedInv = extractConfirmedInvNo(confirmRes);
 
 
       if (syncMoneyPaid) {
 
         try {
-          await orderService.confirmOrderWithLivePrices({
+          const syncRes = await orderService.confirmOrderWithLivePrices({
             orderId: apiPayload.orderId,
             processOrderId: apiPayload.processOrderId,
             ...(apiPayload.newTotal != null
@@ -623,6 +656,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
               : {}),
             isPaid: 1,
           });
+          if (!resolvedConfirmedInv) {
+            resolvedConfirmedInv = extractConfirmedInvNo(syncRes);
+          }
         } catch (syncErr: any) {
           console.warn(
             "moneyPaid sync call returned an error (ignored):",
@@ -632,7 +668,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       }
 
       setPendingConfirmPayload(null);
-      showSuccess();
+      showSuccess(resolvedConfirmedInv);
     } catch (err: any) {
       console.error(
         "Post-payment confirm order failed:",
@@ -752,6 +788,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
 
     try {
       setSubmitting("confirm");
+      let confirmedInvNo = "";
       if (effectiveOrderId || processOrderId) {
         const confirmRes = await orderService.confirmOrderWithLivePrices({
           orderId: effectiveOrderId || orderId,
@@ -760,15 +797,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           ...(liveTotal != null ? { newTotal: liveTotal } : {}),
           ...(isUnpaidCardOrder ? { isPaid: 1 } : {}),
         });
-        const confirmedInvNo = confirmRes?.data?.data?.invNo;
-        if (confirmedInvNo && invoiceNo === "N/A") {
-          setSuccessInvoiceNo(String(confirmedInvNo));
-        }
+        confirmedInvNo = extractConfirmedInvNo(confirmRes);
       }
-      if (invoiceNo !== "N/A") {
-        setSuccessInvoiceNo(invoiceNo);
-      }
-      setShowSuccessOverlay(true);
+      showSuccess(confirmedInvNo);
     } catch (err: any) {
       console.error("Confirm order failed:", err?.response?.data || err);
       Alert.alert(
@@ -794,30 +825,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       order?.proOrderId ??
       (paramIsRecurring ? undefined : order?.id || orderId);
 
-    const pkgMap = new Map<string, any>();
-    rawPackagesData.forEach((p: any) => {
-      const key = String(p.packageId || p.displayName || p.id || "pkg");
-      const qty = parseFloat(p.packageQty || p.qty || p.quantity) || 1;
-      const existing = pkgMap.get(key);
-      if (existing) {
-        existing.qty += qty;
-        return;
-      }
-      pkgMap.set(key, {
-        id: key,
-        name: p.displayName || p.packageName || p.name || "Package",
-        icon: p.icon,
-        image: p.image || p.packageImage,
-        qty,
-        unitPrice:
-          typeof p.priceNum === "number"
-            ? p.priceNum
-            : num(String(p.productPrice || 0).replace(/Rs\.?|,/gi, "")),
-        serviceFee: parseFloat(p.serviceFee) || 0,
-        packingFee: parseFloat(p.packingFee) || 0,
-      });
-    });
-    const pkgs = Array.from(pkgMap.values());
+    const pkgs = groupPackagesFromRaw(rawPackagesData);
 
     const alacarts = rawItemsData.map((it: any) => {
       const qty = parseFloat(it.qty) || 1;
@@ -902,9 +910,16 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     const hasOrderAlacart =
       alacarts.length > 0 || rawItemsData.length > 0 || isAlaCarteOnlyOrder;
 
+    const resolvedCancelScheduleDate =
+      paramSheduleDate ||
+      (order?.sheduleDate ? String(order.sheduleDate).slice(0, 10) : undefined);
+
     navigation.navigate("OrderConfirmedOrderCancelScreen", {
       orderId: effectiveOrderId,
       processOrderId: processOrderId ? String(processOrderId) : undefined,
+      sheduleDate: resolvedCancelScheduleDate,
+      isRecurring: paramIsRecurring,
+      isPaid: pay.paid,
       hasAlaCarte: hasOrderAlacart,
       hasAlacart: hasOrderAlacart,
       packages: pkgs,
@@ -943,31 +958,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           paddingBottom: 20,
         }}
       >
-        {/* INTRO */}
-        <Text
-          style={{
-            fontSize: 11,
-            color: "#475569",
-            textAlign: "center",
-            lineHeight: 16,
-            marginBottom: 12,
-          }}
-        >
-          {invoiceNo && invoiceNo !== "N/A" ? (
-            <>
-              Here is the updated total for your order{" "}
-              <Text style={{ fontWeight: "700", color: "#111" }}>
-                [{invoiceNo}]
-              </Text>
-              {placed.date ? ` placed at ${placed.time} on ${placed.date}.` : "."}
-            </>
-          ) : (
-            <>
-              Here is the updated total for your scheduled delivery
-              {scheduleDate !== "N/A" ? ` on ${scheduleDate}.` : "."}
-            </>
-          )}
-        </Text>
+
 
         {/* NOTICE */}
         <View
@@ -1060,12 +1051,25 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
             marginBottom: 14,
           }}
         >
-          {packagesTotal > 0 && (
-            <SummaryRow
-              label="Packages"
-              value={`Rs. ${formatAmount(packagesTotal)}`}
-            />
-          )}
+          {packagesTotal > 0 &&
+            (() => {
+              const summaryPackages = groupPackagesFromRaw(rawPackagesData);
+              if (summaryPackages.length > 0) {
+                return summaryPackages.map((pkg) => (
+                  <SummaryRow
+                    key={pkg.id}
+                    label={pkg.name}
+                    value={`Rs. ${formatAmount(pkg.unitPrice * pkg.qty)}`}
+                  />
+                ));
+              }
+              return (
+                <SummaryRow
+                  label={order?.packageName || "Package"}
+                  value={`Rs. ${formatAmount(packagesTotal)}`}
+                />
+              );
+            })()}
           {itemsTotal > 0 && (
             <SummaryRow
               label="Ala Carte Items"
@@ -1438,6 +1442,31 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           </View>
         )}
 
+        {/* REFUND NOTICE: new total is lower than the amount already paid */}
+        {refundAmount > 0 && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: "#F1F1F5",
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 20,
+            }}
+          >
+            <Ionicons
+              name="information-circle"
+              size={18}
+              color="#111"
+              style={{ marginRight: 10 }}
+            />
+            <Text style={{ flex: 1, fontSize: 11, color: "#111", lineHeight: 16 }}>
+              Once you accept the order, Rs. {formatAmount(refundAmount)} will be
+              refunded to your Polygon Wallet.
+            </Text>
+          </View>
+        )}
+
         {/* ACTIONS */}
         <TouchableOpacity
           activeOpacity={0.7}
@@ -1552,7 +1581,11 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         visible={showSuccessOverlay}
         type="success"
         title="Successful!"
-        message={`Your order ${successInvoiceNo || invoiceNo}\nconfirmed successfully.`}
+        message={
+          successInvoiceNo || validExistingInvoiceNo
+            ? `Your order ${successInvoiceNo || validExistingInvoiceNo}\nconfirmed successfully.`
+            : "Your order has been\nconfirmed successfully."
+        }
         autoClose={true}
         duration={2500}
         onClose={() => {

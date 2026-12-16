@@ -1758,148 +1758,224 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             </Text>
           </View>
 
-          {/* POLYGON WALLET (only selectable when creditBalance >= totalAmount; mutually exclusive with Cash & Card) */}
-          <TouchableOpacity
-            activeOpacity={hasEnoughWalletBalance && !isLimitLoading ? 0.85 : 1}
-            disabled={!hasEnoughWalletBalance || isLimitLoading}
-            onPress={() => {
-              if (hasEnoughWalletBalance) {
-                setSelectedOption("wallet");
-              }
-            }}
-            style={{
-              marginHorizontal: 15,
-              borderWidth: 1.5,
-              borderColor:
-                useCredit && hasEnoughWalletBalance ? "#FF8A00" : "#E1E7EE",
-              borderRadius: 20,
-              paddingHorizontal: 16,
-              paddingVertical: 14,
-              backgroundColor: "#FFFFFF",
-              opacity: !hasEnoughWalletBalance && !isLimitLoading ? 0.42 : 1,
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: useCredit && hasEnoughWalletBalance ? 0.08 : 0.03,
-              shadowRadius: 4,
-              elevation: useCredit && hasEnoughWalletBalance ? 3 : 1,
-              marginBottom: !isLimitLoading && !hasEnoughWalletBalance ? 8 : 14,
-            }}
-          >
-            {/* Radio / Check Circle */}
-            <View
-              style={{
-                position: "absolute",
-                top: 12,
-                right: 12,
-                width: 22,
-                height: 22,
-                borderRadius: 11,
-                backgroundColor:
-                  useCredit && hasEnoughWalletBalance ? "#000000" : "#FFFFFF",
-                borderWidth: useCredit && hasEnoughWalletBalance ? 0 : 2,
-                borderColor: !hasEnoughWalletBalance ? "#CBD5E1" : "#BAC2C7",
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              {useCredit && hasEnoughWalletBalance && (
-                <Ionicons name="checkmark" size={14} color="#FFFFFF" />
-              )}
-            </View>
-
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-              }}
-            >
-              {/* Wallet Icon */}
-              <View
+          {/* POLYGON WALLET (hidden when balance <= 0; only selectable when creditBalance >= totalAmount; mutually exclusive with Cash & Card) */}
+          {!isLimitLoading && creditBalance > 0 && (
+            <>
+              <TouchableOpacity
+                activeOpacity={hasEnoughWalletBalance ? 0.85 : 1}
+                disabled={!hasEnoughWalletBalance}
+                onPress={() => {
+                  if (hasEnoughWalletBalance) {
+                    setSelectedOption("wallet");
+                  }
+                }}
                 style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 22,
-                  backgroundColor: "#FF9114",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  marginRight: 14,
+                  marginHorizontal: 15,
+                  borderWidth: 1.5,
+                  borderColor:
+                    useCredit && hasEnoughWalletBalance ? "#FF8A00" : "#E1E7EE",
+                  borderRadius: 20,
+                  paddingHorizontal: 16,
+                  paddingVertical: 14,
+                  backgroundColor:
+                    useCredit && hasEnoughWalletBalance ? "#FFF5EA" : "#FFFFFF",
+                  opacity: !hasEnoughWalletBalance ? 0.42 : 1,
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: useCredit && hasEnoughWalletBalance ? 0.08 : 0.03,
+                  shadowRadius: 4,
+                  elevation: useCredit && hasEnoughWalletBalance ? 3 : 1,
+                  marginBottom: !hasEnoughWalletBalance ? 8 : 14,
                 }}
               >
-                <FontAwesome6 name="wallet" solid size={18} color="#FFFFFF" />
-              </View>
-
-              {/* Wallet Text Details */}
-              <View style={{ flex: 1, paddingRight: 26 }}>
-                <Text
+                {/* Radio / Check Circle */}
+                <View
                   style={{
-                    fontSize: 16,
-                    fontWeight: "700",
-                    color: "#111111",
+                    position: "absolute",
+                    top: 12,
+                    right: 12,
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    backgroundColor:
+                      useCredit && hasEnoughWalletBalance ? "#FF8A00" : "#FFFFFF",
+                    borderWidth: useCredit && hasEnoughWalletBalance ? 0 : 2,
+                    borderColor: !hasEnoughWalletBalance ? "#CBD5E1" : "#000000",
+                    justifyContent: "center",
+                    alignItems: "center",
                   }}
                 >
-                  Use My Polygon Wallet
-                </Text>
+                  {useCredit && hasEnoughWalletBalance && (
+                    <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                  )}
+                </View>
 
-                <Text
+                <View
                   style={{
-                    fontSize: 13.5,
-                    color: "#6B7280",
-                    marginTop: 4,
+                    flexDirection: "row",
+                    alignItems: "center",
                   }}
                 >
-                  Available Balance :{" "}
-                  <Text
+                  {/* Wallet Icon */}
+                  <View
                     style={{
-                      color: useCredit ? "#FF8A00" : "#111111",
-                      fontWeight: "700",
+                      width: 44,
+                      height: 44,
+                      borderRadius: 22,
+                      backgroundColor: "#FF9114",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      marginRight: 14,
                     }}
                   >
-                    Rs.{" "}
-                    {creditBalance.toLocaleString("en-US", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </Text>
-                </Text>
-              </View>
-            </View>
-          </TouchableOpacity>
+                    <FontAwesome6 name="wallet" solid size={18} color="#FFFFFF" />
+                  </View>
 
-          {!isLimitLoading && !hasEnoughWalletBalance && (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "flex-start",
-                marginHorizontal: 18,
-                marginBottom: 14,
-              }}
-            >
-              <Ionicons
-                name="alert-circle"
-                size={16}
-                color="#EF4444"
-                style={{ marginTop: 1, marginRight: 6 }}
-              />
-              <Text
-                style={{
-                  flex: 1,
-                  fontSize: 12.5,
-                  color: "#EF4444",
-                  lineHeight: 17,
-                }}
-              >
-                You only have{" "}
-                <Text style={{ fontWeight: "700" }}>
-                  Rs.{" "}
-                  {creditBalance.toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                  .
-                </Text>{" "}
-                Please recharge your polygon wallet to pay using polygon wallet.
-              </Text>
-            </View>
+                  {/* Wallet Text Details */}
+                  <View style={{ flex: 1, paddingRight: 26 }}>
+                    {useCredit && hasEnoughWalletBalance ? (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          alignSelf: "flex-start",
+                          backgroundColor: "#22C55E",
+                          borderRadius: 6,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          marginBottom: 4,
+                        }}
+                      >
+                        <Ionicons
+                          name="checkmark"
+                          size={12}
+                          color="#FFFFFF"
+                          style={{ marginRight: 4 }}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: "600",
+                            color: "#FFFFFF",
+                          }}
+                        >
+                          Applied
+                        </Text>
+                      </View>
+                    ) : hasEnoughWalletBalance ? (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          alignSelf: "flex-start",
+                          backgroundColor: "#000000",
+                          borderRadius: 6,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          marginBottom: 4,
+                        }}
+                      >
+                        <Ionicons
+                          name="star"
+                          size={11}
+                          color="#FFFFFF"
+                          style={{ marginRight: 4 }}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: "600",
+                            color: "#FFFFFF",
+                          }}
+                        >
+                          Recommended
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    <Text
+                      style={{
+                        fontSize: 16,
+                        fontWeight: "700",
+                        color: "#111111",
+                      }}
+                    >
+                      Use My Polygon Wallet
+                    </Text>
+
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        color:
+                          useCredit && hasEnoughWalletBalance
+                            ? "#4B5563"
+                            : "#6B7280",
+                        marginTop: 4,
+                      }}
+                    >
+                      {useCredit && hasEnoughWalletBalance
+                        ? "Applied : "
+                        : "Available Balance : "}
+                      <Text
+                        style={{
+                          color:
+                            useCredit && hasEnoughWalletBalance
+                              ? "#FF8A00"
+                              : "#111111",
+                          fontWeight: "700",
+                        }}
+                      >
+                        Rs.{" "}
+                        {(useCredit && hasEnoughWalletBalance
+                          ? creditUsed
+                          : creditBalance
+                        ).toLocaleString("en-US", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </Text>
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              {!hasEnoughWalletBalance && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-start",
+                    marginHorizontal: 18,
+                    marginBottom: 14,
+                  }}
+                >
+                  <Ionicons
+                    name="alert-circle"
+                    size={16}
+                    color="#EF4444"
+                    style={{ marginTop: 1, marginRight: 6 }}
+                  />
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 12.5,
+                      color: "#EF4444",
+                      lineHeight: 17,
+                    }}
+                  >
+                    You only have{" "}
+                    <Text style={{ fontWeight: "700" }}>
+                      Rs.{" "}
+                      {creditBalance.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                      .
+                    </Text>{" "}
+                    Please recharge your polygon wallet to pay using polygon wallet.
+                  </Text>
+                </View>
+              )}
+            </>
           )}
 
           {/* CASH (hidden for subscription orders) */}
@@ -1962,7 +2038,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 }}
               >
                 {isImmediateFinalize ? (
-                  "Immediate Finalization requires card payment."
+                  "Immediate finalization requires payment by card or through your Polygon Wallet."
                 ) : isZeroCreditLimit ? (
                   "Cash on delivery payment is not available right now. Please use Online Payment."
                 ) : (

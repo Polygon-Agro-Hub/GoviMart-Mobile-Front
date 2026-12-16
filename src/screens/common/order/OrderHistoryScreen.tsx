@@ -172,7 +172,7 @@ const getRecurringStatusStyle = (status: string) => {
     return { bg: "#DCFCE7", text: "#15803D", dot: "#22C55E" };
   }
   if (s === "paused") {
-    return { bg: "#FEF3C7", text: "#B45309", dot: "#F59E0B" };
+    return { bg: "#E0F2FE", text: "#0369A1", dot: "#0284C7" };
   }
   if (s === "cancelled" || s === "canceled") {
     return { bg: "#FEE2E2", text: "#B91C1C", dot: "#EF4444" };

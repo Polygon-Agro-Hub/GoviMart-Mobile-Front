@@ -77,7 +77,15 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
   const displayScheduleDate = order.sheduleDate
     ? String(order.sheduleDate).slice(0, 10)
     : "";
-  const isRecurringDelivery = Boolean(order.isRecurring && displayScheduleDate);
+  const isSubscriptionOrder = ["subscription", "subcription"].includes(
+    String(order.ordType || "").trim().toLowerCase(),
+  );
+  const isRecurringOrder = Boolean(order.isRecurring || isSubscriptionOrder);
+  const orderTypeLabel = isSubscriptionOrder
+    ? "Subscription Order"
+    : isRecurringOrder
+      ? "Recurring Order"
+      : "One Time Order";
 
   return (
     <View
@@ -141,8 +149,8 @@ const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({
                 marginTop: 2,
               }}
             >
-              {isRecurringDelivery
-                ? `Subscription Delivery : ${displayScheduleDate}`
+              {displayScheduleDate
+                ? `${orderTypeLabel} : ${displayScheduleDate}`
                 : `Order : #${displayInvoice}`}
             </Text>
           </View>

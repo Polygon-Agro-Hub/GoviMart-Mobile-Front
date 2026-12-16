@@ -21,6 +21,7 @@ import cardStorageService, {
   SavedCard,
 } from "@/services/payment/cardStorageService";
 
+
 type ConfirmOrderDetailsScreenNavigationProp = StackNavigationProp<
   RootStackParamList,
   "ConfirmOrderDetailsScreen"
@@ -953,25 +954,7 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
             marginBottom: 15,
           }}
         >
-          <Text
-            style={{
-              fontSize: 12,
-              color: "#747990",
-            }}
-          >
-            Order ID
-          </Text>
 
-          <Text
-            style={{
-              fontSize: 15,
-              color: "#111",
-              fontWeight: "600",
-              marginTop: 3,
-            }}
-          >
-            #{order?.invoiceNo || order?.invoiceNumber || order?.invNo || "N/A"}
-          </Text>
 
           <View
             style={{
@@ -988,11 +971,22 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
                 paddingRight: 4,
               }}
             >
-              <Ionicons name="calendar-outline" size={11} color="#64748B" />
+              <View
+                style={{
+                  width: 16,
+                  height: 16,
+                  borderRadius: 8,
+                  backgroundColor: "#000000",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Ionicons name="calendar" size={9} color="#FFFFFF" />
+              </View>
               <Text
                 style={{
-                  fontSize: 9,
-                  color: "#475569",
+                  fontSize: 10,
+                  color: "#000000",
                   fontWeight: "500",
                   marginLeft: 3,
                 }}
@@ -1017,11 +1011,22 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
                 paddingHorizontal: 4,
               }}
             >
-              <Ionicons name="time-outline" size={11} color="#64748B" />
+              <View
+                style={{
+                  width: 16,
+                  height: 16,
+                  borderRadius: 8,
+                  backgroundColor: "#000000",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Ionicons name="time" size={11} color="#FFFFFF" />
+              </View>
               <Text
                 style={{
-                  fontSize: 9,
-                  color: "#475569",
+                  fontSize: 10,
+                  color: "#000000",
                   fontWeight: "500",
                   marginLeft: 3,
                 }}
@@ -1579,10 +1584,13 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
 
                 {packages.length > 0 && (
                   <>
-                    <SummaryRow
-                      label="Packages"
-                      value={`Rs. ${formatAmount(t.packagesTotal)}`}
-                    />
+                    {packages.map((pkg, idx) => (
+                      <SummaryRow
+                        key={`${pkg.id}-${idx}`}
+                        label={pkg.name || "Package"}
+                        value={`Rs. ${formatAmount(pkg.price * pkg.quantity)}`}
+                      />
+                    ))}
                     <View
                       style={{
                         height: 1,

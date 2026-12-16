@@ -87,7 +87,7 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
         if (active) {
           setLoadError(
             error?.response?.data?.message ||
-              "Couldn't load your upcoming orders."
+            "Couldn't load your upcoming orders."
           );
         }
       } finally {
@@ -130,7 +130,7 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
       Alert.alert(
         "Couldn't pause orders",
         error?.response?.data?.message ||
-          (error instanceof Error ? error.message : "Please try again.")
+        (error instanceof Error ? error.message : "Please try again.")
       );
     } finally {
       setLoading(false);
@@ -243,7 +243,8 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
                   </Text>
                 ) : (
                   <Text style={{ fontSize: 13, lineHeight: 18, color: "#111827" }}>
-                    There are no further scheduled orders after the paused dates.
+                    You won’t receive any further orders under this
+                    subscription, as you’ve paused deliveries until the final delivery date.
                   </Text>
                 )}
               </View>
@@ -255,7 +256,7 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
             <TextInput
               style={[{ height: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: "#E2E5EC", fontSize: 14, color: "#111827" }, confirmText.length > 0 && { color: "#A3232D", fontWeight: "700" }]}
               value={confirmText}
-              onChangeText={setConfirmText}
+              onChangeText={(text) => setConfirmText(text.replace(/\s+/g, ""))}
               placeholder={CONFIRM_WORD}
               placeholderTextColor="#6B7280"
               autoCapitalize="characters"
