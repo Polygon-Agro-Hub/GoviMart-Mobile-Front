@@ -1067,8 +1067,9 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
             <View
               style={{
                 width: 1,
-                height: 12,
+                height: 15,
                 backgroundColor: "#E2E8F0",
+                marginHorizontal: 10
               }}
             />
 
@@ -1096,8 +1097,9 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
             <View
               style={{
                 width: 1,
-                height: 12,
+                height: 15,
                 backgroundColor: "#E2E8F0",
+                marginHorizontal: 10
               }}
             />
 
