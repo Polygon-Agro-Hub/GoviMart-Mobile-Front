@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -97,6 +97,25 @@ const normalizeUnit = (raw?: string | null): "g" | "kg" => {
 
 const isOutOfStockItem = (item: ShopItem) =>
   item.type === "product" && Number(item.isEnable ?? 1) === 0;
+
+const sortShopItems = (items: ShopItem[]) => {
+  const packages = items.filter((item) => item.type !== "product");
+  const products = items
+    .filter((item) => item.type === "product")
+    .sort(
+      (a, b) =>
+        // enabled first, disabled last
+        Number(isOutOfStockItem(a)) - Number(isOutOfStockItem(b)) ||
+        // then A–Z, ignoring case
+        String(a.displayName ?? "").trim().localeCompare(
+          String(b.displayName ?? "").trim(),
+          undefined,
+          { sensitivity: "base" },
+        ),
+    );
+
+  return [...packages, ...products];
+};
 
 const BannerSkeleton = () => {
   const pulseAnim = React.useRef(new Animated.Value(0.3)).current;
@@ -812,9 +831,11 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
     dispatch,
   ]);
 
+  const sortedItems = useMemo(() => sortShopItems(shopItems), [shopItems]);
+
   const itemRows: ShopItem[][] = [];
-  for (let i = 0; i < shopItems?.length; i += 2) {
-    itemRows.push(shopItems?.slice(i, i + 2));
+  for (let i = 0; i < sortedItems.length; i += 2) {
+    itemRows.push(sortedItems.slice(i, i + 2));
   }
 
   const handleProfileNavigation = useCallback(() => {
