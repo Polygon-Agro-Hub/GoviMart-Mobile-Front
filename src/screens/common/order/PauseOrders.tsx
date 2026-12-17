@@ -17,6 +17,7 @@ import { RootStackParamList } from "@/types/types";
 import { RouteProp } from "@react-navigation/native";
 import orderService from "@/services/order/order.service";
 import { formatOrdinalLongDate as formatLongDate } from "@/utils/subscriptionDateUtils";
+import { noPasteProps, preventPaste } from "@/utils/noPasteInput";
 
 type PauseOrdersNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -29,15 +30,14 @@ interface Props {
   route: Route;
 }
 
-// Response of GET /pausable-dates/:orderId  (pauseInfo)
 interface PauseInfo {
   orderId: string;
   status: string;
   canPause: boolean;
-  validUntil: string | null; // YYYY-MM-DD
+  validUntil: string | null;
   maxPause: number;
-  dates: string[]; // YYYY-MM-DD, max 4, oldest first
-  nextOrderDate: string | null; // the order that follows the pausable ones
+  dates: string[];
+  nextOrderDate: string | null;
 }
 
 const CONFIRM_WORD = "PAUSE";
@@ -64,7 +64,6 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
           "[PauseOrders] pausable-dates response:",
           JSON.stringify(response?.data ?? response)
         );
-        // works whether the service returns the axios response or just its body
         const body = response?.data ?? response;
         const data = body?.pauseInfo;
         if (!active) return;
@@ -108,10 +107,8 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
     confirmText.trim() === CONFIRM_WORD &&
     !loading;
 
-  // Order that follows the paused ones (null when the subscription ends first)
   const nextDate = dates[pauseCount] ?? info?.nextOrderDate ?? null;
 
-  // Choosing a date pauses every order up to it. Tapping it again clears.
   const selectUntil = (index: number) =>
     setPauseCount((count) => (count === index + 1 ? 0 : index + 1));
 
@@ -256,11 +253,14 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
             <TextInput
               style={[{ height: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: "#E2E5EC", fontSize: 14, color: "#111827" }, confirmText.length > 0 && { color: "#A3232D", fontWeight: "700" }]}
               value={confirmText}
-              onChangeText={(text) => setConfirmText(text.replace(/\s+/g, "").toUpperCase())}
+              onChangeText={(text) =>
+                setConfirmText(preventPaste(text.replace(/\s+/g, "").toUpperCase(), confirmText))
+              }
               placeholder={CONFIRM_WORD}
               placeholderTextColor="#6B7280"
               autoCapitalize="characters"
-              autoCorrect={false}
+              {...noPasteProps}
+              maxLength={CONFIRM_WORD.length}
             />
           </>
         ) : (
