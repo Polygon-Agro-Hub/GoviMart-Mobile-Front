@@ -21,6 +21,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useDispatch } from "react-redux";
 import { logoutSuccess } from "@/store/authSlice";
 import { clearCart } from "@/store/cartSlice";
+import { noPasteProps, preventPaste } from "@/utils/noPasteInput";
 
 type DeleteAccountNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -451,7 +452,7 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
                     value={confirmation}
                     onChangeText={(text) => {
                       const cleaned = text.replace(/^\s+/, "").toUpperCase();
-                      setConfirmation(cleaned);
+                      setConfirmation(preventPaste(cleaned, confirmation));
                     }}
                     onFocus={() => {
                       if (keyboardOpenRef.current) {
@@ -462,6 +463,7 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
                     placeholderTextColor="#747990"
                     autoCapitalize="characters"
                     maxLength={6}
+                    {...noPasteProps}
                     style={{
                       flex: 1,
                       height: "100%",
