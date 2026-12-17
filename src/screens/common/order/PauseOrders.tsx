@@ -17,6 +17,7 @@ import { RootStackParamList } from "@/types/types";
 import { RouteProp } from "@react-navigation/native";
 import orderService from "@/services/order/order.service";
 import { formatOrdinalLongDate as formatLongDate } from "@/utils/subscriptionDateUtils";
+import { noPasteProps, preventPaste } from "@/utils/noPasteInput";
 
 type PauseOrdersNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -252,11 +253,14 @@ const PauseOrders: React.FC<Props> = ({ navigation, route }) => {
             <TextInput
               style={[{ height: 44, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: "#E2E5EC", fontSize: 14, color: "#111827" }, confirmText.length > 0 && { color: "#A3232D", fontWeight: "700" }]}
               value={confirmText}
-              onChangeText={(text) => setConfirmText(text.replace(/\s+/g, "").toUpperCase())}
+              onChangeText={(text) =>
+                setConfirmText(preventPaste(text.replace(/\s+/g, "").toUpperCase(), confirmText))
+              }
               placeholder={CONFIRM_WORD}
               placeholderTextColor="#6B7280"
               autoCapitalize="characters"
-              autoCorrect={false}
+              {...noPasteProps}
+              maxLength={CONFIRM_WORD.length}
             />
           </>
         ) : (

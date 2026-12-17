@@ -21,6 +21,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useDispatch } from "react-redux";
 import { logoutSuccess } from "@/store/authSlice";
 import { clearCart } from "@/store/cartSlice";
+import { noPasteProps, preventPaste } from "@/utils/noPasteInput";
 
 type DeleteAccountNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -447,30 +448,31 @@ const DeleteAccount: React.FC<DeleteAccountProps> = ({ navigation }) => {
                   </View>
 
                   {/* Input */}
-                  <TextInput
-                    value={confirmation}
-                    onChangeText={(text) => {
-                      const cleaned = text.replace(/^\s+/, "").toUpperCase();
-                      setConfirmation(cleaned);
-                    }}
-                    onFocus={() => {
-                      if (keyboardOpenRef.current) {
-                        setTimeout(ensureVisible, 150);
-                      }
-                    }}
-                    placeholder="Type DELETE to confirm"
-                    placeholderTextColor="#747990"
-                    autoCapitalize="characters"
-                    maxLength={6}
-                    style={{
-                      flex: 1,
-                      height: "100%",
-                      fontSize: 14,
-                      color: "#FF3B42",
-                      fontWeight: "500",
-                      paddingVertical: 0,
-                    }}
-                  />
+                 <TextInput
+  value={confirmation}
+  onChangeText={(text) => {
+    const cleaned = text.replace(/^\s+/, "").toUpperCase();
+    setConfirmation(preventPaste(cleaned, confirmation));
+  }}
+  onFocus={() => {
+    if (keyboardOpenRef.current) {
+      setTimeout(ensureVisible, 150);
+    }
+  }}
+  placeholder="Type DELETE to confirm"
+  placeholderTextColor="#747990"
+  autoCapitalize="characters"
+  maxLength={6}
+  {...noPasteProps}
+  style={{
+    flex: 1,
+    height: "100%",
+    fontSize: 14,
+    color: "#FF3B42",
+    fontWeight: "500",
+    paddingVertical: 0,
+  }}
+/>
 
                   {/* Character Count */}
                   <Text
