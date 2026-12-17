@@ -45,16 +45,20 @@ interface Props {
   route: OrderConfirmationRouteProp;
 }
 
-const CONFIRM_DEADLINE_HOUR = 23;
-const CONFIRM_DEADLINE_MINUTE = 59;
-const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 11:59 PM.";
+const CONFIRM_DEADLINE_HOUR = 18;
+const CONFIRM_DEADLINE_MINUTE = 0;
+const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 6:00 PM.";
 
 const isPastConfirmDeadline = (): boolean => {
   if (TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW) return false;
   const sl = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
   const slHour = sl.getUTCHours();
   const slMin = sl.getUTCMinutes();
-  return slHour < 8 || (slHour === CONFIRM_DEADLINE_HOUR && slMin > CONFIRM_DEADLINE_MINUTE);
+  return (
+    slHour < 8 ||
+    slHour > CONFIRM_DEADLINE_HOUR ||
+    (slHour === CONFIRM_DEADLINE_HOUR && slMin >= CONFIRM_DEADLINE_MINUTE)
+  );
 };
 
 const formatLongDate = (raw: any): string => {
@@ -980,7 +984,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           <Text
             style={{ flex: 1, fontSize: 11, color: "#111", lineHeight: 16 }}
           >
-            Review & confirm your updated order details below by 11:59 PM today.
+            Review & confirm your updated order details below by 6:00 PM today.
             Please confirm to proceed with scheduling or cancel if no longer
             needed.
           </Text>
