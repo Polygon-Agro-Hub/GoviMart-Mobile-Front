@@ -7,7 +7,7 @@ import {
     TouchableOpacity,
     Platform,
 } from "react-native";
-import { Ionicons, Octicons } from "@expo/vector-icons";
+import { AntDesign, Ionicons, } from "@expo/vector-icons";
 import Feather from '@expo/vector-icons/Feather';
 import notificationService from "@/services/notification/notification.service";
 import socketService from "@/services/socket/socket.service";
@@ -152,7 +152,7 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({
                     backgroundColor: isOrdersActive ? "#FFA07A" : "transparent",
                 }}
             >
-                <Octicons
+                <AntDesign
                     name={isOrdersActive ? "history" : "history"}
                     size={22}
                     color="#FFFFFF"
