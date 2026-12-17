@@ -14,16 +14,12 @@ import LottieView from "lottie-react-native";
 import { RootStackParamList } from "@/types/types";
 import orderService from "@/services/order/order.service";
 import { AlertModal } from "@/component/common/AlertModal";
+import { MONTH_NAMES } from "@/constants/days_month";
 
 type Props = StackScreenProps<
   RootStackParamList,
   "OrderConfirmedOrderCancelScreen"
 >;
-
-const MONTH_LONG = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 const ordinal = (n: number) => {
   const s = ["th", "st", "nd", "rd"];
@@ -35,7 +31,7 @@ const ordinal = (n: number) => {
 const formatRefundDate = (raw?: string | null): string | null => {
   const m = String(raw || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return null;
-  return `${ordinal(parseInt(m[3], 10))} ${MONTH_LONG[parseInt(m[2], 10) - 1]} ${m[1]} at 7:00 AM`;
+  return `${ordinal(parseInt(m[3], 10))} ${MONTH_NAMES[parseInt(m[2], 10) - 1]} ${m[1]} at 7:00 AM`;
 };
 
 const formatPrice = (value: number): string => {
@@ -178,7 +174,6 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
             paddingBottom: 12,
           }}
         >
-          {/* Animation fills the free space above the banner */}
           <View className="flex-1 items-center justify-center py-4">
             <LottieView
               source={require("@/assets/json/order/cancel-order.json")}
@@ -252,9 +247,8 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
             onPress={onCancelOrder}
             disabled={!canCancel}
             activeOpacity={0.85}
-            className={`rounded-full py-4 items-center ${
-              canCancel ? "bg-[#FF383C]" : "bg-[#7F919C]"
-            }`}
+            className={`rounded-full py-4 items-center ${canCancel ? "bg-[#FF383C]" : "bg-[#7F919C]"
+              }`}
           >
             <Text className="text-white text-[16px] font-bold">
               {loading ? "Cancelling..." : "Cancel Order"}

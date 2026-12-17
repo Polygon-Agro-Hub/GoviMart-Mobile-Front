@@ -30,6 +30,10 @@ import { ENDPOINTS } from "@/services/config-service/endpoints";
 import { getAuthHeader } from "@/services/config-service/auth-header";
 import { MONTH_NAMES } from "@/constants/days_month";
 import { TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW } from "@/constants/subscription";
+import {
+  isPastConfirmDeadline,
+  DEADLINE_MESSAGE,
+} from "@/utils/confirmDeadlineUtils";
 
 type OrderConfirmationNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -44,22 +48,6 @@ interface Props {
   navigation: OrderConfirmationNavigationProp;
   route: OrderConfirmationRouteProp;
 }
-
-const CONFIRM_DEADLINE_HOUR = 18;
-const CONFIRM_DEADLINE_MINUTE = 0;
-const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 6:00 PM.";
-
-const isPastConfirmDeadline = (): boolean => {
-  if (TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW) return false;
-  const sl = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-  const slHour = sl.getUTCHours();
-  const slMin = sl.getUTCMinutes();
-  return (
-    slHour < 8 ||
-    slHour > CONFIRM_DEADLINE_HOUR ||
-    (slHour === CONFIRM_DEADLINE_HOUR && slMin >= CONFIRM_DEADLINE_MINUTE)
-  );
-};
 
 const formatLongDate = (raw: any): string => {
   if (!raw) return "N/A";
@@ -179,7 +167,6 @@ const CardBrand: React.FC<{ brand?: string }> = ({ brand }) => {
   );
 };
 
-// ─── SCHEDULE TILE ───────────────────────────────────────────────────────────
 const ScheduleTile: React.FC<{
   icon: "calendar" | "clock";
   label: string;
@@ -234,7 +221,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const paramProcessOrderId = route.params?.processOrderId;
   const paramSheduleDate = route.params?.sheduleDate;
   const paramIsRecurring = Boolean(route.params?.isRecurring);
-
   const [order, setOrder] = useState<any>(null);
   const [packagesTotal, setPackagesTotal] = useState(0);
   const [itemsTotal, setItemsTotal] = useState(0);
@@ -1119,7 +1105,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         </View>
 
         {/* PAYMENT NOTICE */}
-        {/* PAYMENT NOTICE */}
         {isSubscriptionOrder ? (
           <View
             style={{
@@ -1208,7 +1193,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         ) : isCardOrder ? (
           isUnpaidCardOrder ? (
             remaining > 0 ? (
-              // Card order not paid yet: customer must pay now
               <View
                 style={{
                   backgroundColor: "#EEF3FF",
@@ -1374,7 +1358,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         )}
 
         {/* PAYMENT SUMMARY */}
-        {/* PAYMENT SUMMARY (hidden for subscription orders) */}
         {!isSubscriptionOrder && (
           <View
             style={{
