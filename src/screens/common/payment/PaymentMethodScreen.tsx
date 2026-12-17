@@ -18,14 +18,14 @@ import { RouteProp, useFocusEffect } from "@react-navigation/native";
 import { useDispatch, useSelector } from "react-redux";
 import { RootStackParamList } from "@/types/types";
 import { RootState } from "@/store";
-import { CartState } from "@/store/cartSlice";
+import { CartState, clearCart } from "@/store/cartSlice";
+import { updateUserProfile } from "@/store/authSlice";
 import CustomHeader from "@/component/common/CustomHeader";
 import { PaymentOptionCard } from "@/component/payment/PaymentOptionCard";
 import PaymentMethodSummary from "@/component/payment/PaymentMethodSummary";
 import customerService from "@/services/customer/customer.service";
 import orderService from "@/services/order/order.service";
 import productService from "@/services/product/product.service";
-import { clearCart } from "@/store/cartSlice";
 import CouponModal from "@/component/coupon/CouponModal";
 import AppliedCouponCard from "@/component/coupon/AppliedCouponCard";
 import UnavailableItemsModal from "@/component/common/UnavailableItemsModal";
@@ -610,7 +610,15 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     baseTotal - couponDiscountAmount - deliveryFeeDiscount,
   );
 
-  const [creditBalance, setCreditBalance] = useState<number>(0);
+  const initialCreditBalance = Math.max(
+    0,
+    Number(
+      (orderContext as any)?.creditBalance ??
+        (userProfile as any)?.creditBalance ??
+        0,
+    ) || 0,
+  );
+  const [creditBalance, setCreditBalance] = useState<number>(initialCreditBalance);
   const [cashLimit, setCashLimit] = useState<number | null>(null);
   const [isLimitLoading, setIsLimitLoading] = useState<boolean>(true);
   const [selectedOption, setSelectedOption] = useState<SelectedPaymentOption>(
@@ -630,48 +638,80 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       (orderContext?.packageTotal || 0) > 0;
 
   useEffect(() => {
+    let isMounted = true;
     const fetchBalanceAndLimit = async () => {
       try {
-        const response = await customerService.getAccountDetails();
-        if (response.data && response.data.data) {
-          const bal = parseFloat(response.data.data.creditBalance || 0);
-          setCreditBalance(Math.max(0, bal));
-
-          const userId = response.data.data.id;
-          if (userId) {
-            try {
-              const deliveredRes =
-                await orderService.getDeliveredOrdersTotal(userId);
-              if (deliveredRes.data && deliveredRes.data.data) {
-                const rawLimit =
-                  deliveredRes.data.data.creditLimit ??
-                  deliveredRes.data.data.creditBalance;
-                const parsedLimit =
-                  rawLimit !== undefined &&
-                  rawLimit !== null &&
-                  rawLimit !== ""
-                    ? Number(rawLimit)
-                    : NaN;
-                setCashLimit(Number.isFinite(parsedLimit) ? parsedLimit : 0);
-              } else {
-                setCashLimit(0);
-              }
-            } catch (limitErr) {
+        const knownUserId = userProfile?.id;
+        const accountPromise = customerService.getAccountDetails();
+        const limitPromise = knownUserId
+          ? orderService.getDeliveredOrdersTotal(knownUserId).catch((limitErr) => {
               console.log(
                 "Error loading delivered total / cash limit:",
                 limitErr,
               );
-              setCashLimit(2000);
-            }
+              return null;
+            })
+          : Promise.resolve(null);
+
+        const [response, deliveredResEarly] = await Promise.all([
+          accountPromise,
+          limitPromise,
+        ]);
+
+        if (!isMounted) return;
+
+        let resolvedUserId = knownUserId;
+        if (response && response.data && response.data.data) {
+          const rawBal = Number(response.data.data.creditBalance || 0);
+          const safeBal = Math.max(0, Number.isFinite(rawBal) ? rawBal : 0);
+          setCreditBalance(safeBal);
+          dispatch(updateUserProfile({ creditBalance: rawBal }));
+          resolvedUserId = response.data.data.id || resolvedUserId;
+        }
+
+        let deliveredRes = deliveredResEarly;
+        if (!knownUserId && resolvedUserId) {
+          try {
+            deliveredRes =
+              await orderService.getDeliveredOrdersTotal(resolvedUserId);
+          } catch (limitErr) {
+            console.log(
+              "Error loading delivered total / cash limit:",
+              limitErr,
+            );
+            if (isMounted) setCashLimit(2000);
+            return;
           }
+        }
+
+        if (!isMounted) return;
+
+        if (deliveredRes && deliveredRes.data && deliveredRes.data.data) {
+          const rawLimit =
+            deliveredRes.data.data.creditLimit ??
+            deliveredRes.data.data.creditBalance;
+          const parsedLimit =
+            rawLimit !== undefined &&
+            rawLimit !== null &&
+            rawLimit !== ""
+              ? Number(rawLimit)
+              : NaN;
+          setCashLimit(Number.isFinite(parsedLimit) ? parsedLimit : 0);
+        } else if (resolvedUserId) {
+          setCashLimit(deliveredRes === null && knownUserId ? 2000 : 0);
         }
       } catch (err) {
         console.log("Error loading account details:", err);
       } finally {
-        setIsLimitLoading(false);
+        if (isMounted) {
+          setIsLimitLoading(false);
+        }
       }
     };
     fetchBalanceAndLimit();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const hasEnoughWalletBalance =
@@ -1759,7 +1799,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           </View>
 
           {/* POLYGON WALLET (hidden when balance <= 0; only selectable when creditBalance >= totalAmount; mutually exclusive with Cash & Card) */}
-          {!isLimitLoading && creditBalance > 0 && (
+          {creditBalance > 0 && (
             <>
               <TouchableOpacity
                 activeOpacity={hasEnoughWalletBalance ? 0.85 : 1}
