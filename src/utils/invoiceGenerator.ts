@@ -59,6 +59,8 @@ export interface InvoiceData {
   moneyPaid?: string | number | null;
   amountDue?: string;
   isFreeDeliveryCoupon?: boolean;
+  isSubscription?: boolean;
+  ordType?: string;
   qrCode?: string | null;
   familyPackItems?: InvoiceItem[];
   additionalItems?: InvoiceItem[];
@@ -207,6 +209,12 @@ export function getPaymentStatusInfo(
   const isPickup = invoice.deliveryMethod?.toLowerCase().includes("pickup");
   const cashLabel = isPickup ? "Cash on Pickup" : "Cash on Delivery";
   const isFreeDelivery = !!invoice.isFreeDeliveryCoupon;
+  const isSubscriptionOrder = Boolean(
+    invoice.isSubscription ||
+      ["subscription", "subcription"].includes(
+        String(invoice.ordType || "").trim().toLowerCase(),
+      ),
+  );
 
   const push = (label: string, amount: number, status: "paid" | "pending") => {
     rows.push({ label, amount, status });
@@ -222,7 +230,7 @@ export function getPaymentStatusInfo(
       push("Cash On Delivery", amount, "pending");
     }
     if (!isPickup) {
-      showDeliveryNote = !isFreeDelivery;
+      showDeliveryNote = !isFreeDelivery && !isSubscriptionOrder;
     }
   };
 
@@ -304,15 +312,23 @@ export const buildInvoiceHtml = (
     additionalItemsSum > 0
       ? additionalItemsSum
       : parseAmount(invoice.additionalItemsTotal) || invoice.productTotal || 0;
+  const isSubscriptionOrder = Boolean(
+    invoice.isSubscription ||
+      ["subscription", "subcription"].includes(
+        String(invoice.ordType || "").trim().toLowerCase(),
+      ),
+  );
   const deliveryFeeNum =
-    isPickup || invoice.isFreeDeliveryCoupon ? 0 : parseAmount(invoice.deliveryFee);
+    isPickup || invoice.isFreeDeliveryCoupon || isSubscriptionOrder
+      ? 0
+      : parseAmount(invoice.deliveryFee);
   const discountNum = parseAmount(invoice.discount);
   const couponDiscountNum = parseAmount(invoice.couponDiscount);
 
   let finalGrandTotal = 0;
   if (familyPacks.length > 0) finalGrandTotal += familyPackTotalNum;
   if (additionalItems.length > 0) finalGrandTotal += additionalItemsTotalNum;
-  if (!isPickup) finalGrandTotal += deliveryFeeNum;
+  if (!isPickup && !isSubscriptionOrder) finalGrandTotal += deliveryFeeNum;
   finalGrandTotal -= discountNum;
   finalGrandTotal -= couponDiscountNum;
   finalGrandTotal = Math.max(finalGrandTotal, 0);
@@ -831,7 +847,7 @@ export const buildInvoiceHtml = (
       }
 
       ${
-        !isPickup && deliveryFeeNum > 0
+        !isPickup && !isSubscriptionOrder && deliveryFeeNum > 0
           ? `
       <tr>
         <td>Delivery Charges</td>

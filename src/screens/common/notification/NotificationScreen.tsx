@@ -38,8 +38,11 @@ import { AlertModal } from "@/component/common/AlertModal";
 
 export interface UiNotificationItem {
   id: number;
+  mainOrderId?: number;
+  sheduleDate?: string;
   processOrderId?: number;
   orderId?: number;
+  isRecurring?: boolean;
   invNo?: string;
   orderStatus?: string;
   isFinalized: boolean;
@@ -152,9 +155,9 @@ const mapServerItemToUi = (
     returnReason && returnReason.toLowerCase() === "other" && returnNote
       ? returnNote
       : returnNote ||
-        (returnReason && returnReason.toLowerCase() !== "other"
-          ? returnReason
-          : "");
+      (returnReason && returnReason.toLowerCase() !== "other"
+        ? returnReason
+        : "");
 
   if (effectiveReason) {
     messageText = messageText.replace(
@@ -174,7 +177,10 @@ const mapServerItemToUi = (
 
   return {
     id: item.id,
+    mainOrderId: (item as any).mainOrderId,
+    sheduleDate: (item as any).sheduleDate,
     processOrderId: item.processOrderId,
+    isRecurring: toBool((item as any).isRecurring),
     orderId: item.orderId,
     invNo: item.invNo,
     orderStatus: item.orderStatus,
@@ -229,7 +235,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
   const hideAlert = () =>
     setAlertConfig((prev) => ({ ...prev, visible: false }));
 
-  const PAYMENT_CUTOFF_HOUR = 18; // 6 PM
+  const PAYMENT_CUTOFF_HOUR = 24; // 11:59 PM
 
   const isSameLocalDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() &&
@@ -338,7 +344,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
       if (res.data?.status && Array.isArray(res.data?.notifications)) {
         const raw = res.data.notifications;
         offsetRef.current += raw.length;
-       
+
         setHasMore(raw.length >= PAGE_SIZE);
 
         const incoming = applyRoleFilter(raw.map(mapServerItemToUi));
@@ -500,6 +506,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
       }
 
       // 2) Please Confirm Your Order -> Order Confirmation screen
+
       if (isOrderConfirmTitle(item.title)) {
         if (!targetId) return;
 
@@ -521,13 +528,22 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        navigation.navigate("OrderConfirmation", {
-          orderId: String(targetId),
-        });
+        if (item.isRecurring && item.mainOrderId && item.sheduleDate) {
+          navigation.navigate("OrderConfirmation", {
+            orderId: String(item.mainOrderId),
+            parentOrderId: String(item.mainOrderId),
+            processOrderId: item.processOrderId,
+            sheduleDate: item.sheduleDate,
+            isRecurring: true,
+          });
+        } else {
+          navigation.navigate("OrderConfirmation", {
+            orderId: String(targetId), // processorders.id
+          });
+        }
         return;
       }
-
-      // 3) Payment Reminder !!! -> PaymentScreen (today only, before 6 PM)
+      // 3) Payment Reminder !!! -> PaymentScreen (today only, until 11:59 PM)
       if (isPaymentReminderTitle(item.title)) {
         if (!targetId) return;
 
@@ -558,7 +574,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         if (now.getHours() >= PAYMENT_CUTOFF_HOUR) {
           showAlert(
             "Payment Closed!",
-            "Payment is only available until 6:00 PM on the day the order is placed.",
+            "Payment is only available until 11:59 PM on the day the order is placed.",
             "warning",
           );
           return;

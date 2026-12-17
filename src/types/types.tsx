@@ -58,6 +58,7 @@ export interface OrderContext {
   deliveryMethod?: "home" | "pickup" | string;
   checkoutDetails?: CheckoutDetails;
   paymentMethod?: "cash" | "card" | string;
+  creditBalance?: number;
   creditPaid?: number;
   moneyPaid?: number;
   isCoupon?: boolean;
@@ -69,6 +70,14 @@ export interface OrderContext {
   isFreeDeliveryCoupon?: boolean;
   appliedCoupon?: any;
   savedCard?: any;
+  isSubscription?: boolean;
+  subscriptionPlan?: {
+    id: "12m" | "6m" | "3m";
+    title: string;
+    pricePerWeek: number;
+    weeks: number;
+    freeDelivery: boolean;
+  };
 }
 
 export type RootStackParamList = {
@@ -136,6 +145,9 @@ export type RootStackParamList = {
     price: number;
     packageType?: string;
     endDate?: string;
+    quarterlyPrice?: number;
+    halfYearPrice?: number;
+    annualPrice?: number;
   };
   MyCart: undefined;
   PackageConfirmation: { orderContext?: OrderContext } | undefined;
@@ -151,6 +163,14 @@ export type RootStackParamList = {
   SaveCardInfo: undefined;
   Developer: undefined;
   Notification: undefined;
+  PauseOrders:{orderId: string} | undefined;
+  CancelSubscription:
+    | {
+        orderId: string;
+        planName?: string;
+        cancelFee?: number;
+      }
+    | undefined;
   CheckoutScreen: { orderContext: OrderContext };
   ScheduleOrder: { orderContext: OrderContext };
   PaymentMethod: {
@@ -192,10 +212,22 @@ export type RootStackParamList = {
   SetLocation: undefined;
   ChoosePickupCentre: { orderContext?: OrderContext } | undefined;
   OrderHistory: undefined;
-  OrderDetails: { orderId: string } | undefined;
-  ConfirmOrderDetailsScreen: { orderId: string } | undefined;
+  OrderDetails: { orderId: string; recurringId?: string } | undefined;
+  ConfirmOrderDetailsScreen: {
+    orderId: string;
+    parentOrderId?: string;
+    processOrderId?: string | number | null;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+  } | undefined;
   ViewLocation: { latitude: number; longitude: number; title: string };
-  OrderConfirmation: { orderId: string } | undefined;
+  OrderConfirmation: {
+    orderId: string;
+    parentOrderId?: string;
+    processOrderId?: string | number | null;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+  } | undefined;
   ReviewPackage: {
     orderId?: number | string;
     invoiceNo?: string;
@@ -209,6 +241,9 @@ export type RootStackParamList = {
   OrderConfirmedOrderCancelScreen: {
     orderId?: string | number;
     processOrderId?: string | number;
+    sheduleDate?: string;
+    isRecurring?: boolean;
+    isPaid?: boolean;
     hasAlaCarte?: boolean;
     hasAlacart?: boolean;
     packages?: Array<{
@@ -243,6 +278,8 @@ export type RootStackParamList = {
     isPickup?: boolean;
     refundCreditAmount?: number;
     totalCardDue?: number;
+      isSubscription?: boolean;                  
+    subscriptionRefundDate?: string | null;    
     serviceFee?: number;
   } | undefined;
   OrderCancelConfirmation: {
@@ -283,6 +320,7 @@ export type RootStackParamList = {
     totalCardDue?: number;
   } | undefined;
   ReplaceProduct: { orderId?: string | number; fromProduct?: any; packageId?: string; orderPackageId?: number; replceId?: number; stepIndex?: number; paymentMethod?: string; deliveryMethod?: "home" | "pickup"; isPaid?: boolean | number; } | undefined;
+  RecurringOrderDetails: { recurringId: string } | undefined;
 };
 
 // ─── Product / Package Types (shared across screens) ─────────────────────────
@@ -296,6 +334,9 @@ export interface PackageType {
   totalItems?: number;
   packageType?: string;
   endDate?: string;
+  quarterlyPrice?: number | string | null;
+  halfYearPrice?: number | string | null;
+  annualPrice?: number | string | null;
 }
 
 export interface ProductType {

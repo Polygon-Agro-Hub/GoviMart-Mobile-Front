@@ -15,6 +15,7 @@ interface UserProfile {
   companyName?: string;
   nic?: string;
   docType?: string;
+  creditBalance?: number;
 }
 
 interface RememberedDetails {

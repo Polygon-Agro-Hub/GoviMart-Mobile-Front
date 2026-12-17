@@ -18,14 +18,14 @@ import { RouteProp, useFocusEffect } from "@react-navigation/native";
 import { useDispatch, useSelector } from "react-redux";
 import { RootStackParamList } from "@/types/types";
 import { RootState } from "@/store";
-import { CartState } from "@/store/cartSlice";
+import { CartState, clearCart } from "@/store/cartSlice";
+import { updateUserProfile } from "@/store/authSlice";
 import CustomHeader from "@/component/common/CustomHeader";
 import { PaymentOptionCard } from "@/component/payment/PaymentOptionCard";
 import PaymentMethodSummary from "@/component/payment/PaymentMethodSummary";
 import customerService from "@/services/customer/customer.service";
 import orderService from "@/services/order/order.service";
 import productService from "@/services/product/product.service";
-import { clearCart } from "@/store/cartSlice";
 import CouponModal from "@/component/coupon/CouponModal";
 import AppliedCouponCard from "@/component/coupon/AppliedCouponCard";
 import UnavailableItemsModal from "@/component/common/UnavailableItemsModal";
@@ -59,6 +59,7 @@ interface Props {
 }
 
 type PaymentType = "cash" | "card";
+type SelectedPaymentOption = "wallet" | "cash" | "card";
 
 let paymentSessionEndTime: number | null = null;
 
@@ -147,6 +148,22 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     (state: RootState) => state.auth?.userProfile,
   );
   const orderContext = route.params?.orderContext;
+  const isSubscription = Boolean(
+    orderContext?.isSubscription && orderContext?.subscriptionPlan,
+  );
+  const resolvedIsFinalizeImdt = isSubscription
+    ? 1
+    : orderContext?.isFinalizeImdt === 1
+      ? 1
+      : 0;
+  const subscriptionOrderFields = isSubscription
+    ? {
+        cartId: 0,
+        isSubscription: true,
+        subscriptionPackageId: orderContext?.packages?.[0]?.id,
+        subscriptionPlan: orderContext?.subscriptionPlan,
+      }
+    : {};
   const isNavigatingAwayRef = useRef(false);
   const isOrderFinalizedRef = useRef(false);
   const isSessionExpiredRef = useRef(false);
@@ -182,6 +199,51 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     setIsConfirming(false);
   }, [stopSessionCountdown]);
 
+  const navigateToOrigin = useCallback(() => {
+    if (isSubscription) {
+      const state = navigation.getState?.();
+      const routes = state?.routes || [];
+      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("ViewPackage");
+      if (viewPkgIdx !== -1) {
+        const stepsBack = routes.length - 1 - viewPkgIdx;
+        if (stepsBack > 0) {
+          navigation.pop(stepsBack);
+          return;
+        }
+      }
+
+      const subPkg = orderContext?.packages?.[0];
+      if (subPkg?.id) {
+        navigation.reset({
+          index: 1,
+          routes: [
+            { name: "Home" },
+            {
+              name: "ViewPackage",
+              params: {
+                packageId: subPkg.id,
+                packageName: subPkg.name || "Package",
+                image: subPkg.image || "",
+                price: Number(subPkg.price) || 0,
+                packageType: subPkg.packageType || "Recurring",
+                endDate: subPkg.endDate || undefined,
+              },
+            },
+          ],
+        });
+        return;
+      }
+
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+        return;
+      }
+      navigation.navigate("Home");
+      return;
+    }
+    navigation.navigate("MyCart");
+  }, [isSubscription, orderContext, navigation]);
+
   const handleSessionExpiry = useCallback(() => {
     if (
       isOrderFinalizedRef.current ||
@@ -206,18 +268,18 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
     Alert.alert(
       "Session Expired",
-      "Your payment session has expired. You are being redirected to your cart.",
+      isSubscription
+        ? "Your payment session has expired. You are being redirected back to the package."
+        : "Your payment session has expired. You are being redirected to your cart.",
       [
         {
           text: "OK",
-          onPress: () => {
-            navigation.navigate("MyCart");
-          },
+          onPress: navigateToOrigin,
         },
       ],
       { cancelable: false },
     );
-  }, [navigation, clearSessionTimers]);
+  }, [clearSessionTimers, isSubscription, navigateToOrigin]);
 
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null);
   const [selectedCardOption, setSelectedCardOption] = useState<
@@ -245,7 +307,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           if (check.reconciled && check.orderData) {
             await orderRecoveryService.clearPendingOrder();
             clearSessionTimers();
-            dispatch(clearCart());
+            if (!isSubscription) dispatch(clearCart());
             navigation.navigate("OrderConfirmed", {
               orderId: check.orderData.orderId,
               processOrderId: check.orderData.processOrderId,
@@ -331,8 +393,10 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     const scheduledDate = getScheduledDeliveryDate();
     if (!scheduledDate) return false;
 
-    const hasPkg =
-      (cartPackages?.length || 0) > 0 || (orderContext?.packageTotal || 0) > 0;
+    const hasPkg = isSubscription
+      ? true
+      : (cartPackages?.length || 0) > 0 ||
+        (orderContext?.packageTotal || 0) > 0;
     const alaCarteOnly = !hasPkg;
 
     const buyerType = userProfile?.buyerType || orderContext?.buyerType;
@@ -346,9 +410,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     const scheduledDate = getScheduledDeliveryDate();
     if (!scheduledDate) return "your scheduled order date";
 
-    const hasPkg =
-      (cartPackages?.length || 0) > 0 || (orderContext?.packageTotal || 0) > 0;
-    const isPackageFlow = orderContext?.isFinalizeImdt !== 1 && hasPkg;
+    const hasPkg = isSubscription
+      ? true
+      : (cartPackages?.length || 0) > 0 ||
+        (orderContext?.packageTotal || 0) > 0;
+    const isPackageFlow = resolvedIsFinalizeImdt !== 1 && hasPkg;
     const alaCarteOnly = !hasPkg;
 
     const buyerType = userProfile?.buyerType || orderContext?.buyerType;
@@ -544,81 +610,132 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     baseTotal - couponDiscountAmount - deliveryFeeDiscount,
   );
 
-  const [creditBalance, setCreditBalance] = useState<number>(0);
+  const initialCreditBalance = Math.max(
+    0,
+    Number(
+      (orderContext as any)?.creditBalance ??
+        (userProfile as any)?.creditBalance ??
+        0,
+    ) || 0,
+  );
+  const [creditBalance, setCreditBalance] = useState<number>(initialCreditBalance);
   const [cashLimit, setCashLimit] = useState<number | null>(null);
   const [isLimitLoading, setIsLimitLoading] = useState<boolean>(true);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentType>("cash");
-  const [useCredit, setUseCredit] = useState(false);
+  const [selectedOption, setSelectedOption] = useState<SelectedPaymentOption>(
+    isSubscription ? "card" : "cash",
+  );
 
-  const isImmediateFinalize = orderContext?.isFinalizeImdt === 1;
+  const isImmediateFinalize = resolvedIsFinalizeImdt === 1;
   const isZeroCreditLimit = cashLimit !== null && cashLimit <= 0;
   const isExceedCashLimit = cashLimit !== null && totalAmount >= cashLimit;
   const isCashDisabled =
-    isImmediateFinalize || isZeroCreditLimit || isExceedCashLimit;
+    isSubscription || isImmediateFinalize || isZeroCreditLimit || isExceedCashLimit;
 
-  const hasPackageInCart =
-    (cartPackages?.length || 0) > 0 ||
-    (orderContext?.packages?.length || 0) > 0 ||
-    (orderContext?.packageTotal || 0) > 0;
+  const hasPackageInCart = isSubscription
+    ? true
+    : (cartPackages?.length || 0) > 0 ||
+      (orderContext?.packages?.length || 0) > 0 ||
+      (orderContext?.packageTotal || 0) > 0;
 
   useEffect(() => {
+    let isMounted = true;
     const fetchBalanceAndLimit = async () => {
       try {
-        const response = await customerService.getAccountDetails();
-        if (response.data && response.data.data) {
-          const bal = parseFloat(response.data.data.creditBalance || 0);
-          setCreditBalance(Math.max(0, bal));
-
-          const userId = response.data.data.id;
-          if (userId) {
-            try {
-              const deliveredRes =
-                await orderService.getDeliveredOrdersTotal(userId);
-              if (deliveredRes.data && deliveredRes.data.data) {
-                const rawLimit =
-                  deliveredRes.data.data.creditLimit ??
-                  deliveredRes.data.data.creditBalance;
-                const parsedLimit =
-                  rawLimit !== undefined &&
-                  rawLimit !== null &&
-                  rawLimit !== ""
-                    ? Number(rawLimit)
-                    : NaN;
-                setCashLimit(Number.isFinite(parsedLimit) ? parsedLimit : 0);
-              } else {
-                setCashLimit(0);
-              }
-            } catch (limitErr) {
+        const knownUserId = userProfile?.id;
+        const accountPromise = customerService.getAccountDetails();
+        const limitPromise = knownUserId
+          ? orderService.getDeliveredOrdersTotal(knownUserId).catch((limitErr) => {
               console.log(
                 "Error loading delivered total / cash limit:",
                 limitErr,
               );
-              setCashLimit(2000);
-            }
+              return null;
+            })
+          : Promise.resolve(null);
+
+        const [response, deliveredResEarly] = await Promise.all([
+          accountPromise,
+          limitPromise,
+        ]);
+
+        if (!isMounted) return;
+
+        let resolvedUserId = knownUserId;
+        if (response && response.data && response.data.data) {
+          const rawBal = Number(response.data.data.creditBalance || 0);
+          const safeBal = Math.max(0, Number.isFinite(rawBal) ? rawBal : 0);
+          setCreditBalance(safeBal);
+          dispatch(updateUserProfile({ creditBalance: rawBal }));
+          resolvedUserId = response.data.data.id || resolvedUserId;
+        }
+
+        let deliveredRes = deliveredResEarly;
+        if (!knownUserId && resolvedUserId) {
+          try {
+            deliveredRes =
+              await orderService.getDeliveredOrdersTotal(resolvedUserId);
+          } catch (limitErr) {
+            console.log(
+              "Error loading delivered total / cash limit:",
+              limitErr,
+            );
+            if (isMounted) setCashLimit(2000);
+            return;
           }
+        }
+
+        if (!isMounted) return;
+
+        if (deliveredRes && deliveredRes.data && deliveredRes.data.data) {
+          const rawLimit =
+            deliveredRes.data.data.creditLimit ??
+            deliveredRes.data.data.creditBalance;
+          const parsedLimit =
+            rawLimit !== undefined &&
+            rawLimit !== null &&
+            rawLimit !== ""
+              ? Number(rawLimit)
+              : NaN;
+          setCashLimit(Number.isFinite(parsedLimit) ? parsedLimit : 0);
+        } else if (resolvedUserId) {
+          setCashLimit(deliveredRes === null && knownUserId ? 2000 : 0);
         }
       } catch (err) {
         console.log("Error loading account details:", err);
       } finally {
-        setIsLimitLoading(false);
+        if (isMounted) {
+          setIsLimitLoading(false);
+        }
       }
     };
     fetchBalanceAndLimit();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  useEffect(() => {
-    if (isCashDisabled) {
-      setPaymentMethod("card");
-    }
-  }, [isCashDisabled]);
+  const hasEnoughWalletBalance =
+    creditBalance > 0 && creditBalance >= totalAmount;
 
-  const creditUsed = useCredit ? Math.min(creditBalance, totalAmount) : 0;
+  useEffect(() => {
+    if (selectedOption === "cash" && isCashDisabled) {
+      setSelectedOption("card");
+    } else if (selectedOption === "wallet" && !hasEnoughWalletBalance) {
+      setSelectedOption(isCashDisabled ? "card" : "cash");
+    }
+  }, [selectedOption, isCashDisabled, hasEnoughWalletBalance]);
+
+  const useCredit = selectedOption === "wallet" && hasEnoughWalletBalance;
+  const paymentMethod: PaymentType =
+    selectedOption === "cash" ? "cash" : "card";
+
+  const creditUsed = useCredit ? totalAmount : 0;
 
   const remainingAfterCredit = totalAmount - creditUsed;
 
-  const paymentAmount = useCredit ? remainingAfterCredit : totalAmount;
+  const paymentAmount = useCredit ? 0 : totalAmount;
 
-  const isFullCredit = useCredit && creditUsed > 0 && paymentAmount <= 0;
+  const isFullCredit = useCredit && totalAmount > 0 && paymentAmount <= 0;
 
   const handleCheckoutSuccess = async (orderId: string, cardHolder?: string) => {
     // Prevent double invocation if WebView fires onSuccess multiple times
@@ -675,7 +792,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       await orderRecoveryService.clearPendingOrder();
       const orderData = response.data.data;
       clearSessionTimers();
-      dispatch(clearCart());
+      if (!isSubscription) dispatch(clearCart());
       navigation.navigate("OrderConfirmed", {
         orderId: orderData.orderId,
         processOrderId: orderData.processOrderId,
@@ -718,7 +835,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         if (check.reconciled && check.orderData) {
           await orderRecoveryService.clearPendingOrder();
           clearSessionTimers();
-          dispatch(clearCart());
+          if (!isSubscription) dispatch(clearCart());
           setSubmitting(false);
           navigation.navigate("OrderConfirmed", {
             orderId: check.orderData.orderId,
@@ -751,7 +868,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             if (statusCheck.reconciled && statusCheck.orderData) {
               await orderRecoveryService.clearPendingOrder();
               clearSessionTimers();
-              dispatch(clearCart());
+              if (!isSubscription) dispatch(clearCart());
               setUnconfirmedState(null);
               setSubmitting(false);
               navigation.navigate("OrderConfirmed", {
@@ -872,9 +989,13 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     checkoutStartedAtRef.current = Date.now();
     setIsConfirming(true);
 
-    // Proactively check availability of items in cart
-    const productIds: number[] = (cartProducts || []).map((p: any) => p.id);
-    const packageIds: number[] = (cartPackages || []).map((p: any) => p.id);
+    // Proactively check availability of items (subscription prioritizes only the subscribed package)
+    const productIds: number[] = isSubscription
+      ? []
+      : (cartProducts || []).map((p: any) => p.id);
+    const packageIds: number[] = isSubscription
+      ? (orderContext?.packages || []).map((p: any) => p.id)
+      : (cartPackages || []).map((p: any) => p.id);
     if (productIds.length > 0 || packageIds.length > 0) {
       try {
         const availRes = await productService.checkAvailability(
@@ -924,7 +1045,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     }
 
     // Re-validate applied coupon/voucher before charging card or creating order
-    if (appliedCoupon) {
+    if (!isSubscription && appliedCoupon) {
       try {
         const couponCartTotal = Math.max(
           0,
@@ -938,7 +1059,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           cartTotal: couponCartTotal,
           packageTotal: orderContext?.packageTotal || 0,
           hasPackages: hasPackageInCart,
-          cartId: orderContext?.cartId,
+          cartId: isSubscription ? undefined : orderContext?.cartId,
+          isSubscription,
         });
         if (!couponCheckRes.data || !couponCheckRes.data.status) {
           setIsConfirming(false);
@@ -974,8 +1096,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     if (paymentMethod === "card" && paymentAmount > 0) {
       const isEarliest = isEarliestDeliveryDate();
 
-      if (isEarliest) {
-        // Earliest possible date: User pays NOW via payment gateway
+      if (isEarliest || isSubscription) {
+        // Earliest possible date or Subscription order: User pays full amount NOW via payment gateway
         try {
           if (
             isSessionExpiredRef.current ||
@@ -988,7 +1110,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             return;
           }
           const payload = {
-            cartId: orderContext?.cartId || 0,
+            cartId: isSubscription ? 0 : orderContext?.cartId || 0,
+            ...subscriptionOrderFields,
             paymentMethod: "card",
             grandTotal: totalAmount,
             discountAmount: itemDiscount,
@@ -997,7 +1120,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: paymentAmount,
             isPaid: 1,
             amount: totalAmount,
-            isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+            isFinalizeImdt: resolvedIsFinalizeImdt,
             checkoutDetails: {
               ...(orderContext?.checkoutDetails || {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
@@ -1092,7 +1215,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           setIsConfirming(false);
           setSubmitting(true);
           const payload = {
-            cartId: orderContext?.cartId || 0,
+            cartId: isSubscription ? 0 : orderContext?.cartId || 0,
+            ...subscriptionOrderFields,
             paymentMethod: "card",
             grandTotal: totalAmount,
             discountAmount: itemDiscount,
@@ -1101,7 +1225,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             moneyPaid: 0,
             isPaid: 0,
             amount: 0,
-            isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+            isFinalizeImdt: resolvedIsFinalizeImdt,
             checkoutDetails: {
               ...(orderContext?.checkoutDetails || {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
@@ -1121,7 +1245,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             isOrderFinalizedRef.current = true;
             isNavigatingAwayRef.current = true;
             clearSessionTimers();
-            dispatch(clearCart());
+            if (!isSubscription) dispatch(clearCart());
             navigation.navigate("OrderConfirmed", {
               orderId: orderData.orderId,
               processOrderId: orderData.processOrderId,
@@ -1223,7 +1347,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
       setProcessingStage(1);
       const payload = {
-        cartId: orderContext?.cartId || 0,
+        cartId: isSubscription ? 0 : orderContext?.cartId || 0,
+        ...subscriptionOrderFields,
         paymentMethod:
           paymentAmount === 0
             ? "card"
@@ -1237,7 +1362,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         moneyPaid: paymentAmount,
         // Full credit payment: processorders.isPaid = 1 and amount = total
         ...(isFullCredit ? { isPaid: 1, amount: totalAmount } : {}),
-        isFinalizeImdt: orderContext?.isFinalizeImdt || 0,
+        isFinalizeImdt: resolvedIsFinalizeImdt,
         checkoutDetails: {
           ...(orderContext?.checkoutDetails || {
             deliveryMethod: orderContext?.deliveryMethod || "home",
@@ -1259,7 +1384,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         isOrderFinalizedRef.current = true;
         isNavigatingAwayRef.current = true;
         clearSessionTimers();
-        dispatch(clearCart());
+        if (!isSubscription) dispatch(clearCart());
         setSubmitting(false);
         navigation.navigate("OrderConfirmed", {
           orderId: response.data.data.orderId,
@@ -1330,7 +1455,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         if (check.reconciled && check.orderData) {
           await orderRecoveryService.clearPendingOrder();
           clearSessionTimers();
-          dispatch(clearCart());
+          if (!isSubscription) dispatch(clearCart());
           setSubmitting(false);
           navigation.navigate("OrderConfirmed", {
             orderId: check.orderData.orderId,
@@ -1363,7 +1488,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             if (statusCheck.reconciled && statusCheck.orderData) {
               await orderRecoveryService.clearPendingOrder();
               clearSessionTimers();
-              dispatch(clearCart());
+              if (!isSubscription) dispatch(clearCart());
               setUnconfirmedState(null);
               setSubmitting(false);
               navigation.navigate("OrderConfirmed", {
@@ -1528,14 +1653,15 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                   fontWeight: "400",
                 }}
               >
-                This page will close in 5 minutes and you will be redirected to
-                the cart.
+                {isSubscription
+                  ? "This page will close in 5 minutes and your checkout session will expire."
+                  : "This page will close in 5 minutes and you will be redirected to the cart."}
               </Text>
             </View>
           </View>
 
-          {/* ─── APPLY COUPON CARD ────────────────────────────────────────── */}
-          {appliedCoupon ? (
+          {/* ─── APPLY COUPON CARD (hidden for subscription packages) ──────── */}
+          {!isSubscription && (appliedCoupon ? (
             <AppliedCouponCard
               code={appliedCoupon.code}
               type={appliedCoupon.type}
@@ -1604,7 +1730,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
 
               <Ionicons name="chevron-forward" size={20} color="#111111" />
             </TouchableOpacity>
-          )}
+          ))}
 
           {/* DESCRIPTION */}
           <Text
@@ -1672,182 +1798,258 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             </Text>
           </View>
 
-          {/* CREDIT BALANCE */}
+          {/* POLYGON WALLET (hidden when balance <= 0; only selectable when creditBalance >= totalAmount; mutually exclusive with Cash & Card) */}
           {creditBalance > 0 && (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setUseCredit(!useCredit)}
-              style={{
-                marginHorizontal: 15,
-                minHeight: 110,
-                borderWidth: 1.5,
-                borderColor: useCredit ? "#FF9114" : "#E1E7EE",
-                borderRadius: 20,
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-                backgroundColor: useCredit ? "#FFF4E8" : "#FFFFFF",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: useCredit ? 0.08 : 0.04,
-                shadowRadius: 4,
-                elevation: 2,
-                marginBottom: 14,
-              }}
-            >
-              {/* Badge */}
-              <View
+            <>
+              <TouchableOpacity
+                activeOpacity={hasEnoughWalletBalance ? 0.85 : 1}
+                disabled={!hasEnoughWalletBalance}
+                onPress={() => {
+                  if (hasEnoughWalletBalance) {
+                    setSelectedOption("wallet");
+                  }
+                }}
                 style={{
-                  position: "absolute",
-                  top: 12,
-                  left: 60,
-                  backgroundColor: useCredit ? "#34C759" : "#000000",
-                  borderRadius: 4,
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
+                  marginHorizontal: 15,
+                  borderWidth: 1.5,
+                  borderColor:
+                    useCredit && hasEnoughWalletBalance ? "#FF8A00" : "#E1E7EE",
+                  borderRadius: 20,
+                  paddingHorizontal: 16,
+                  paddingVertical: 14,
+                  backgroundColor:
+                    useCredit && hasEnoughWalletBalance ? "#FFF5EA" : "#FFFFFF",
+                  opacity: !hasEnoughWalletBalance ? 0.42 : 1,
+                  shadowColor: "#000",
+                  shadowOffset: { width: 0, height: 2 },
+                  shadowOpacity: useCredit && hasEnoughWalletBalance ? 0.08 : 0.03,
+                  shadowRadius: 4,
+                  elevation: useCredit && hasEnoughWalletBalance ? 3 : 1,
+                  marginBottom: !hasEnoughWalletBalance ? 8 : 14,
                 }}
               >
+                {/* Radio / Check Circle */}
                 <View
-                  style={{ flexDirection: "row", gap: 4, alignItems: "center" }}
+                  style={{
+                    position: "absolute",
+                    top: 12,
+                    right: 12,
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    backgroundColor:
+                      useCredit && hasEnoughWalletBalance ? "#FF8A00" : "#FFFFFF",
+                    borderWidth: useCredit && hasEnoughWalletBalance ? 0 : 2,
+                    borderColor: !hasEnoughWalletBalance ? "#CBD5E1" : "#000000",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
                 >
-                  <FontAwesome6
-                    name={useCredit ? "check" : "star"}
-                    solid
-                    size={11}
-                    color="#FFF"
+                  {useCredit && hasEnoughWalletBalance && (
+                    <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                  )}
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                  }}
+                >
+                  {/* Wallet Icon */}
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 22,
+                      backgroundColor: "#FF9114",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      marginRight: 14,
+                    }}
+                  >
+                    <FontAwesome6 name="wallet" solid size={18} color="#FFFFFF" />
+                  </View>
+
+                  {/* Wallet Text Details */}
+                  <View style={{ flex: 1, paddingRight: 26 }}>
+                    {useCredit && hasEnoughWalletBalance ? (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          alignSelf: "flex-start",
+                          backgroundColor: "#22C55E",
+                          borderRadius: 6,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          marginBottom: 4,
+                        }}
+                      >
+                        <Ionicons
+                          name="checkmark"
+                          size={12}
+                          color="#FFFFFF"
+                          style={{ marginRight: 4 }}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: "600",
+                            color: "#FFFFFF",
+                          }}
+                        >
+                          Applied
+                        </Text>
+                      </View>
+                    ) : hasEnoughWalletBalance ? (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          alignSelf: "flex-start",
+                          backgroundColor: "#000000",
+                          borderRadius: 6,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          marginBottom: 4,
+                        }}
+                      >
+                        <Ionicons
+                          name="star"
+                          size={11}
+                          color="#FFFFFF"
+                          style={{ marginRight: 4 }}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: "600",
+                            color: "#FFFFFF",
+                          }}
+                        >
+                          Recommended
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    <Text
+                      style={{
+                        fontSize: 16,
+                        fontWeight: "700",
+                        color: "#111111",
+                      }}
+                    >
+                      Use My Polygon Wallet
+                    </Text>
+
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        color:
+                          useCredit && hasEnoughWalletBalance
+                            ? "#4B5563"
+                            : "#6B7280",
+                        marginTop: 4,
+                      }}
+                    >
+                      {useCredit && hasEnoughWalletBalance
+                        ? "Applied : "
+                        : "Available Balance : "}
+                      <Text
+                        style={{
+                          color:
+                            useCredit && hasEnoughWalletBalance
+                              ? "#FF8A00"
+                              : "#111111",
+                          fontWeight: "700",
+                        }}
+                      >
+                        Rs.{" "}
+                        {(useCredit && hasEnoughWalletBalance
+                          ? creditUsed
+                          : creditBalance
+                        ).toLocaleString("en-US", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </Text>
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              {!hasEnoughWalletBalance && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-start",
+                    marginHorizontal: 18,
+                    marginBottom: 14,
+                  }}
+                >
+                  <Ionicons
+                    name="alert-circle"
+                    size={16}
+                    color="#EF4444"
+                    style={{ marginTop: 1, marginRight: 6 }}
                   />
                   <Text
                     style={{
-                      color: "#FFF",
-                      fontSize: 11.5,
-                      fontWeight: "600",
+                      flex: 1,
+                      fontSize: 12.5,
+                      color: "#EF4444",
+                      lineHeight: 17,
                     }}
                   >
-                    {useCredit ? "Applied" : "Recommended"}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Check */}
-              <View
-                style={{
-                  position: "absolute",
-                  top: 12,
-                  right: 12,
-                  width: 22,
-                  height: 22,
-                  borderRadius: 11,
-                  backgroundColor: useCredit ? "#FF9114" : "#FFF",
-                  borderWidth: useCredit ? 0 : 2,
-                  borderColor: "#BAC2C7",
-                  justifyContent: "center",
-                  alignItems: "center",
-                }}
-              >
-                {useCredit && (
-                  <Ionicons name="checkmark" size={14} color="#FFF" />
-                )}
-              </View>
-
-              {/* Content */}
-              <View
-                style={{
-                  flexDirection: "row",
-                  marginTop: 26,
-                }}
-              >
-                {/* Credit Icon */}
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 20,
-                    backgroundColor: "#FF9114",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    marginRight: 12,
-                  }}
-                >
-                  <FontAwesome6 name="wallet" solid size={18} color="#FFF" />
-                </View>
-
-                {/* Content */}
-                <View style={{ flex: 1, paddingRight: 20 }}>
-                  <Text
-                    style={{
-                      fontSize: 15,
-                      fontWeight: "700",
-                      color: "#111111",
-                    }}
-                  >
-                    Use My Polygon Wallet
-                  </Text>
-
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      color: "#6B7280",
-                      marginTop: 4,
-                    }}
-                  >
-                    Available Balance :{" "}
-                    <Text
-                      style={{
-                        color: useCredit ? "#FF9114" : "#111111",
-                        fontWeight: "700",
-                      }}
-                    >
+                    You only have{" "}
+                    <Text style={{ fontWeight: "700" }}>
                       Rs.{" "}
                       {creditBalance.toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
-                    </Text>
-                  </Text>
-
-                  <Text
-                    style={{
-                      fontSize: 12.5,
-                      color: "#6B7280",
-                      lineHeight: 17,
-                      marginTop: 4,
-                    }}
-                  >
-                    Pay with your Polygon Wallet and pay the rest with cash or
-                    card.
+                      .
+                    </Text>{" "}
+                    Please recharge your polygon wallet to pay using polygon wallet.
                   </Text>
                 </View>
-              </View>
-            </TouchableOpacity>
+              )}
+            </>
           )}
 
-          {/* CASH */}
-          <PaymentOptionCard
-            title="Pay with Cash"
-            description="Pay the full amount in cash upon delivery."
-            total={paymentAmount}
-            icon="money-bill-wave"
-            iconColor="#00B83D"
-            selected={paymentMethod === "cash"}
-            disabled={isCashDisabled || isLimitLoading}
-            onPress={() => setPaymentMethod("cash")}
-          />
+          {/* CASH (hidden for subscription orders) */}
+          {!isSubscription && (
+            <>
+              <PaymentOptionCard
+                title="Pay with Cash"
+                description="Pay the full amount in cash upon delivery."
+                total={totalAmount}
+                icon="money-bill-wave"
+                iconColor="#00B83D"
+                selected={selectedOption === "cash"}
+                disabled={isCashDisabled || isLimitLoading}
+                onPress={() => setSelectedOption("cash")}
+              />
 
-          <View style={{ height: 12 }} />
+              <View style={{ height: 12 }} />
+            </>
+          )}
 
           {/* CARD */}
           <PaymentOptionCard
             title="Pay with Card"
             titleImage={require("@/assets/images/payment/cards.webp")}
             description="Pay the full amount in using your card."
-            total={paymentAmount}
+            total={totalAmount}
             icon="credit-card"
             iconColor="#0788FF"
-            selected={paymentMethod === "card"}
-            onPress={() => setPaymentMethod("card")}
+            selected={selectedOption === "card"}
+            onPress={() => setSelectedOption("card")}
           />
 
           {/* CASH UNAVAILABLE BANNER */}
-          {isCashDisabled && (
+          {!isSubscription && isCashDisabled && (
             <View
               style={{
                 marginHorizontal: 15,
@@ -1876,7 +2078,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 }}
               >
                 {isImmediateFinalize ? (
-                  "Immediate Finalization requires card payment."
+                  "Immediate finalization requires payment by card or through your Polygon Wallet."
                 ) : isZeroCreditLimit ? (
                   "Cash on delivery payment is not available right now. Please use Online Payment."
                 ) : (
@@ -1897,7 +2099,41 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             </View>
           )}
 
-          {!isFullCredit && !isEarliestDeliveryDate() && (
+          {isSubscription && (
+            <View
+              style={{
+                marginHorizontal: 15,
+                marginTop: 16,
+                backgroundColor: "#FFF5E9",
+                borderRadius: 18,
+                paddingHorizontal: 16,
+                paddingVertical: 14,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: "700",
+                  color: "#111827",
+                  marginBottom: 4,
+                }}
+              >
+                Please Note :
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12.5,
+                  color: "#4B5563",
+                  lineHeight: 18,
+                }}
+              >
+                Cash on delivery is not available for package subscription
+                orders.
+              </Text>
+            </View>
+          )}
+
+          {!isFullCredit && !isSubscription && !isEarliestDeliveryDate() && (
             <View
               style={{
                 marginHorizontal: 15,
@@ -1992,23 +2228,26 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       </ScrollView>
 
       {/* ─── COUPON MODAL ──────────────────────────────────────────────── */}
-      <CouponModal
-        visible={couponModalVisible}
-        onClose={() => setCouponModalVisible(false)}
-        onApplyCoupon={(couponResult) => {
-          setAppliedCoupon(couponResult);
-        }}
-        deliveryMethod={orderContext?.deliveryMethod || "home"}
-        cartTotal={Math.max(
-          0,
-          (orderContext?.packageTotal || 0) +
-          (orderContext?.productTotal || 0) -
-          (orderContext?.discount || 0),
-        )}
-        packageTotal={orderContext?.packageTotal || 0}
-        hasPackages={hasPackageInCart}
-        cartId={orderContext?.cartId}
-      />
+      {!isSubscription && (
+        <CouponModal
+          visible={couponModalVisible}
+          onClose={() => setCouponModalVisible(false)}
+          onApplyCoupon={(couponResult) => {
+            setAppliedCoupon(couponResult);
+          }}
+          deliveryMethod={orderContext?.deliveryMethod || "home"}
+          cartTotal={Math.max(
+            0,
+            (orderContext?.packageTotal || 0) +
+            (orderContext?.productTotal || 0) -
+            (orderContext?.discount || 0),
+          )}
+          packageTotal={orderContext?.packageTotal || 0}
+          hasPackages={hasPackageInCart}
+          cartId={isSubscription ? undefined : orderContext?.cartId}
+          isSubscription={isSubscription}
+        />
+      )}
 
       {/* ─── UNAVAILABLE ITEMS MODAL ─────────────────────────────────────── */}
       <UnavailableItemsModal
@@ -2016,7 +2255,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         onClose={() => setUnavailableModalVisible(false)}
         onViewCart={() => {
           setUnavailableModalVisible(false);
-          navigation.navigate("MyCart");
+          navigateToOrigin();
         }}
       />
 
@@ -2031,7 +2270,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           setBackConfirmVisible(false);
           isNavigatingAwayRef.current = true;
           clearSessionTimers();
-          navigation.navigate("MyCart");
+          navigateToOrigin();
         }}
         onCancel={() => {
           setBackConfirmVisible(false);
@@ -2094,7 +2333,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             >
               {paymentMethod === "card" &&
                 paymentAmount > 0 &&
-                (isEarliestDeliveryDate())
+                (isEarliestDeliveryDate() || isSubscription)
                 ? "Awaiting Payment..."
                 : "Confirming your order..."}
             </Text>

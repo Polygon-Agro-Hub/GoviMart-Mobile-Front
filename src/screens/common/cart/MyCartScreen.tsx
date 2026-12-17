@@ -25,6 +25,7 @@ import {
   clearDeletedPackageId,
   setCartSyncing,
 } from "@/store/cartSlice";
+import { updateUserProfile } from "@/store/authSlice";
 import PackageCartCard from "@/component/my-cart/PackageCartCard";
 import ProductCartCard from "@/component/my-cart/ProductCartCard";
 import OrderSummary from "@/component/my-cart/OrderSummary";
@@ -48,6 +49,7 @@ interface Props {
 const MyCart: React.FC<Props> = ({ navigation }) => {
   const dispatch = useDispatch();
   const token = useSelector((state: RootState) => state.auth.token);
+  const userProfile = useSelector((state: RootState) => state.auth.userProfile);
   const {
     packages,
     products,
@@ -582,9 +584,14 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
       return;
     }
 
+    let latestCreditBalance = Math.max(0, Number((userProfile as any)?.creditBalance || 0) || 0);
     try {
       const accRes = await customerService.getAccountDetails();
       const bal = parseFloat(accRes?.data?.data?.creditBalance || 0);
+      if (Number.isFinite(bal)) {
+        latestCreditBalance = Math.max(0, bal);
+        dispatch(updateUserProfile({ creditBalance: bal }));
+      }
       if (bal < 0) {
         setIsNegativeCreditModalVisible(true);
         return;
@@ -600,6 +607,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
       packageTotal,
       productTotal,
       discount: totalDiscount,
+      creditBalance: latestCreditBalance,
       packages: packages.map((p) => ({
         id: p.id,
         name: p.name,

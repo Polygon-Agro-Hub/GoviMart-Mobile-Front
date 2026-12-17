@@ -26,6 +26,68 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Asset } from "expo-asset";
 import { buildInvoiceHtml, InvoiceData } from "@/utils/invoiceGenerator";
+import { getMinDeliveryDate } from "@/component/common/CustomCalendarModal";
+
+const parseDateOnly = (val: any): Date | null => {
+  if (!val) return null;
+  if (val instanceof Date) {
+    return new Date(val.getFullYear(), val.getMonth(), val.getDate());
+  }
+  const s = String(val).trim().replace(/\//g, "-");
+  if (s.includes("-")) {
+    const parts = s.split("T")[0].split("-");
+    if (parts.length === 3) {
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10) - 1;
+      const d = parseInt(parts[2], 10);
+      if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+        return new Date(y, m, d);
+      }
+    }
+  }
+
+  const englishMonths: Record<string, number> = {
+    january: 0,
+    jan: 0,
+    february: 1,
+    feb: 1,
+    march: 2,
+    mar: 2,
+    april: 3,
+    apr: 3,
+    may: 4,
+    june: 5,
+    jun: 5,
+    july: 6,
+    jul: 6,
+    august: 7,
+    aug: 7,
+    september: 8,
+    sep: 8,
+    sept: 8,
+    october: 9,
+    oct: 9,
+    november: 10,
+    nov: 10,
+    december: 11,
+    dec: 11,
+  };
+
+  const match = s.match(/^([a-zA-Z]+)\s+(\d{1,2}),?\s+(\d{4})/);
+  if (match) {
+    const monthName = match[1].toLowerCase();
+    const day = parseInt(match[2], 10);
+    const year = parseInt(match[3], 10);
+    if (englishMonths[monthName] !== undefined && !isNaN(day) && !isNaN(year)) {
+      return new Date(year, englishMonths[monthName], day);
+    }
+  }
+
+  const parsed = new Date(s);
+  return isNaN(parsed.getTime())
+    ? null
+    : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+};
 
 type OrderConfirmedNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -50,6 +112,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     paymentMethod?: string;
   } | null>(null);
   const orderContext = route.params?.orderContext;
+  const isSubscription = Boolean(
+    orderContext?.isSubscription && orderContext?.subscriptionPlan,
+  );
   const invoiceNo = route.params?.invoiceNumber || "INV-PENDING";
   const passedTotal = route.params?.total;
   const [savedCard, setSavedCard] = useState<SavedCard | null>(
@@ -57,8 +122,10 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   );
 
   React.useEffect(() => {
-    dispatch(clearCart());
-  }, [dispatch]);
+    if (!isSubscription) {
+      dispatch(clearCart());
+    }
+  }, [dispatch, isSubscription]);
 
   React.useEffect(() => {
     if (!savedCard && userProfile?.id) {
@@ -141,7 +208,69 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   const packageTotal = orderContext?.packageTotal || 0;
   const productTotal = orderContext?.productTotal || 0;
   const discount = orderContext?.discount || 0;
-  const deliveryFee = orderContext?.deliveryCharge || 0;
+  const deliveryFee = isSubscription ? 0 : (orderContext?.deliveryCharge || 0);
+  const hasPackagesInOrder =
+    (orderContext?.packages?.length || 0) > 0 || Number(packageTotal) > 0;
+  const confirmationPriorDays = isSubscription
+    ? 3
+    : hasPackagesInOrder
+      ? 3
+      : 2;
+
+  const scheduleTypeStr = String(
+    orderContext?.checkoutDetails?.scheduleType || "",
+  )
+    .trim()
+    .toLowerCase();
+  const isOneTimeOrder =
+    !isSubscription &&
+    (scheduleTypeStr === "one time" ||
+      scheduleTypeStr === "onetime" ||
+      (!scheduleTypeStr && calcOrders.length <= 1));
+
+  const isEarliestPossibleDate = (() => {
+    if (orderContext?.checkoutDetails?.hasPackageUnavailableOnEarliest) {
+      return false;
+    }
+    if (orderContext?.checkoutDetails?.earliestDeliveryDate === null) {
+      return false;
+    }
+
+    const scheduledDateRaw =
+      orderContext?.checkoutDetails?.deliveryDate ||
+      calcOrders[0]?.date ||
+      route.params?.deliveryDate ||
+      route.params?.scheduleDate;
+    const scheduledDate = parseDateOnly(scheduledDateRaw);
+    if (!scheduledDate) return false;
+
+    const earliestFromContext = parseDateOnly(
+      orderContext?.checkoutDetails?.earliestDeliveryDate,
+    );
+    if (earliestFromContext) {
+      return scheduledDate.getTime() === earliestFromContext.getTime();
+    }
+
+    const buyerType = userProfile?.buyerType || orderContext?.buyerType;
+    const sysEarliestDate = getMinDeliveryDate(buyerType, !hasPackagesInOrder);
+    sysEarliestDate.setHours(0, 0, 0, 0);
+    return scheduledDate.getTime() === sysEarliestDate.getTime();
+  })();
+
+  const isOneTimeEpsd = isOneTimeOrder && isEarliestPossibleDate;
+
+  const subPlan = orderContext?.subscriptionPlan;
+  const subPackageName =
+    orderContext?.packages?.[0]?.name ||
+    (orderContext as any)?.packageInfo?.displayName ||
+    "Package Subscription";
+  const subSinglePrice =
+    Number(subPlan?.pricePerWeek) ||
+    Number(orderContext?.packages?.[0]?.price) ||
+    Number(packageTotal) ||
+    0;
+  const subOrderCount = Number(subPlan?.weeks) || 1;
+  const subGrandTotal = subSinglePrice * subOrderCount;
 
   const isFreeDeliveryCoupon = Boolean(
     orderContext?.isFreeDeliveryCoupon ||
@@ -174,8 +303,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
               ? parseFloat(String(route.params.couponValue)) || 0
               : 0;
 
-  const total =
-    passedTotal !== undefined
+  const total = isSubscription
+    ? subGrandTotal
+    : passedTotal !== undefined
       ? passedTotal
       : orderContext?.grandTotal !== undefined
         ? orderContext.grandTotal
@@ -189,17 +319,21 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         );
 
 
-  const creditPaid: number =
-    apiPayment && apiPayment.creditPaid > 0
+  const localCreditPaid =
+    parseFloat(
+      String(
+        (orderContext as any)?.creditPaid ??
+        (orderContext as any)?.checkoutDetails?.creditPaid ??
+        (route.params as any)?.creditPaid ??
+        0,
+      ),
+    ) || 0;
+
+  const creditPaid: number = isSubscription
+    ? localCreditPaid
+    : apiPayment && apiPayment.creditPaid > 0
       ? apiPayment.creditPaid
-      : parseFloat(
-        String(
-          (orderContext as any)?.creditPaid ??
-          (orderContext as any)?.checkoutDetails?.creditPaid ??
-          (route.params as any)?.creditPaid ??
-          0,
-        ),
-      ) || 0;
+      : localCreditPaid;
 
   const amountToPay = Math.max(0, Number(total) - creditPaid);
 
@@ -351,6 +485,14 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
       invoiceNo ||
       `INV-${Date.now()}`;
 
+    const isSubInvoice = Boolean(
+      apiInvoice?.isSubscription ||
+        isSubscription ||
+        ["subscription", "subcription"].includes(
+          String(apiInvoice?.ordType || "").trim().toLowerCase(),
+        ),
+    );
+
     const invoiceData: InvoiceData = {
       invoiceNumber: resolvedInvoiceNumber,
       invoiceDate: apiInvoice?.invoiceDate || new Date().toISOString(),
@@ -377,6 +519,8 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           : orderCtx.moneyPaid || 0,
       amountDue: apiInvoice?.amountDue,
       isFreeDeliveryCoupon: apiInvoice?.isFreeDeliveryCoupon,
+      isSubscription: isSubInvoice,
+      ordType: apiInvoice?.ordType,
       familyPackItems:
         apiInvoice?.familyPackItems ||
         (orderCtx.packageInfo
@@ -417,8 +561,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         (apiInvoice?.additionalItems && apiInvoice.additionalItems.length > 0)
           ? apiInvoice.additionalItemsTotal
           : productTotal,
-      deliveryFee:
-        apiInvoice?.deliveryFee !== undefined
+      deliveryFee: isSubInvoice
+        ? 0
+        : apiInvoice?.deliveryFee !== undefined
           ? apiInvoice.deliveryFee
           : deliveryFee,
       discount:
@@ -696,7 +841,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             color: "#111111",
           }}
         >
-          Order Placed!
+          {isSubscription ? "Subscription Activated!" : "Order Placed!"}
         </Text>
 
 
@@ -737,9 +882,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
             marginBottom: 16,
           }}
         >
-          Thank you! Your order has been placed
-          {"\n"}
-          successfully. We'll deliver it as scheduled.
+          {isOneTimeEpsd
+            ? "Thank you! Your order has been placed successfully. We'll deliver it as scheduled."
+            : `Thank you! Your order has been placed successfully. We’ll send you a confirmation ${confirmationPriorDays} days prior to the scheduled date.`}
         </Text>
 
 
@@ -761,7 +906,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
               fontWeight: "500",
             }}
           >
-            Order ID
+            {isSubscription ? "First Order ID" : "Order ID"}
           </Text>
 
           <Text
@@ -819,7 +964,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
                 color: "#747990",
               }}
             >
-              Schedule Date
+              {isSubscription ? "First Order's Schedule Date" : "Schedule Date"}
             </Text>
 
             <Text
@@ -909,7 +1054,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           }}
         >
 
-          {packageTotal > 0 && (
+          {isSubscription ? (
             <View
               style={{
                 flexDirection: "row",
@@ -918,14 +1063,33 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
               }}
             >
               <Text style={{ fontSize: 13, color: "#60647A" }}>
-                For Packages
+                {subPackageName}
               </Text>
               <Text
                 style={{ fontSize: 13, fontWeight: "600", color: "#222222" }}
               >
-                Rs. {formatAmount(packageTotal)}
+                Rs. {formatAmount(subSinglePrice)} X {subOrderCount}
               </Text>
             </View>
+          ) : (
+            packageTotal > 0 && (
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  paddingVertical: 4,
+                }}
+              >
+                <Text style={{ fontSize: 13, color: "#60647A" }}>
+                  For Packages
+                </Text>
+                <Text
+                  style={{ fontSize: 13, fontWeight: "600", color: "#222222" }}
+                >
+                  Rs. {formatAmount(packageTotal)}
+                </Text>
+              </View>
+            )
           )}
 
 
@@ -989,7 +1153,27 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           )}
 
 
-          {deliveryFee > 0 && (
+          {isSubscription && (
+            <View
+              style={{
+                flexDirection: "row",
+                justifyContent: "space-between",
+                paddingVertical: 4,
+              }}
+            >
+              <Text style={{ fontSize: 13, color: "#60647A" }}>
+                Delivery Fee
+              </Text>
+              <Text
+                style={{ fontSize: 13, fontWeight: "600", color: "#222222" }}
+              >
+                + Rs. 0.00
+              </Text>
+            </View>
+          )}
+
+
+          {!isSubscription && deliveryFee > 0 && (
             <View
               style={{
                 flexDirection: "row",
@@ -1009,7 +1193,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           )}
 
 
-          {isFreeDeliveryCoupon && deliveryFee === 0 && (
+          {!isSubscription && isFreeDeliveryCoupon && deliveryFee === 0 && (
             <View
               style={{
                 flexDirection: "row",

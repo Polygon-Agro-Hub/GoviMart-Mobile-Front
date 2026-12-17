@@ -97,6 +97,7 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           docType: data.docType || user?.docType,
           firstTimeUser: user?.firstTimeUser ?? 0,
           id: data.id || user?.id,
+          creditBalance: Number(creditBalance || 0),
         };
 
         dispatch(updateUserProfile(updatedProfile));
