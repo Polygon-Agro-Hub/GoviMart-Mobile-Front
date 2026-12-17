@@ -15,6 +15,7 @@ import { RootStackParamList } from "@/types/types";
 import orderService from "@/services/order/order.service";
 import { AlertModal } from "@/component/common/AlertModal";
 import { MONTH_NAMES } from "@/constants/days_month";
+import { noPasteProps, preventPaste } from "@/utils/noPasteInput";
 
 type Props = StackScreenProps<
   RootStackParamList,
@@ -231,11 +232,14 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
 
             <TextInput
               value={confirmText}
-              onChangeText={(text) => setConfirmText(text.replace(/\s+/g, ""))}
+              onChangeText={(text) =>
+                setConfirmText(preventPaste(text.replace(/\s+/g, ""), confirmText))
+              }
               placeholder="Type “CANCEL”"
               placeholderTextColor="#B0B0B0"
               autoCapitalize="characters"
-              autoCorrect={false}
+              {...noPasteProps}
+              maxLength={6}
               className="mt-3 border rounded-full px-4 py-2.5 text-[14px] text-center font-semibold border-[#FF383C] text-black"
             />
           </View>

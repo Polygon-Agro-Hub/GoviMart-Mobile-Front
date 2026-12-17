@@ -20,6 +20,7 @@ import {
   SUBSCRIPTION_CANCEL_CONFIRM_WORD,
   SUBSCRIPTION_CANCEL_FEE,
 } from "@/constants/subscription";
+import { noPasteProps, preventPaste } from "@/utils/noPasteInput";
 
 type CancelSubscriptionNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -224,11 +225,14 @@ const CancelSubscription: React.FC<Props> = ({ navigation, route }) => {
             fontWeight: confirmText ? "700" : "400",
           }}
           value={confirmText}
-          onChangeText={(text) => setConfirmText(text.replace(/\s+/g, ""))}
+          onChangeText={(text) =>
+            setConfirmText(preventPaste(text.replace(/\s+/g, ""), confirmText))
+          }
           placeholder={CONFIRM_WORD}
           placeholderTextColor="#6B7280"
           autoCapitalize="characters"
-          autoCorrect={false}
+          {...noPasteProps}
+          maxLength={CONFIRM_WORD.length}
         />
 
         <View style={{ flexDirection: "row", gap: 8, marginTop: 20 }}>
