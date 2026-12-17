@@ -143,7 +143,6 @@ export const AlertModal: React.FC<AlertModalProps> = ({
           </TouchableOpacity>
 
           {/* Title */}
-          {/* Title */}
           <Text
             style={{
               width: "100%",
@@ -174,7 +173,7 @@ export const AlertModal: React.FC<AlertModalProps> = ({
               </TouchableOpacity>
             )}
 
-            {/* Open Ongoing Activity Button (only shown when showOpenOngoingButton is true) */}
+            {/* Open Ongoing Activity Button */}
             {showOpenOngoingButton && onOpenOngoing && (
               <TouchableOpacity
                 onPress={onOpenOngoing}
@@ -200,7 +199,7 @@ export const AlertModal: React.FC<AlertModalProps> = ({
             )}
           </View>
 
-          {/* Loading Bar - only show if autoClose is true */}
+          {/* Loading Bar */}
           {autoClose && (
             <View
               className="absolute bottom-0 left-0 right-0 h-3"
@@ -228,7 +227,6 @@ export const AlertModal: React.FC<AlertModalProps> = ({
   );
 };
 
-// Global Alert Listener & Hook setup
 type AlertListener = (
   title: string,
   message: string | React.ReactNode,
@@ -285,8 +283,6 @@ Alert.alert = (title, message, buttons, options) => {
       lowerMsg.includes("otp") ||
       lowerMsg.includes("submitted for review");
 
-    // OTP resent and sent alerts stay open with an OK button.
-    // General success alerts (e.g. Login successful) auto-close without an OK button.
     const autoClose = isOtpAlert ? false : isSuccess;
     const showOkButton = isOtpAlert ? true : !isSuccess;
 

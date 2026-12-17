@@ -38,8 +38,11 @@ import { AlertModal } from "@/component/common/AlertModal";
 
 export interface UiNotificationItem {
   id: number;
+  mainOrderId?: number;
+  sheduleDate?: string;
   processOrderId?: number;
   orderId?: number;
+  isRecurring?: boolean;
   invNo?: string;
   orderStatus?: string;
   isFinalized: boolean;
@@ -63,7 +66,6 @@ interface NotificationProps {
   navigation: NotificationNavigationProp;
 }
 
-// ─── PAGINATION ──────────────────────────────────────────────────────────────
 const PAGE_SIZE = 10;
 
 const isCloseToBottom = ({
@@ -73,7 +75,6 @@ const isCloseToBottom = ({
 }: NativeScrollEvent) =>
   layoutMeasurement.height + contentOffset.y >= contentSize.height - 200;
 
-// ─── TITLE MATCHERS ──────────────────────────────────────────────────────────
 const isPackageReviewTitle = (title?: string) => {
   const t = (title || "").toLowerCase();
   return (
@@ -83,11 +84,9 @@ const isPackageReviewTitle = (title?: string) => {
   );
 };
 
-// Matches "Please Confirm Your Order" and "Please Confirm Your Order!"
 const isOrderConfirmTitle = (title?: string) =>
   (title || "").toLowerCase().includes("confirm your order");
 
-// ─── DATE HELPERS ────────────────────────────────────────────────────────────
 const getNotificationGroup = (
   dateStr?: string,
 ): "Today" | "Yesterday" | "Earlier" => {
@@ -133,11 +132,9 @@ const formatNotificationTime = (dateStr?: string, group?: string): string => {
   return timeStr;
 };
 
-// Safely converts 1 / "1" / true / "true" to boolean
 const toBool = (value: unknown): boolean =>
   value === true || value === "true" || Number(value) === 1;
 
-// ─── SERVER -> UI MAPPER ─────────────────────────────────────────────────────
 const mapServerItemToUi = (
   item: ServerNotificationItem,
 ): UiNotificationItem => {
@@ -148,7 +145,6 @@ const mapServerItemToUi = (
   const isConfirmedBool = toBool(item.isConfirmed);
   const isPaidBool = toBool((item as any).isPaid);
 
-  // "Please Confirm Your Order" always shows the Action Required badge
   const actionRequired =
     isActionRequiredNotification(item.title) || isOrderConfirmTitle(item.title);
 
@@ -159,9 +155,9 @@ const mapServerItemToUi = (
     returnReason && returnReason.toLowerCase() === "other" && returnNote
       ? returnNote
       : returnNote ||
-        (returnReason && returnReason.toLowerCase() !== "other"
-          ? returnReason
-          : "");
+      (returnReason && returnReason.toLowerCase() !== "other"
+        ? returnReason
+        : "");
 
   if (effectiveReason) {
     messageText = messageText.replace(
@@ -170,7 +166,6 @@ const mapServerItemToUi = (
     );
   }
 
-  // Move Reason section to a second line (newline)
   messageText = messageText.replace(
     /([^\n\r])\s*(?:[.]\s*)?(Reason\s*[:：])/gi,
     (match, prefix, reasonTag) => {
@@ -182,7 +177,10 @@ const mapServerItemToUi = (
 
   return {
     id: item.id,
+    mainOrderId: (item as any).mainOrderId,
+    sheduleDate: (item as any).sheduleDate,
     processOrderId: item.processOrderId,
+    isRecurring: toBool((item as any).isRecurring),
     orderId: item.orderId,
     invNo: item.invNo,
     orderStatus: item.orderStatus,
@@ -199,13 +197,11 @@ const mapServerItemToUi = (
   };
 };
 
-// ─── SCREEN ──────────────────────────────────────────────────────────────────
 const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
   const buyerType = useSelector(
     (state: RootState) => state.auth.userProfile?.buyerType || "Retail",
   );
   const isRetail = buyerType.toLowerCase() === "retail";
-
   const [notifications, setNotifications] = useState<UiNotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -226,7 +222,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
   });
 
   const hasFocusedOnce = useRef(false);
-  // Number of RAW rows loaded from the server so far (before client filtering)
   const offsetRef = useRef(0);
   const isFetchingMoreRef = useRef(false);
   const listHeightRef = useRef(0);
@@ -240,14 +235,13 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
   const hideAlert = () =>
     setAlertConfig((prev) => ({ ...prev, visible: false }));
 
-  const PAYMENT_CUTOFF_HOUR = 18; // 6 PM
+  const PAYMENT_CUTOFF_HOUR = 24; // 11:59 PM
 
   const isSameLocalDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() &&
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate();
 
-  // Handle system back button with context-aware dismissal of action menu
   useFocusEffect(
     useCallback(() => {
       const onBackPress = () => {
@@ -274,8 +268,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
     [isRetail],
   );
 
-  // Re-fetch the first `count` rows as separate 10-row pages (in parallel),
-  // so every request is still limit=10 no matter how many are loaded.
   const fetchPages = useCallback(async (count: number) => {
     const pages = Math.max(Math.ceil(count / PAGE_SIZE), 1);
     const responses = await Promise.all(
@@ -290,7 +282,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
       (r) => r.data?.notifications ?? [],
     );
 
-    // De-dupe by id (rows can shift between page requests)
     const seen = new Set<number>();
     const raw = all.filter((n) => {
       if (seen.has(n.id)) return false;
@@ -307,10 +298,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
     };
   }, []);
 
-  // Fetch notifications from API
-  // reset = true  -> go back to the first page (initial load, pull-to-refresh)
-  // reset = false -> re-fetch everything already loaded, so focus / socket
-  //                  refreshes don't throw away pages 2, 3, ...
   const loadNotifications = useCallback(
     async (showLoadingSpinner = true, reset = false) => {
       if (showLoadingSpinner) setIsLoading(true);
@@ -324,7 +311,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           offsetRef.current = result.rawCount;
           setHasMore(result.lastPageFull);
           setNotifications(applyRoleFilter(result.raw.map(mapServerItemToUi)));
-          // Keep global store in sync for badge on all tabs
           updateGlobalUnreadCount(result.unreadCount);
         }
       } catch (error) {
@@ -337,7 +323,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
     [applyRoleFilter, fetchPages],
   );
 
-  // Load the next 10
   const loadMore = useCallback(async () => {
     if (
       isFetchingMoreRef.current ||
@@ -359,7 +344,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
       if (res.data?.status && Array.isArray(res.data?.notifications)) {
         const raw = res.data.notifications;
         offsetRef.current += raw.length;
-        // Use RAW length (not filtered length) to decide if more pages exist
+
         setHasMore(raw.length >= PAGE_SIZE);
 
         const incoming = applyRoleFilter(raw.map(mapServerItemToUi));
@@ -376,8 +361,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
     }
   }, [hasMore, isLoading, isRefreshing, applyRoleFilter]);
 
-  // If a page was fully filtered out (e.g. non-retail hides package reviews)
-  // and the list is still empty, keep pulling pages automatically.
   useEffect(() => {
     if (
       !isLoading &&
@@ -398,8 +381,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
     loadMore,
   ]);
 
-  // Re-fetch every time the screen regains focus (e.g. returning from
-  // ReviewPackage / OrderConfirmation) so isFinalized / isConfirmed are fresh.
   useFocusEffect(
     useCallback(() => {
       if (hasFocusedOnce.current) {
@@ -412,13 +393,10 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
   useEffect(() => {
     loadNotifications(true, true);
 
-    // Connect socket
     socketService.connect();
 
-    // Listen for live socket notifications (lightweight trigger or full item)
     const unsubscribeNotif = socketService.onNewNotification(
       (serverItem: any) => {
-        // If full notification fields were provided, optimistically display
         if (serverItem?.id && serverItem?.title && serverItem?.createdAt) {
           const uiItem = mapServerItemToUi(serverItem);
           if (isRetail || !isPackageReviewTitle(uiItem.title)) {
@@ -430,12 +408,10 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
             });
           }
         }
-        // Always re-fetch latest data from DB to keep state clean
         loadNotifications(false);
       },
     );
 
-    // Listen for unread count updates
     const unsubscribeCount = socketService.onUnreadCountUpdate((count) => {
       if (count === 0) {
         setNotifications((prev) =>
@@ -455,7 +431,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
     loadNotifications(false, true);
   };
 
-  // MARK NOTIFICATION AS READ & NAVIGATE
   const handleNotificationPress = async (tapped: UiNotificationItem) => {
     if (itemLoadingId !== null) return;
     setItemLoadingId(tapped.id);
@@ -513,7 +488,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        // Only check isFinalized (0 = can review, 1 = already finalized)
         if (item.isFinalized) {
           showAlert(
             "Already Finalized!",
@@ -532,6 +506,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
       }
 
       // 2) Please Confirm Your Order -> Order Confirmation screen
+
       if (isOrderConfirmTitle(item.title)) {
         if (!targetId) return;
 
@@ -553,13 +528,22 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        navigation.navigate("OrderConfirmation", {
-          orderId: String(targetId),
-        });
+        if (item.isRecurring && item.mainOrderId && item.sheduleDate) {
+          navigation.navigate("OrderConfirmation", {
+            orderId: String(item.mainOrderId),
+            parentOrderId: String(item.mainOrderId),
+            processOrderId: item.processOrderId,
+            sheduleDate: item.sheduleDate,
+            isRecurring: true,
+          });
+        } else {
+          navigation.navigate("OrderConfirmation", {
+            orderId: String(targetId), // processorders.id
+          });
+        }
         return;
       }
-
-      // 3) Payment Reminder !!! -> PaymentScreen (today only, before 6 PM)
+      // 3) Payment Reminder !!! -> PaymentScreen (today only, until 11:59 PM)
       if (isPaymentReminderTitle(item.title)) {
         if (!targetId) return;
 
@@ -590,12 +574,11 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         if (now.getHours() >= PAYMENT_CUTOFF_HOUR) {
           showAlert(
             "Payment Closed!",
-            "Payment is only available until 6:00 PM on the day the order is placed.",
+            "Payment is only available until 11:59 PM on the day the order is placed.",
             "warning",
           );
           return;
         }
-        // ─────────────────────────────
 
         if (item.isPaid) {
           showAlert(
@@ -717,9 +700,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
     [notifications],
   );
 
-  // MESSAGE: bold invoice number (existing helper) + bold reason text.
-  // "Reason :" label stays normal; everything after it on that line is bold,
-  // whether or not the server wrapped it in quotes.
   const messageBaseStyle = {
     fontSize: 13,
     lineHeight: 18,
@@ -784,7 +764,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         }}
       >
         {item.actionRequired ? (
-          // Action Required: Row 1 has Badge (left) & Time (right), Row 2 has Title below badge
           <>
             <View
               style={{
@@ -830,7 +809,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
             </Text>
           </>
         ) : (
-          // Standard: Title & Date/Time in the SAME top row
           <View
             style={{
               flexDirection: "row",
@@ -894,7 +872,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
-      {/* HEADER WITH 3-DOTS BUTTON & NO BACK BUTTON */}
       <CustomHeader
         title="Notifications"
         showBackButton={false}
@@ -923,7 +900,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         }
       />
 
-      {/* DROPDOWN MENU FOR MARK ALL AS READ */}
       {showMenu && (
         <>
           <TouchableOpacity
@@ -1041,7 +1017,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           onScroll={({ nativeEvent }) => {
             if (isCloseToBottom(nativeEvent)) loadMore();
           }}
-          // If the loaded content doesn't fill the screen, load the next page
           onContentSizeChange={(_w, h) => {
             if (hasMore && h < listHeightRef.current) loadMore();
           }}

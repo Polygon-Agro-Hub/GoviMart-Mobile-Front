@@ -48,8 +48,6 @@ interface Props {
   route: ScheduleOrderRouteProp;
 }
 
-// The "A X-day gap is required" note is hidden before this date (Dec 10, 2026)
-// and shown from this date onward. (month is 0-based: 11 = December)
 const GAP_NOTE_START_DATE = new Date(2026, 11, 10, 0, 0, 0, 0);
 
 const getOrdinal = (n: number) => {
@@ -74,8 +72,6 @@ const getTwiceWeekDayIds = (date: Date): string[] => {
 
 const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
   const orderContext = route.params?.orderContext;
-
-  // ─── STORE / BUYER INFO (must be declared before the state that uses it) ──
   const cartPackages = useSelector((state: RootState) => state.cart.packages);
   const userProfile = useSelector(
     (state: RootState) => (state as RootState & { auth: any }).auth?.userProfile,
@@ -83,36 +79,47 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
   const buyerType = userProfile?.buyerType || orderContext?.buyerType || "Retail";
   const isWholesale = isWholesaleBuyer(buyerType);
 
-  // True when the order has NO packages (only à la carte items).
-  // Retail à la carte-only orders get the shorter lead time (today 23rd => 25th).
-  const isAlaCarteOnly = useMemo(() => {
-    const pkgs = [
-      ...(Array.isArray(cartPackages) ? cartPackages : []),
-      ...(Array.isArray(orderContext?.packages) ? orderContext.packages : []),
-    ];
-    return pkgs.length === 0;
-  }, [cartPackages, orderContext?.packages]);
+  const isSubscription = Boolean(
+    orderContext?.isSubscription && orderContext?.subscriptionPlan,
+  );
 
-  // Show the "A X-day gap is required" note only from Dec 10, 2026 onward
+  const activePackages = useMemo(() => {
+    const contextPkgs = Array.isArray(orderContext?.packages)
+      ? orderContext.packages
+      : [];
+    if (isSubscription) {
+      return contextPkgs;
+    }
+    return [
+      ...(Array.isArray(cartPackages) ? cartPackages : []),
+      ...contextPkgs,
+    ];
+  }, [isSubscription, cartPackages, orderContext?.packages]);
+
+  const isAlaCarteOnly = useMemo(() => {
+    return activePackages.length === 0;
+  }, [activePackages]);
+
   const showGapNote = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return today >= GAP_NOTE_START_DATE;
   }, []);
 
-  const [scheduleType, setScheduleType] = useState<ScheduleType>("One Time");
-
-  // One Time
+  const [scheduleType, setScheduleType] = useState<ScheduleType>(
+    isSubscription ? "Once a Week" : "One Time",
+  );
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  // Recurring: default to earliest selectable delivery day
   const [selectedDays, setSelectedDays] = useState<string[]>(() => [
     getEarliestDayId(getSelectableMinDate(buyerType, isAlaCarteOnly)),
   ]);
-  const [selectedWeeks, setSelectedWeeks] = useState<string>("02");
+  const [selectedWeeks, setSelectedWeeks] = useState<string>(() =>
+    isSubscription && orderContext?.subscriptionPlan?.weeks
+      ? String(orderContext.subscriptionPlan.weeks)
+      : "02",
+  );
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | null>(null);
-
-  // Modals
   const [typeModalVisible, setTypeModalVisible] = useState(false);
   const [dateModalVisible, setDateModalVisible] = useState(false);
   const [slotModalVisible, setSlotModalVisible] = useState(false);
@@ -130,7 +137,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     (orderContext?.discount || 0);
   const finalTotal = Math.max(0, baseTotal + deliveryFee);
 
-  // Handle day selection
   const handleDayToggle = (dayId: string) => {
     if (scheduleType === "Once a Week") {
       setSelectedDays([dayId]);
@@ -157,11 +163,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
   >({});
 
   useEffect(() => {
-    const pkgs = [
-      ...(Array.isArray(cartPackages) ? cartPackages : []),
-      ...(Array.isArray(orderContext?.packages) ? orderContext.packages : []),
-    ];
-    pkgs.forEach((p) => {
+    activePackages.forEach((p) => {
       const pid = p.id || p.packageId;
       if (pid) {
         productService
@@ -186,18 +188,14 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
               }
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       }
     });
-  }, [cartPackages, orderContext?.packages]);
+  }, [activePackages]);
 
   // ─── SEASONAL PACKAGE CUTOFF & BANNER LOGIC ─────────────────────────────
   const seasonalInfo = useMemo(() => {
-    // Combine packages and override with live DB package dates
-    const allPkgs: any[] = [
-      ...(Array.isArray(cartPackages) ? cartPackages : []),
-      ...(Array.isArray(orderContext?.packages) ? orderContext.packages : []),
-    ].map((pkg) => {
+    const allPkgs: any[] = activePackages.map((pkg) => {
       const pid = pkg.id || pkg.packageId;
       const live = pid ? livePackageDates[pid] : null;
       return {
@@ -210,7 +208,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
       };
     });
 
-    // Filter packages that have an endDate or a startDate and are relevant for scheduling
     const seasonalPackages = allPkgs.filter((pkg) => {
       if (!pkg?.endDate && !pkg?.startDate) return false;
       const type = (pkg.packageType || "").trim().toLowerCase();
@@ -219,7 +216,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
 
     if (seasonalPackages.length === 0) return null;
 
-    // Helper to parse date string (handles "YYYY-MM-DD", ISO "YYYY-MM-DDTHH:mm:ss", or Date string)
     const parseDateStr = (dateStr: any) => {
       if (!dateStr) return null;
       if (dateStr instanceof Date) return dateStr;
@@ -247,7 +243,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
       return isNaN(parsed.getTime()) ? null : parsed;
     };
 
-    // Find the package that expires the soonest
     let earliestExpiryDate: Date | null = null;
     let hasStartDate = false;
     for (const pkg of seasonalPackages) {
@@ -266,15 +261,10 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
 
     if (!earliestExpiryDate && !hasStartDate) return null;
 
-    // Gap shown to the user = required days - 1
-    // Wholesale / retail à la carte only: 1 (2 after 6 PM) | Retail with packages: 2 (3 after 6 PM)
     const gapDays = getRequiredDays(buyerType, isAlaCarteOnly) - 1;
 
-    // First date the user can actually pick (gap rule, but never before the calendar start)
     const minAvailDate = getSelectableMinDate(buyerType, isAlaCarteOnly);
     minAvailDate.setHours(0, 0, 0, 0);
-
-    // Rule: Do not count package start date for scheduling availability.
     const effectiveStartDate = minAvailDate;
 
     let expiryDay = 0;
@@ -286,50 +276,36 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
       cutoffDate = new Date(earliestExpiryDate.getTime());
       cutoffDate.setDate(cutoffDate.getDate() - 2);
       cutoffDate.setHours(23, 59, 59, 999);
-
-      // "We're Sorry" popup uses the same end date - 2
       sorryExpiryDate = new Date(cutoffDate.getTime());
     }
 
-    // Expiry (cutoff) parts
     const expiryDayOrdinal = cutoffDate ? getOrdinal(cutoffDate.getDate()) : "";
     const expiryMonthFull = cutoffDate ? MONTH_LONG[cutoffDate.getMonth()] : "";
     const expiryYear = cutoffDate ? cutoffDate.getFullYear() : 0;
-
-    // "We're Sorry" popup parts
     const sorryExpiryDay = sorryExpiryDate ? sorryExpiryDate.getDate() : 0;
     const sorryExpiryMonth = sorryExpiryDate
       ? MONTH_LONG[sorryExpiryDate.getMonth()]
       : "";
     const sorryExpiryYear = sorryExpiryDate ? sorryExpiryDate.getFullYear() : 0;
-
-    // Start parts
     const startMonth = MONTH_SHORT[effectiveStartDate.getMonth()];
     const startMonthLong = MONTH_LONG[effectiveStartDate.getMonth()];
     const startYear = effectiveStartDate.getFullYear();
     const startDay = effectiveStartDate.getDate();
     const startDayOrdinal = getOrdinal(startDay);
-
-    // End parts
     const endMonth = cutoffDate ? MONTH_SHORT[cutoffDate.getMonth()] : "";
     const endMonthLong = cutoffDate ? MONTH_LONG[cutoffDate.getMonth()] : "";
     const endDay = cutoffDate ? cutoffDate.getDate() : 0;
     const endDayOrdinal = cutoffDate ? getOrdinal(endDay) : "";
     const endYear = cutoffDate ? cutoffDate.getFullYear() : 0;
-
-    // "12th October 2026 - 19th October 2026"
     const rangeTextLong = cutoffDate
       ? `${startDayOrdinal} ${startMonthLong} ${startYear} - ${endDayOrdinal} ${endMonthLong} ${endYear}`
       : `From ${startDayOrdinal} ${startMonthLong} ${startYear} onward`;
 
-    // "Oct 12, 2026 – Oct 19, 2026"
     const rangeTextShort = cutoffDate
       ? `${startMonth} ${startDay}, ${startYear} – ${endMonth} ${endDay}, ${endYear}`
       : `From ${startMonth} ${startDay}, ${startYear}`;
 
     const isAvailableNow = cutoffDate ? effectiveStartDate <= cutoffDate : true;
-
-    // Rule: Package start date is not counted, so package is available from system earliest date
     const hasPackageUnavailableOnEarliest = false;
 
     return {
@@ -352,7 +328,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
       isAvailableNow,
     };
   }, [
-    cartPackages,
+    activePackages,
     orderContext,
     livePackageDates,
     buyerType,
@@ -360,7 +336,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     isAlaCarteOnly,
   ]);
 
-  // Keep selectedDate and selectedDays aligned with earliest selectable delivery date
   useEffect(() => {
     const earliestDate =
       seasonalInfo?.effectiveStartDate ||
@@ -385,8 +360,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     }
   }, [seasonalInfo?.effectiveStartDate, scheduleType, buyerType, isAlaCarteOnly]);
 
-  // If the order type changes (e.g. packages removed) and the picked date is now
-  // earlier than allowed, clear it so the user must pick a valid one.
   useEffect(() => {
     if (!selectedDate) return;
     const minDate = seasonalInfo?.effectiveStartDate
@@ -398,10 +371,9 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     if (picked < minDate) {
       setSelectedDate(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [isAlaCarteOnly, buyerType]);
 
-  // Calculate recurring order dates respecting min date and seasonal cutoff
   const { calculatedOrders, unfilteredFirstScheduledDate } = useMemo<{
     calculatedOrders: Array<{
       index: number;
@@ -416,7 +388,10 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
       return { calculatedOrders: [], unfilteredFirstScheduledDate: null };
     }
 
-    const numWeeks = parseInt(selectedWeeks, 10) || 2;
+    const numWeeks =
+      isSubscription && orderContext?.subscriptionPlan?.weeks
+        ? orderContext.subscriptionPlan.weeks
+        : parseInt(selectedWeeks, 10) || 2;
     const minDate = seasonalInfo?.effectiveStartDate
       ? new Date(seasonalInfo.effectiveStartDate)
       : getSelectableMinDate(buyerType, isAlaCarteOnly);
@@ -446,7 +421,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
       }
     });
 
-    // Sort chronologically
     allDates.sort((a, b) => a.getTime() - b.getTime());
 
     if (seasonalInfo?.cutoffDate) {
@@ -480,6 +454,8 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     scheduleType,
     selectedDays,
     selectedWeeks,
+    isSubscription,
+    orderContext?.subscriptionPlan?.weeks,
     seasonalInfo,
     buyerType,
     isAlaCarteOnly,
@@ -493,35 +469,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     }
   };
 
-  const isFirstDateAvailable = useMemo(() => {
-    if (!seasonalInfo) return true;
-    if (!seasonalInfo.isAvailableNow) return false;
-    if (scheduleType === "One Time") {
-      if (!selectedDate) return true;
-      const parsedSel = new Date(selectedDate);
-      parsedSel.setHours(0, 0, 0, 0);
-      if (seasonalInfo.cutoffDate && parsedSel > seasonalInfo.cutoffDate) {
-        return false;
-      }
-      return true;
-    }
-    if (calculatedOrders.length === 0) return false;
-    if (unfilteredFirstScheduledDate) {
-      if (
-        seasonalInfo.cutoffDate &&
-        unfilteredFirstScheduledDate > seasonalInfo.cutoffDate
-      ) {
-        return false;
-      }
-    }
-    return true;
-  }, [
-    seasonalInfo,
-    scheduleType,
-    selectedDate,
-    calculatedOrders.length,
-    unfilteredFirstScheduledDate,
-  ]);
 
   const isReady = useMemo(() => {
     if (scheduleType === "One Time") {
@@ -621,7 +568,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
         ? selectedDate?.replace(/\//g, "-")
         : calculatedOrders[0]?.isoDate || "";
 
-    // Real (gap-rule) earliest date: intentionally NOT limited by the calendar start
     const sysEarliestDate = getMinDeliveryDate(buyerType, isAlaCarteOnly);
     sysEarliestDate.setHours(0, 0, 0, 0);
 
@@ -652,7 +598,10 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
           : earliestDateStr,
         hasPackageUnavailableOnEarliest,
         recurringDays: selectedDays,
-        validityWeeks: selectedWeeks,
+        validityWeeks:
+          isSubscription && orderContext?.subscriptionPlan?.weeks
+            ? String(orderContext.subscriptionPlan.weeks)
+            : selectedWeeks,
         timeSlot: selectedTimeSlot || undefined,
         calculatedOrders: calculatedOrders.map((o) => ({
           index: o.index,
@@ -668,7 +617,6 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     });
   };
 
-  // ─── Shared info banner (used on screen + in View My Orders modal) ──────
   const renderInfoBanner = () => {
     if (seasonalInfo && seasonalInfo.expiryDay) {
       return (
@@ -898,8 +846,11 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
 
           {/* 1. Schedule Type */}
           <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setTypeModalVisible(true)}
+            activeOpacity={isSubscription ? 1 : 0.85}
+            disabled={isSubscription}
+            onPress={() => {
+              if (!isSubscription) setTypeModalVisible(true);
+            }}
             style={{
               height: 64,
               borderRadius: 32,
@@ -942,7 +893,9 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
               </Text>
             </View>
 
-            <Ionicons name="chevron-down" size={18} color="#111111" />
+            {!isSubscription && (
+              <Ionicons name="chevron-down" size={18} color="#111111" />
+            )}
           </TouchableOpacity>
 
           {/* HR Divider */}
@@ -1047,54 +1000,101 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
                 </View>
               </View>
 
-              {/* Validity Period Label */}
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: "700",
-                  color: "#111111",
-                  marginBottom: 10,
-                  marginLeft: 4,
-                }}
-              >
-                Select Validity Period
-              </Text>
-
-              {/* Validity Period Dropdown */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => setWeeksModalVisible(true)}
-                style={{
-                  height: 64,
-                  borderRadius: 32,
-                  borderWidth: 1,
-                  borderColor: "#BAC2C7",
-                  backgroundColor: "#FFFFFF",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  paddingHorizontal: 16,
-                  marginBottom: 16,
-                }}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 12, color: "#64748B" }}>
-                    Select Weeks
-                  </Text>
+              {isSubscription ? (
+                <>
+                  {/* Subscription Label */}
                   <Text
                     style={{
-                      fontSize: 14,
-                      fontWeight: "600",
-                      color: "#000000",
-                      marginTop: 2,
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: "#111111",
+                      marginBottom: 10,
+                      marginLeft: 4,
                     }}
                   >
-                    {WEEK_OPTIONS.find((w) => w.value === selectedWeeks)
-                      ?.label || `${selectedWeeks} Weeks`}
+                    Subscription
                   </Text>
-                </View>
 
-                <Ionicons name="chevron-down" size={18} color="#111111" />
-              </TouchableOpacity>
+                  {/* Fixed Subscription Duration Box */}
+                  <View
+                    style={{
+                      height: 64,
+                      borderRadius: 32,
+                      borderWidth: 1,
+                      borderColor: "#BAC2C7",
+                      backgroundColor: "#FFFFFF",
+                      justifyContent: "center",
+                      paddingHorizontal: 18,
+                      marginBottom: 16,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: "#64748B" }}>
+                      You will get this pack once a week for :
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: "600",
+                        color: "#000000",
+                        marginTop: 2,
+                      }}
+                    >
+                      {orderContext?.subscriptionPlan?.title || "12 Months"}
+                    </Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  {/* Validity Period Label */}
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: "700",
+                      color: "#111111",
+                      marginBottom: 10,
+                      marginLeft: 4,
+                    }}
+                  >
+                    Select Validity Period
+                  </Text>
+
+                  {/* Validity Period Dropdown */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => setWeeksModalVisible(true)}
+                    style={{
+                      height: 64,
+                      borderRadius: 32,
+                      borderWidth: 1,
+                      borderColor: "#BAC2C7",
+                      backgroundColor: "#FFFFFF",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      paddingHorizontal: 16,
+                      marginBottom: 16,
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 12, color: "#64748B" }}>
+                        Select Weeks
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 14,
+                          fontWeight: "600",
+                          color: "#000000",
+                          marginTop: 2,
+                        }}
+                      >
+                        {WEEK_OPTIONS.find((w) => w.value === selectedWeeks)
+                          ?.label || `${selectedWeeks} Weeks`}
+                      </Text>
+                    </View>
+
+                    <Ionicons name="chevron-down" size={18} color="#111111" />
+                  </TouchableOpacity>
+                </>
+              )}
 
               {/* Schedule Time Slot */}
               {renderTimeSlotField("Select From Here")}
@@ -1136,10 +1136,22 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
         {/* ─── BOTTOM SUMMARY & BUTTON ─────────────────────────────────── */}
         <OrderSummary
           packageTotal={orderContext?.packageTotal || 0}
+          packageAmountText={
+            orderContext?.isSubscription && orderContext?.subscriptionPlan
+              ? `Rs. ${orderContext.subscriptionPlan.pricePerWeek.toLocaleString(
+                  "en-US",
+                  {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  },
+                )} X ${orderContext.subscriptionPlan.weeks}`
+              : undefined
+          }
           productTotal={orderContext?.productTotal || 0}
           discount={orderContext?.discount || 0}
           discountLabel="Received Discount"
-          deliveryFee={isDelivery ? deliveryFee : undefined}
+          deliveryFee={isSubscription || isDelivery ? deliveryFee : undefined}
+          isFreeDelivery={Boolean(orderContext?.isSubscription)}
           grandTotal={finalTotal}
           buttonText="Proceed to Payment"
           disabled={!isReady}
@@ -1149,7 +1161,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
 
       {/* ─── POPUP: SCHEDULE TYPE ─────────────────────────────────────── */}
       <GlobalSearchModal
-        visible={typeModalVisible}
+        visible={!isSubscription && typeModalVisible}
         onClose={() => setTypeModalVisible(false)}
         title="Select Schedule Type"
         searchPlaceholder="Search schedule type..."
@@ -1350,7 +1362,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
                     </Text>
                   </View>
 
-                  {/* Badge for 1st order: only when it falls on the real (gap-rule) earliest date */}
+                  {/* Badge for 1st order */}
                   {order.index === 1 &&
                     (() => {
                       const sysEarliestDate = getMinDeliveryDate(
@@ -1371,7 +1383,7 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
                         order.dateObj.getDate(),
                       ).getTime();
 
-                      if (orderTime !== earliestTime) return null;
+                      if (isSubscription || orderTime !== earliestTime) return null;
 
                       return (
                         <View

@@ -8,7 +8,6 @@ import {
   StatusBar,
   Alert,
   ActivityIndicator,
-  Image,
 } from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RouteProp } from "@react-navigation/native";
@@ -24,6 +23,7 @@ import {
   validatePassword,
   validateConfirmPassword,
 } from "@/utils/passwordValidation";
+import LottieView from "lottie-react-native";
 
 type NavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -42,7 +42,6 @@ interface Props {
 const SAME_PASSWORD_MESSAGE =
   "New password cannot be the same as your current password. Please choose a different password.";
 
-// Adjust the codes/keywords to match what backend returns
 const isSamePasswordError = (message?: string, code?: string): boolean => {
   if (
     code &&
@@ -65,19 +64,12 @@ const isSamePasswordError = (message?: string, code?: string): boolean => {
 const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
   const scrollViewRef = useRef<ScrollView>(null);
   const verifiedResetToken = route.params?.verifiedResetToken || "";
-
-  // Form Fields State
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
-
-  // Visibility Toggles
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // AlertModal States
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
@@ -136,7 +128,7 @@ const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
           if (forgotPwdKeys.length > 0) {
             await AsyncStorage.multiRemove(forgotPwdKeys);
           }
-        } catch (e) {}
+        } catch (e) { }
 
         Alert.alert(
           "Success",
@@ -212,9 +204,11 @@ const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
         <View className="flex-1 justify-start">
           {/* Lock Illustration */}
           <View className="items-center mt-6">
-            <Image
-              source={require("@/assets/images/auth/update-password.webp")}
-              style={{ width: 130, height: 130, resizeMode: "contain" }}
+            <LottieView
+              source={require("@/assets/json/auth/change-passwords.json")}
+              autoPlay
+              loop
+              style={{ width: 140, height: 140 }}
             />
           </View>
 
@@ -228,11 +222,10 @@ const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
             {/* New Password Field */}
             <View>
               <View
-                className={`border px-4 rounded-full flex-row items-center justify-between bg-white ${
-                  errors.newPassword
+                className={`border px-4 rounded-full flex-row items-center justify-between bg-white ${errors.newPassword
                     ? "border-red-500 bg-red-50/10"
                     : "border-[#C5D2DB]"
-                }`}
+                  }`}
               >
                 <View className="flex-row items-center flex-1 gap-x-3 h-20">
                   <View className="w-10 h-10 rounded-full bg-[#E4EBF2] items-center justify-center">
@@ -289,11 +282,10 @@ const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
             {/* Confirm New Password Field */}
             <View>
               <View
-                className={`border px-4 rounded-full flex-row items-center justify-between bg-white ${
-                  errors.confirmNewPassword
+                className={`border px-4 rounded-full flex-row items-center justify-between bg-white ${errors.confirmNewPassword
                     ? "border-red-500 bg-red-50/10"
                     : "border-[#C5D2DB]"
-                }`}
+                  }`}
               >
                 <View className="flex-row items-center flex-1 gap-x-3 h-20">
                   <View className="w-10 h-10 rounded-full bg-[#E4EBF2] items-center justify-center">
@@ -378,9 +370,8 @@ const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
             onPress={handleResetPassword}
             disabled={loading || !isValid}
             activeOpacity={isValid ? 0.8 : 1}
-            className={`rounded-full items-center justify-center h-[50px] shadow-sm ${
-              isValid ? "bg-black" : "bg-[#7F919C]"
-            }`}
+            className={`rounded-full items-center justify-center h-[50px] shadow-sm ${isValid ? "bg-black" : "bg-[#7F919C]"
+              }`}
             style={{
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 4 },

@@ -26,7 +26,6 @@ interface Props {
 }
 
 const SetLocation: React.FC<Props> = ({ navigation }) => {
-    // Default fallback location (Sri Lanka center)
     const initialLocation = {
         latitude: 6.9271,
         longitude: 79.8612,
@@ -40,7 +39,6 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
     const [loadingLocation, setLoadingLocation] = useState(false);
     const [showPermissionUI, setShowPermissionUI] = useState(false);
 
-    // Fetch user location
     const fetchLocation = async (showAlertOnError = false) => {
         try {
             setLoadingLocation(true);
@@ -64,7 +62,6 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
                 return;
             }
 
-            // Try fast last known location first
             let location = await Location.getLastKnownPositionAsync({});
             if (!location) {
                 location = await Location.getCurrentPositionAsync({
@@ -89,7 +86,6 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
         }
     };
 
-    // Auto-fetch on mount or load previously selected
     useEffect(() => {
         const initLocation = async () => {
             try {
@@ -114,12 +110,10 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
         initLocation();
     }, []);
 
-    // MAP LOCATION SELECT
     const handleLocationSelect = (coord: { latitude: number; longitude: number }) => {
         setSelectedLocation(coord);
     };
 
-    // CURRENT LOCATION BUTTON
     const handleCurrentLocation = async () => {
         const perm = await Location.getForegroundPermissionsAsync();
         if (perm.status !== "granted") {
@@ -129,7 +123,6 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
         fetchLocation(true);
     };
 
-    // CONFIRM
     const handleConfirmLocation = async () => {
         try {
             const latitude = selectedLocation?.latitude;
@@ -148,7 +141,6 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
                 longitude,
             });
 
-            // Save location
             await AsyncStorage.setItem(
                 "selectedLatitude",
                 latitude.toString()
@@ -159,7 +151,6 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
                 longitude.toString()
             );
 
-            // Go back to AddNewAddress
             navigation.goBack();
         } catch (error) {
             console.error(
@@ -262,7 +253,7 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
                     elevation: 6,
                 }}
             >
-                {/* Current Location (Same height and design as Geo Location button) */}
+                {/* Current Location */}
                 <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={handleCurrentLocation}
@@ -338,7 +329,7 @@ const SetLocation: React.FC<Props> = ({ navigation }) => {
 
                 </TouchableOpacity>
 
-                {/* Confirm Button (Same width, height, position, and styling as Save & Continue) */}
+                {/* Confirm Button */}
                 <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={handleConfirmLocation}

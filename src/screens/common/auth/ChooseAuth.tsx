@@ -27,7 +27,7 @@ const ChooseAuth: React.FC<ChooseAuthProps> = ({ navigation }) => {
       contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
       showsVerticalScrollIndicator={false}
     >
-            <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
+      <StatusBar backgroundColor="#ffffff" barStyle="dark-content" />
 
       {/* Back button to return to Home if navigated from Home */}
       {navigation.canGoBack?.() && (

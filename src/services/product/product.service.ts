@@ -37,12 +37,19 @@ class ProductService {
             },
         });
     }
-    async getProductsByCategory(categoryNameId: string, buyerType: string = "Retail", search?: string) {
+    async getProductsByCategory(
+        categoryNameId: string,
+        buyerType: string = "Retail",
+        search?: string,
+        includeDisabled: boolean = false,
+    ) {
         return apiClient.get(ENDPOINTS.PRODUCT.GET_PRODUCTS_BY_CATEGORY, {
             params: {
                 category: categoryNameId,
                 buyerType,
                 search,
+                includeDisabled,
+                _t: Date.now(),
             },
         });
     }

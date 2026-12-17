@@ -4,26 +4,19 @@ import {
     Text,
 } from "react-native";
 
-/**
- * Calculates remaining seconds until end time (default 6:00 PM)
- * for the operational window (default 8:00 AM to 6:00 PM).
- */
 const calculateRemainingSeconds = (startHour = 8, endHour = 18, endMinute = 0): number => {
     const now = new Date();
     const endToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), endHour, endMinute, 0, 0);
     const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startHour, 0, 0, 0);
 
-    // If current time is past today's end time (6:00 PM), remaining is 0
     if (now >= endToday) {
         return 0;
     }
 
-    // If before 8:00 AM, show the full available window (8:00 AM to 6:00 PM)
     if (now < startToday) {
         return Math.floor((endToday.getTime() - startToday.getTime()) / 1000);
     }
 
-    // Between 8:00 AM and 6:00 PM: calculate remaining time until 6:00 PM
     const diffMs = endToday.getTime() - now.getTime();
     return Math.max(0, Math.floor(diffMs / 1000));
 };
@@ -94,4 +87,4 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
             </View>
         </View>
     );
-};
+};

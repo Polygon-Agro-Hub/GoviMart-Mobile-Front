@@ -36,8 +36,6 @@ interface Props {
 
 type CardBrand = "visa" | "mastercard" | "amex";
 
-// Normalises whatever the gateway returns ("AMEX", "American Express",
-// "american_express", "amex" ...) into one of our three supported brands.
 const normalizeBrand = (scheme?: string | null): CardBrand => {
   const s = String(scheme || "")
     .toLowerCase()
@@ -59,7 +57,6 @@ const BRAND_LOGO: Record<CardBrand, any> = {
   amex: require("@/assets/images/payment/amex.webp"),
 };
 
-// Amex numbers are 15 digits (4-6-5), Visa/Mastercard are 16 digits (4-4-4-4)
 const getMaskedNumber = (brand: CardBrand, last4?: string): string =>
   brand === "amex"
     ? `•••• •••••• •${last4 ?? ""}`
@@ -281,9 +278,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
             paddingBottom: 40,
           }}
         >
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* STATE 1: NO SAVED CARD DATA                                         */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* STATE 1: NO SAVED CARD DATA */}
           {!savedCard || !brand ? (
             <View>
               {/* White Container Card */}
@@ -570,9 +565,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             </View>
           ) : (
-            /* ══════════════════════════════════════════════════════════════════ */
             /* ACTIVE SAVED CARD PRESENT (VISA / MASTERCARD / AMEX)               */
-            /* ══════════════════════════════════════════════════════════════════ */
             <View>
               {/* Top Info Banner Pill */}
               <View

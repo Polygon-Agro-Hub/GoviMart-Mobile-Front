@@ -6,7 +6,6 @@ import {
   TextInput,
   ScrollView,
   TouchableOpacity,
-  Dimensions,
   Animated,
   BackHandler,
   ToastAndroid,
@@ -19,7 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FontAwesome6, Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, RouteProp } from "@react-navigation/native";
 import {
   RootStackParamList,
   ProductType,
@@ -34,24 +33,21 @@ import {
   increaseProductWeight,
   decreaseProductWeight,
   changeProductUnit,
-  addPackage,
-  removePackage,
-  increasePackageQuantity,
-  decreasePackageQuantity,
   setCartFromBackend,
   clearCart,
   ProductCartItem,
-  PackageCartItem,
   CartState,
 } from "@/store/cartSlice";
 import { updateUserProfile } from "@/store/authSlice";
 import cartService from "@/services/cart/cart.service";
 import customerService from "@/services/customer/customer.service";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
 import HomeHeader from "@/component/home/HomeHeader";
 import AuthPromptModal from "@/component/common/AuthPromptModal";
-import HomeBannerSlider from "@/component/home/HomeBannerSlider";
+import HomeBannerSlider, {
+  BANNER_WIDTH,
+  BANNER_HEIGHT,
+} from "@/component/home/HomeBannerSlider";
 import ReadyToConfirmBanner, {
   ReadyToConfirmOrderData,
   getTimeElapsedFrom8AM,
@@ -69,9 +65,11 @@ import { CATEGORIES, CATEGORY_IMAGES, DisplayType } from "@/constants/home";
 export type { ProductType, PackageType } from "@/types/types";
 
 type HomeNavigationProp = StackNavigationProp<RootStackParamList, "Home">;
+type HomeRouteProp = RouteProp<RootStackParamList, "Home">;
 
 interface HomeProps {
   navigation: HomeNavigationProp;
+  route: HomeRouteProp;
 }
 
 interface AddTimeSnapshot {
@@ -81,7 +79,6 @@ interface AddTimeSnapshot {
   price: number;
 }
 
-// Card heights: 2-line (long) names get the taller card, everything else the shorter one
 const CARD_HEIGHT_LONG_NAME = 240;
 const CARD_HEIGHT_DEFAULT = 220;
 
@@ -98,7 +95,8 @@ const normalizeUnit = (raw?: string | null): "g" | "kg" => {
   return "g";
 };
 
-const { width } = Dimensions.get("window");
+const isOutOfStockItem = (item: ShopItem) =>
+  item.type === "product" && Number(item.isEnable ?? 1) === 0;
 
 const BannerSkeleton = () => {
   const pulseAnim = React.useRef(new Animated.Value(0.3)).current;
@@ -124,8 +122,8 @@ const BannerSkeleton = () => {
     <View className="mx-6 mt-4">
       <Animated.View
         style={{
-          width: width - 48,
-          height: 160,
+          width: BANNER_WIDTH,
+          height: BANNER_HEIGHT,
           borderRadius: 20,
           backgroundColor: "#E5E5EA",
           opacity: pulseAnim,
@@ -157,17 +155,14 @@ const ProductCardSkeleton = ({ pulseAnim }: { pulseAnim: Animated.Value }) => {
       >
         <View className="w-12 h-12 rounded-full bg-[#E5E5EA]" />
       </Animated.View>
-
       <Animated.View
         style={{ opacity: pulseAnim }}
         className="w-20 h-3.5 bg-[#E5E5EA] rounded mt-3"
       />
-
       <Animated.View
         style={{ opacity: pulseAnim }}
         className="w-14 h-3 bg-[#E5E5EA] rounded mt-2"
       />
-
       <Animated.View
         style={{ opacity: pulseAnim }}
         className="w-10 h-10 rounded-full bg-[#E5E5EA] absolute -bottom-5"
@@ -210,7 +205,7 @@ const ProductGridSkeleton = () => {
   );
 };
 
-const Home: React.FC<HomeProps> = ({ navigation }) => {
+const Home: React.FC<HomeProps> = ({ navigation, route }) => {
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
   const userToken = useSelector(
@@ -256,25 +251,18 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Tracks which cards have a name that wraps to 2 lines (key: `${type}-${id}`)
   const [longNameMap, setLongNameMap] = useState<Record<string, boolean>>({});
-
-  // ---- Sticky search bar support ----
   const scrollRef = useRef<ScrollView>(null);
   const searchBarY = useRef(0);
   const [searchStuck, setSearchStuck] = useState(false);
-
   const handleScroll = useCallback((e: any) => {
     const y = e.nativeEvent.contentOffset.y;
     const stuck = searchBarY.current > 0 && y >= searchBarY.current - 1;
     setSearchStuck((prev) => (prev === stuck ? prev : stuck));
   }, []);
-
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const [expandedItemId, setExpandedItemId] = useState<number | null>(null);
   const [addingItemId, setAddingItemId] = useState<number | null>(null);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
@@ -311,7 +299,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
   );
 
   const hasStruckPrice = (item: any) => {
-    if (item.type !== "product") return false;
+    if (item.type !== "product" || isOutOfStockItem(item)) return false;
     const normal = parseFloat(String(item.normalPrice)) || 0;
     const disc =
       item.discountedPrice != null
@@ -344,8 +332,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     }
 
     try {
-      // Wholesale orders get 2-day gap (today 12 -> 14)
-      // Retail orders get 3-day gap (today 12 -> 15)
       const currentBuyerType = userProfileRef.current?.buyerType || buyerType;
       const isWholesale =
         String(currentBuyerType || "")
@@ -361,16 +347,32 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
       )}-${pad(targetDate.getDate())}`;
 
       const scheduleRes = await orderService.getScheduleOrders(sheduleDateStr);
-
       const ord = scheduleRes.data?.order;
 
       if (scheduleRes.data?.status && ord) {
         const targetId = ord.processOrderId || ord.orderId;
 
         if (targetId) {
+          const isRecurringOrder = Boolean(
+            ord.isRecurring ||
+            (ord.sheduleType &&
+              String(ord.sheduleType).trim().toLowerCase() !== "one time") ||
+            ["subscription", "subcription"].includes(
+              String(ord.ordType || "")
+                .trim()
+                .toLowerCase(),
+            ),
+          );
           setReadyOrder({
-            orderId: targetId,
-            invoiceNo: ord.invNo || ord.invoiceNo || String(targetId),
+            orderId: ord.orderId || targetId,
+            processOrderId: ord.processOrderId ?? null,
+            sheduleDate: ord.sheduleDate || sheduleDateStr,
+            isRecurring: isRecurringOrder,
+            ordType: ord.ordType,
+            invoiceNo:
+              ord.invNo ||
+              ord.invoiceNo ||
+              (isRecurringOrder ? null : String(targetId)),
             timeAgo: getTimeElapsedFrom8AM(),
             createdAt: ord.createdAt,
           });
@@ -378,7 +380,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
         }
       }
 
-      // No schedule order -> hide banner
       setReadyOrder(null);
     } catch (err) {
       console.warn("[HomeScreen] getScheduleOrders error:", err);
@@ -386,8 +387,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     }
   }, [buyerType]);
 
-  // Children order inside the ScrollView:
-  // HomeHeader (0), ReadyBanner (optional), Banner/Skeleton, SearchBar
   const showReadyBanner = !!readyOrder && isWithinConfirmWindow();
   const searchStickyIndex = showReadyBanner ? 3 : 2;
 
@@ -401,6 +400,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
           if (response.data && response.data.data) {
             const data = response.data.data;
             const current = userProfileRef.current;
+            const nextCreditBalance = Number(data.creditBalance || 0);
             const isDifferent =
               !current ||
               current.firstName !== data.firstName ||
@@ -409,7 +409,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
               current.image !== data.image ||
               current.buyerType !== data.buyerType ||
               current.email !== data.email ||
-              current.phoneNumber !== data.phoneNumber;
+              current.phoneNumber !== data.phoneNumber ||
+              current.creditBalance !== nextCreditBalance;
 
             if (isDifferent) {
               const updatedProfile = {
@@ -422,6 +423,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                 phoneNumber: data.phoneNumber || current?.phoneNumber || "",
                 firstTimeUser: current?.firstTimeUser ?? 0,
                 id: data.id || current?.id,
+                creditBalance: nextCreditBalance,
               };
               dispatch(updateUserProfile(updatedProfile));
               await AsyncStorage.setItem(
@@ -439,7 +441,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
         syncUserProfile();
         fetchReadyToConfirmOrder();
 
-        // Sync this user's cart from backend only if not actively modifying locally
         if (!isCartSyncingRef.current && !isGlobalCartSyncingRef.current) {
           cartService
             .getUserCart()
@@ -447,21 +448,18 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
               if (isCartSyncingRef.current || isGlobalCartSyncingRef.current)
                 return;
               if (dbCartRes.data?.status && dbCartRes.data?.data) {
-                const dbProducts = dbCartRes.data.data.products || [];
-                const dbPackages = dbCartRes.data.data.packages || [];
                 dispatch(
                   setCartFromBackend({
-                    products: dbProducts,
-                    packages: dbPackages,
+                    products: dbCartRes.data.data.products || [],
+                    packages: dbCartRes.data.data.packages || [],
                     cartUserId: userProfileRef.current?.id ?? null,
                   }),
                 );
               }
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       } else {
-        // No token — clear any stale cart items from a previous session
         dispatch(clearCart());
       }
 
@@ -543,6 +541,93 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     }
   };
 
+  // Search products (including disabled ones) and, for Retail, packages
+  const fetchSearchResults = async (query: string): Promise<ShopItem[]> => {
+    const response = await productService.getProductsByCategory(
+      "",
+      buyerType,
+      query,
+      true,
+    );
+
+    let results: ShopItem[] = [];
+    if (response.data?.status && response.data.products) {
+      results = response.data.products.map((item: any) => ({
+        ...item,
+        type: "product",
+      }));
+    }
+
+    if (isRetail) {
+      try {
+        const pkgResponse = await productService.getAllPackages(buyerType);
+        if (pkgResponse.data?.status && pkgResponse.data.product) {
+          const packages = pkgResponse.data.product
+            .filter((pkg: any) =>
+              (pkg.displayName || pkg.packageName || "")
+                .toLowerCase()
+                .includes(query.toLowerCase()),
+            )
+            .map((item: any) => ({ ...item, type: "package" }));
+          results = [...packages, ...results];
+        }
+      } catch (err) {
+        console.log("Package search error:", err);
+      }
+    }
+
+    return results;
+  };
+
+  const getSelectedCategoryProducts = async (
+    categoryId: string,
+    currentBuyerType = buyerType,
+  ) => {
+    try {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+      }
+      setSearchQuery("");
+      setSelectedCategoryId(categoryId);
+      setLoadingProducts(true);
+
+      if (categoryId === "Packages") {
+        if (!isRetail) {
+          setShopItems([]);
+          return;
+        }
+        const response = await productService.getAllPackages(currentBuyerType);
+        const packages = response.data?.status
+          ? (response.data.product || []).map((item: any) => ({
+            ...item,
+            type: "package",
+          }))
+          : [];
+        setShopItems(packages);
+        return;
+      }
+
+      const response = await productService.getProductsByCategory(
+        categoryId,
+        currentBuyerType,
+        undefined,
+        true,
+      );
+      const products = response.data?.status
+        ? (response.data.products || []).map((item: any) => ({
+          ...item,
+          type: "product",
+        }))
+        : [];
+      setShopItems(products);
+    } catch (error) {
+      console.error("Failed to load category products:", error);
+      setShopItems([]);
+    } finally {
+      setLoadingProducts(false);
+    }
+  };
+
   const handleClearSearch = useCallback(() => {
     setSearchQuery("");
     if (searchTimeoutRef.current) {
@@ -568,42 +653,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     searchTimeoutRef.current = setTimeout(async () => {
       try {
         setLoadingProducts(true);
-        const response = await productService.getProductsByCategory(
-          "",
-          buyerType,
-          query,
-        );
-
-        let matchingProducts: ShopItem[] = [];
-        if (response.data?.status && response.data.products) {
-          matchingProducts = response.data.products.map((item: any) => ({
-            ...item,
-            type: "product",
-          }));
-        }
-
-        if (isRetail) {
-          try {
-            const pkgResponse = await productService.getAllPackages(buyerType);
-            if (pkgResponse.data?.status && pkgResponse.data.product) {
-              const matchingPkgs = pkgResponse.data.product
-                .filter((pkg: any) =>
-                  (pkg.displayName || pkg.packageName || "")
-                    .toLowerCase()
-                    .includes(query.toLowerCase()),
-                )
-                .map((item: any) => ({
-                  ...item,
-                  type: "package",
-                }));
-              matchingProducts = [...matchingPkgs, ...matchingProducts];
-            }
-          } catch (pkgErr) {
-            console.log("Package search error:", pkgErr);
-          }
-        }
-
-        setShopItems(matchingProducts);
+        setShopItems(await fetchSearchResults(query));
       } catch (error) {
         console.error("Search failed:", error);
         setShopItems([]);
@@ -613,64 +663,9 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     }, 350);
   };
 
-  const getSelectedCategoryProducts = async (
-    categoryId: string,
-    currentBuyerType = buyerType,
-  ) => {
-    try {
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
-      setSearchQuery("");
-      setSelectedCategoryId(categoryId);
-      setLoadingProducts(true);
-      if (categoryId === "Packages") {
-        if (!isRetail) {
-          setShopItems([]);
-          setLoadingProducts(false);
-          return;
-        }
-        const response = await productService.getAllPackages(currentBuyerType);
-        if (response.data?.status) {
-          const packages = (response.data?.product || []).map((item: any) => ({
-            ...item,
-            type: "package",
-          }));
-          setShopItems(packages);
-        } else {
-          setShopItems([]);
-        }
-        setLoadingProducts(false);
-        return;
-      }
-
-      const response = await productService.getProductsByCategory(
-        categoryId,
-        currentBuyerType,
-      );
-
-      if (response.data?.status) {
-        const products = (response.data.products || []).map((item: any) => ({
-          ...item,
-          type: "product",
-        }));
-        setShopItems(products);
-      } else {
-        setShopItems([]);
-      }
-    } catch (error) {
-      console.error(
-        "Failed to load selected category products from backend:",
-        error,
-      );
-      setShopItems([]);
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
   useEffect(() => {
     fetchBanners();
+    if (route.params?.categoryId) return;
     if (isRetail) {
       setSelectedCategoryId("Packages");
       fetchPackages();
@@ -680,57 +675,34 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     }
   }, [buyerType, isRetail]);
 
-  // Real-time Home Screen updates for Products, Packages & Banners via Socket.IO
+  useEffect(() => {
+    const requestedCategory = route.params?.categoryId;
+    if (!requestedCategory) return;
+    const targetCategory =
+      requestedCategory === "Packages" && !isRetail
+        ? "Vegetables"
+        : requestedCategory;
+    navigation.setParams({ categoryId: undefined });
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    getSelectedCategoryProducts(targetCategory, buyerType);
+  }, [route.params?.categoryId, buyerType, isRetail, navigation]);
+
   useEffect(() => {
     const handleRefreshItems = () => {
       const query = searchQuery.trim();
       if (query) {
-        productService
-          .getProductsByCategory("", buyerType, query)
-          .then(async (response) => {
-            let matchingProducts: ShopItem[] = [];
-            if (response.data?.status && response.data.products) {
-              matchingProducts = response.data.products.map((item: any) => ({
-                ...item,
-                type: "product",
-              }));
-            }
-            if (isRetail) {
-              try {
-                const pkgResponse =
-                  await productService.getAllPackages(buyerType);
-                if (pkgResponse.data?.status && pkgResponse.data.product) {
-                  const matchingPkgs = pkgResponse.data.product
-                    .filter((pkg: any) =>
-                      (pkg.displayName || pkg.packageName || "")
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                    )
-                    .map((item: any) => ({
-                      ...item,
-                      type: "package",
-                    }));
-                  matchingProducts = [...matchingPkgs, ...matchingProducts];
-                }
-              } catch {}
-            }
-            setShopItems(matchingProducts);
-          })
-          .catch(() => {});
+        fetchSearchResults(query)
+          .then(setShopItems)
+          .catch(() => { });
+      } else if (selectedCategoryId === "Packages" && isRetail) {
+        fetchPackages();
       } else {
-        if (selectedCategoryId === "Packages" && isRetail) {
-          fetchPackages();
-        } else {
-          getSelectedCategoryProducts(selectedCategoryId, buyerType);
-        }
+        getSelectedCategoryProducts(selectedCategoryId, buyerType);
       }
     };
 
     const unsubscribeCatalog = socketService.onCatalogUpdate((data) => {
-      console.log(
-        "📦 [HomeScreen] Real-time catalog update received via Socket.IO:",
-        data,
-      );
+      console.log("📦 [HomeScreen] Catalog update received:", data);
       handleRefreshItems();
     });
 
@@ -763,30 +735,29 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
           customerService
             .getAccountDetails()
             .then(async (response) => {
-              if (response.data && response.data.data) {
-                const data = response.data.data;
-                const updatedProfile = {
-                  firstName: data.firstName || userProfile?.firstName || "",
-                  lastName: data.lastName || userProfile?.lastName || "",
-                  title: data.title || userProfile?.title,
-                  image:
-                    data.image !== undefined ? data.image : userProfile?.image,
-                  buyerType:
-                    data.buyerType || userProfile?.buyerType || "Retail",
-                  email: data.email || userProfile?.email || "",
-                  phoneNumber:
-                    data.phoneNumber || userProfile?.phoneNumber || "",
-                  firstTimeUser: userProfile?.firstTimeUser ?? 0,
-                  id: data.id || userProfile?.id,
-                };
-                dispatch(updateUserProfile(updatedProfile));
-                await AsyncStorage.setItem(
-                  "userProfile",
-                  JSON.stringify(updatedProfile),
-                );
-              }
+              const data = response.data?.data;
+              if (!data) return;
+              const updatedProfile = {
+                firstName: data.firstName || userProfile?.firstName || "",
+                lastName: data.lastName || userProfile?.lastName || "",
+                title: data.title || userProfile?.title,
+                image:
+                  data.image !== undefined ? data.image : userProfile?.image,
+                buyerType: data.buyerType || userProfile?.buyerType || "Retail",
+                email: data.email || userProfile?.email || "",
+                phoneNumber:
+                  data.phoneNumber || userProfile?.phoneNumber || "",
+                firstTimeUser: userProfile?.firstTimeUser ?? 0,
+                id: data.id || userProfile?.id,
+                creditBalance: Number(data.creditBalance || 0),
+              };
+              dispatch(updateUserProfile(updatedProfile));
+              await AsyncStorage.setItem(
+                "userProfile",
+                JSON.stringify(updatedProfile),
+              );
             })
-            .catch(() => {}),
+            .catch(() => { }),
         );
 
         // Also refresh the cart from backend
@@ -797,65 +768,32 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
               if (isCartSyncingRef.current || isGlobalCartSyncingRef.current)
                 return;
               if (dbCartRes.data?.status && dbCartRes.data?.data) {
-                const dbProducts = dbCartRes.data.data.products || [];
-                const dbPackages = dbCartRes.data.data.packages || [];
                 dispatch(
                   setCartFromBackend({
-                    products: dbProducts,
-                    packages: dbPackages,
+                    products: dbCartRes.data.data.products || [],
+                    packages: dbCartRes.data.data.packages || [],
                     cartUserId: userProfile?.id ?? null,
                   }),
                 );
               }
             })
-            .catch(() => {}),
+            .catch(() => { }),
         );
       }
 
       const query = searchQuery.trim();
       if (query) {
         promises.push(
-          productService
-            .getProductsByCategory("", buyerType, query)
-            .then(async (response) => {
-              let matchingProducts: ShopItem[] = [];
-              if (response.data?.status && response.data.products) {
-                matchingProducts = response.data.products.map((item: any) => ({
-                  ...item,
-                  type: "product",
-                }));
-              }
-              if (isRetail) {
-                try {
-                  const pkgResponse =
-                    await productService.getAllPackages(buyerType);
-                  if (pkgResponse.data?.status && pkgResponse.data.product) {
-                    const matchingPkgs = pkgResponse.data.product
-                      .filter((pkg: any) =>
-                        (pkg.displayName || pkg.packageName || "")
-                          .toLowerCase()
-                          .includes(query.toLowerCase()),
-                      )
-                      .map((item: any) => ({
-                        ...item,
-                        type: "package",
-                      }));
-                    matchingProducts = [...matchingPkgs, ...matchingProducts];
-                  }
-                } catch {}
-              }
-              setShopItems(matchingProducts);
-            })
-            .catch(() => {}),
+          fetchSearchResults(query)
+            .then(setShopItems)
+            .catch(() => { }),
         );
+      } else if (selectedCategoryId === "Packages" && isRetail) {
+        promises.push(fetchPackages());
       } else {
-        if (selectedCategoryId === "Packages" && isRetail) {
-          promises.push(fetchPackages());
-        } else {
-          promises.push(
-            getSelectedCategoryProducts(selectedCategoryId, buyerType),
-          );
-        }
+        promises.push(
+          getSelectedCategoryProducts(selectedCategoryId, buyerType),
+        );
       }
 
       await Promise.all(promises);
@@ -896,14 +834,26 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
   }, [navigation, userToken]);
 
   const handleOpenOrderConfirmation = useCallback(
-    (orderId: string | number) => {
-      if (!orderId) return;
+    (readyOrd: NonNullable<typeof readyOrder>) => {
+      if (!readyOrd?.orderId && !readyOrd?.processOrderId) return;
+      const targetOrderId = String(readyOrd.processOrderId || readyOrd.orderId);
       navigation.navigate("OrderConfirmation", {
-        orderId: String(orderId),
+        orderId: targetOrderId,
+        parentOrderId: String(readyOrd.orderId),
+        processOrderId: readyOrd.processOrderId ?? null,
+        sheduleDate: readyOrd.sheduleDate,
+        isRecurring: Boolean(readyOrd.isRecurring),
       });
     },
     [navigation],
   );
+
+  // Releases the local cart-sync lock shortly after a request finishes
+  const releaseCartLock = () => {
+    setTimeout(() => {
+      isCartSyncingRef.current = false;
+    }, 1000);
+  };
 
   const handleToggleUnit = useCallback(
     (productId: number, unit: "g" | "kg") => {
@@ -918,22 +868,14 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
       isCartSyncingRef.current = true;
       dispatch(changeProductUnit({ id: productId, newUnit: unit }));
       showToast("Cart Updated");
-      if (userToken) {
-        const newWeight =
-          unit === "kg"
-            ? parseFloat((item.weight / 1000).toFixed(3))
-            : Math.round(item.weight * 1000);
-        cartService
-          .syncCartProduct(productId, newWeight, unit)
-          .catch((err) => console.error("Cart DB sync error:", err))
-          .finally(() => {
-            setTimeout(() => {
-              isCartSyncingRef.current = false;
-            }, 1000);
-          });
-      } else {
-        isCartSyncingRef.current = false;
-      }
+      const newWeight =
+        unit === "kg"
+          ? parseFloat((item.weight / 1000).toFixed(3))
+          : Math.round(item.weight * 1000);
+      cartService
+        .syncCartProduct(productId, newWeight, unit)
+        .catch((err) => console.error("Cart DB sync error:", err))
+        .finally(releaseCartLock);
     },
     [dispatch, showToast, userToken, cartProducts],
   );
@@ -954,28 +896,20 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
       isCartSyncingRef.current = true;
       dispatch(increaseProductWeight(productId));
       showToast("Cart Updated");
-      if (userToken) {
-        if (item) {
-          const nextW =
-            item.unit === "kg"
-              ? parseFloat((item.weight + item.step).toFixed(3))
-              : Math.round(item.weight + item.step);
-          const newWeight =
-            item.maxWeight != null ? Math.min(item.maxWeight, nextW) : nextW;
-          cartService
-            .syncCartProduct(productId, newWeight, item.unit)
-            .catch((err) => console.error("Cart DB sync error:", err))
-            .finally(() => {
-              setTimeout(() => {
-                isCartSyncingRef.current = false;
-              }, 1000);
-            });
-        } else {
-          isCartSyncingRef.current = false;
-        }
-      } else {
+      if (!item) {
         isCartSyncingRef.current = false;
+        return;
       }
+      const nextW =
+        item.unit === "kg"
+          ? parseFloat((item.weight + item.step).toFixed(3))
+          : Math.round(item.weight + item.step);
+      const newWeight =
+        item.maxWeight != null ? Math.min(item.maxWeight, nextW) : nextW;
+      cartService
+        .syncCartProduct(productId, newWeight, item.unit)
+        .catch((err) => console.error("Cart DB sync error:", err))
+        .finally(releaseCartLock);
     },
     [dispatch, showToast, userToken, cartProducts],
   );
@@ -990,48 +924,37 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
       const existing = cartProducts.find(
         (p: ProductCartItem) => p.id === productId,
       );
+
       if (existing && existing.weight <= existing.minimumWeight) {
         dispatch(removeProduct(productId));
-
         setAddTimeSnapshots((prev) => {
           const next = { ...prev };
           delete next[productId];
           return next;
         });
         showToast("Removed from cart");
-        if (userToken) {
-          cartService
-            .removeCartProduct(productId)
-            .catch((err) => console.error("Cart DB sync error:", err))
-            .finally(() => {
-              setTimeout(() => {
-                isCartSyncingRef.current = false;
-              }, 1000);
-            });
-        } else {
-          isCartSyncingRef.current = false;
-        }
-      } else {
-        dispatch(decreaseProductWeight(productId));
-        showToast("Cart Updated");
-        if (existing && userToken) {
-          const decremented =
-            existing.unit === "kg"
-              ? parseFloat((existing.weight - existing.step).toFixed(3))
-              : Math.round(existing.weight - existing.step);
-          const newWeight = Math.max(existing.minimumWeight, decremented);
-          cartService
-            .syncCartProduct(productId, newWeight, existing.unit)
-            .catch((err) => console.error("Cart DB sync error:", err))
-            .finally(() => {
-              setTimeout(() => {
-                isCartSyncingRef.current = false;
-              }, 1000);
-            });
-        } else {
-          isCartSyncingRef.current = false;
-        }
+        cartService
+          .removeCartProduct(productId)
+          .catch((err) => console.error("Cart DB sync error:", err))
+          .finally(releaseCartLock);
+        return;
       }
+
+      dispatch(decreaseProductWeight(productId));
+      showToast("Cart Updated");
+      if (!existing) {
+        isCartSyncingRef.current = false;
+        return;
+      }
+      const decremented =
+        existing.unit === "kg"
+          ? parseFloat((existing.weight - existing.step).toFixed(3))
+          : Math.round(existing.weight - existing.step);
+      const newWeight = Math.max(existing.minimumWeight, decremented);
+      cartService
+        .syncCartProduct(productId, newWeight, existing.unit)
+        .catch((err) => console.error("Cart DB sync error:", err))
+        .finally(releaseCartLock);
     },
     [dispatch, cartProducts, showToast, userToken],
   );
@@ -1042,7 +965,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
         setShowAuthModal(true);
         return;
       }
-      if (addingItemId === product.id) return;
+      if (isOutOfStockItem(product) || addingItemId === product.id) return;
       setAddingItemId(product.id);
       isCartSyncingRef.current = true;
 
@@ -1056,8 +979,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
       const rawChangeBy =
         product.changeby != null &&
-        String(product.changeby).trim() !== "" &&
-        parseFloat(String(product.changeby)) > 0
+          String(product.changeby).trim() !== "" &&
+          parseFloat(String(product.changeby)) > 0
           ? parseFloat(String(product.changeby))
           : rawStartValue;
 
@@ -1066,12 +989,10 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
           ? Math.round(rawChangeBy * 1000)
           : parseFloat(rawChangeBy.toFixed(3));
 
-      const minWeight = initialWeight;
-
       const rawMaxQuantity =
         product.maxQuantity != null &&
-        String(product.maxQuantity).trim() !== "" &&
-        parseFloat(String(product.maxQuantity)) > 0
+          String(product.maxQuantity).trim() !== "" &&
+          parseFloat(String(product.maxQuantity)) > 0
           ? parseFloat(String(product.maxQuantity))
           : null;
 
@@ -1111,7 +1032,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
               : undefined,
           weight: initialWeight,
           unit: initialUnit,
-          minimumWeight: minWeight,
+          minimumWeight: initialWeight,
           maxWeight: maxWeight,
           maxQuantity: rawMaxQuantity ?? undefined,
           step: step,
@@ -1130,16 +1051,14 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
       setExpandedItemId(product.id);
       showToast("Added to Cart");
 
-      if (userToken) {
-        try {
-          await cartService.syncCartProduct(
-            product.id,
-            initialWeight,
-            initialUnit,
-          );
-        } catch (err) {
-          console.error("Cart DB sync error:", err);
-        }
+      try {
+        await cartService.syncCartProduct(
+          product.id,
+          initialWeight,
+          initialUnit,
+        );
+      } catch (err) {
+        console.error("Cart DB sync error:", err);
       }
 
       setTimeout(() => {
@@ -1150,131 +1069,83 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
     [dispatch, showToast, userToken, addingItemId],
   );
 
-  const handleAddPackage = useCallback(
-    async (pkg: PackageType) => {
-      if (!userToken) {
-        setShowAuthModal(true);
-        return;
-      }
-      if (addingItemId === pkg.id) return;
-      setAddingItemId(pkg.id);
-      isCartSyncingRef.current = true;
-
-      const price = parseFloat(pkg.subTotal) || 0;
-
-      dispatch(
-        addPackage({
-          id: pkg.id,
-          name: pkg.displayName,
-          image: pkg.image,
-          price,
-          quantity: 1,
-          totalItems: pkg.totalItems || 0,
-          packageType: pkg.packageType || null,
-          endDate: pkg.endDate || null,
-        }),
-      );
-
-      setAddTimeSnapshots((prev) => ({
-        ...prev,
-        [pkg.id]: { quantity: 1, price },
-      }));
-
-      setExpandedItemId(pkg.id);
-      showToast("Added to Cart");
-
-      if (userToken) {
-        try {
-          await cartService.syncCartPackage(pkg.id, 1);
-        } catch (err) {
-          console.error("Cart DB sync package error:", err);
-        }
-      }
-
-      setTimeout(() => {
-        setAddingItemId(null);
-        isCartSyncingRef.current = false;
-      }, 400);
+  const navigateToViewPackage = useCallback(
+    (pkg: PackageType) => {
+      Keyboard.dismiss();
+      navigation.navigate("ViewPackage", {
+        packageId: pkg.id,
+        packageName: pkg.displayName,
+        image: pkg.image,
+        price: parseFloat(pkg.subTotal) || 0,
+        packageType: pkg.packageType,
+        endDate: pkg.endDate,
+        quarterlyPrice: Number(pkg.quarterlyPrice) || 0,
+        halfYearPrice: Number(pkg.halfYearPrice) || 0,
+        annualPrice: Number(pkg.annualPrice) || 0,
+      });
     },
-    [dispatch, showToast, userToken, addingItemId],
+    [navigation],
   );
 
-  const handleIncrementPackage = useCallback(
-    (packageId: number) => {
-      isCartSyncingRef.current = true;
-      dispatch(increasePackageQuantity(packageId));
-      const existing = cartPackages.find(
-        (p: PackageCartItem) => p.id === packageId,
-      );
-      const newQty = (existing?.quantity || 1) + 1;
-      if (userToken) {
-        cartService
-          .syncCartPackage(packageId, newQty)
-          .catch((err) =>
-            console.error("Cart DB sync package increment error:", err),
-          )
-          .finally(() => {
-            setTimeout(() => {
-              isCartSyncingRef.current = false;
-            }, 1000);
-          });
-      } else {
-        isCartSyncingRef.current = false;
-      }
-      showToast("Cart Updated");
-    },
-    [dispatch, cartPackages, showToast, userToken],
-  );
+  const renderOutOfStockCard = (product: ProductType) => {
+    const startValue = parseFloat(String(product.startValue ?? "1")) || 1;
+    const weightText =
+      normalizeUnit(product.unitType) === "g"
+        ? `${Math.round(startValue * 1000)} g`
+        : `${startValue} kg`;
 
-  const handleDecrementPackage = useCallback(
-    (packageId: number) => {
-      isCartSyncingRef.current = true;
-      const existing = cartPackages.find(
-        (p: PackageCartItem) => p.id === packageId,
-      );
-      if (existing && existing.quantity <= 1) {
-        dispatch(removePackage(packageId));
-        if (userToken) {
-          cartService
-            .removeCartPackage(packageId)
-            .catch((err) => console.error("Cart DB remove package error:", err))
-            .finally(() => {
-              setTimeout(() => {
-                isCartSyncingRef.current = false;
-              }, 1000);
-            });
-        } else {
-          isCartSyncingRef.current = false;
-        }
+    const normal = parseFloat(String(product.normalPrice)) || 0;
+    const discounted = parseFloat(String(product.discountedPrice ?? 0)) || 0;
+    const useDiscount =
+      discounted > 0 && discounted < normal && product.displayType !== "D&AP";
+    const price = (useDiscount ? discounted : normal) * startValue;
 
-        setAddTimeSnapshots((prev) => {
-          const next = { ...prev };
-          delete next[packageId];
-          return next;
-        });
-        showToast("Removed from cart");
-      } else {
-        dispatch(decreasePackageQuantity(packageId));
-        const newQty = (existing?.quantity || 1) - 1;
-        if (userToken) {
-          cartService
-            .syncCartPackage(packageId, newQty)
-            .catch((err) =>
-              console.error("Cart DB sync package decrement error:", err),
-            )
-            .finally(() => {
-              setTimeout(() => {
-                isCartSyncingRef.current = false;
-              }, 1000);
-            });
-        } else {
-          isCartSyncingRef.current = false;
-        }
-        showToast("Cart Updated");
-      }
-    },
-    [dispatch, cartPackages, showToast, userToken],
-  );
+    return (
+      <View key={`product-${product.id}`} className="flex-1">
+        <View
+          className="flex-1 bg-[#F4F3F3] pt-4 pb-8 px-3 items-center mx-2 relative mb-6"
+          style={{
+            minHeight: CARD_HEIGHT_DEFAULT,
+            borderTopLeftRadius: 100,
+            borderTopRightRadius: 100,
+            borderBottomLeftRadius: 18,
+            borderBottomRightRadius: 18,
+          }}
+        >
+          <View className="w-28 h-28 rounded-full bg-white items-center justify-center shadow-sm border border-gray-100">
+            <Image
+              source={{ uri: product.image }}
+              className="w-20 h-20"
+              resizeMode="contain"
+              style={{ opacity: 0.6 }}
+            />
+          </View>
+
+          <Text
+            numberOfLines={2}
+            className="text-[#8A8A8E] font-bold text-[13px] text-center mt-1 w-full"
+          >
+            {product.displayName}
+          </Text>
+          <Text className="text-[#9A9A9E] text-[11px] mt-0.5 text-center">
+            {weightText}
+          </Text>
+          <Text className="text-[#8A8A8E] font-extrabold text-sm mt-0.5 text-center">
+            Rs. {formatPrice(price)}
+          </Text>
+
+          <View
+            className="h-9 px-4 rounded-full bg-[#E9E9EE] items-center justify-center absolute -bottom-4"
+            style={{ elevation: 2 }}
+          >
+            <Text className="text-[#475469] text-xs font-bold">
+              Out of Stock
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <View className="flex-1 bg-white">
@@ -1309,7 +1180,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
         {showReadyBanner && (
           <ReadyToConfirmBanner
             order={readyOrder!}
-            onPress={() => handleOpenOrderConfirmation(readyOrder!.orderId)}
+            onPress={() => handleOpenOrderConfirmation(readyOrder!)}
           />
         )}
 
@@ -1497,25 +1368,20 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                   className="flex-row justify-between mb-4 items-stretch"
                 >
                   {row.map((product) => {
+                    if (product.type === "product" && isOutOfStockItem(product)) {
+                      return renderOutOfStockCard(product);
+                    }
+
                     const isProduct = product.type === "product";
                     const isPackage = product.type === "package";
                     const cartItem = isProduct
                       ? cartProducts.find(
-                          (p: ProductCartItem) => p.id === product.id,
-                        )
-                      : null;
-                    const cartPackage = isPackage
-                      ? cartPackages.find(
-                          (p: PackageCartItem) => p.id === product.id,
-                        )
+                        (p: ProductCartItem) => p.id === product.id,
+                      )
                       : null;
 
                     const isExpanded = product.id === expandedItemId;
-                    const snapshot = addTimeSnapshots[product.id];
-
-                    // Unique key per item (a product and a package could share the same id)
                     const itemKey = `${product.type}-${product.id}`;
-                    // Only cards whose name wraps to 2 lines get the taller height
                     const isLongName = !!longNameMap[itemKey];
 
                     const rawStartValue = isProduct
@@ -1545,13 +1411,10 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                       discountedPerUnit > 0 &&
                       discountedPerUnit < normalPerUnit;
 
-                    // ---- Price display type (backend: marketplaceitems.displayType) ----
-                    // Falls back to showing everything if displayType is unset/unknown,
-                    // matching the previous behavior for existing items.
                     const displayType = isProduct
                       ? ((product as any).displayType as
-                          | DisplayType
-                          | undefined)
+                        | DisplayType
+                        | undefined)
                       : undefined;
 
                     const showDiscountBadge =
@@ -1562,15 +1425,15 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
                     const discountPercent =
                       isProduct &&
-                      (product as any).discount != null &&
-                      Number((product as any).discount) > 0
+                        (product as any).discount != null &&
+                        Number((product as any).discount) > 0
                         ? (product as any).discount
                         : hasDiscount && normalPerUnit > 0
                           ? Math.round(
-                              ((normalPerUnit - discountedPerUnit!) /
-                                normalPerUnit) *
-                                100,
-                            )
+                            ((normalPerUnit - discountedPerUnit!) /
+                              normalPerUnit) *
+                            100,
+                          )
                           : null;
 
                     const showStruckNormalPrice =
@@ -1598,8 +1461,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                         ? cartItem.weight
                         : cartItem.weight / 1000
                       : 1;
-                    // NOTE: Written as if/else instead of nested ternaries to avoid
-                    // Babel JSX parser misinterpreting `<` as a JSX tag opener.
+
                     let effectiveCartUnitPrice: number;
                     if (cartItem) {
                       const _cd = cartItem.discountedPrice;
@@ -1634,9 +1496,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                     const calculatedProductPrice = cartItem
                       ? effectiveCartUnitPrice * weightMultiplier
                       : basePrice;
-                    const calculatedPackagePrice = cartPackage
-                      ? basePrice * cartPackage.quantity
-                      : basePrice;
                     const isMinimum = cartItem
                       ? cartItem.weight <= cartItem.minimumWeight
                       : false;
@@ -1647,21 +1506,14 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
                     return (
                       <TouchableOpacity
-                        key={product.id}
+                        key={itemKey}
                         activeOpacity={0.9}
                         className="flex-1"
                         onPress={() => {
-                          Keyboard.dismiss();
                           if (product.type === "package") {
-                            navigation.navigate("ViewPackage", {
-                              packageId: product.id,
-                              packageName: product.displayName,
-                              image: product.image,
-                              price: parseFloat(product.subTotal),
-                              packageType: product.packageType,
-                              endDate: product.endDate,
-                            });
+                            navigateToViewPackage(product as PackageType);
                           } else {
+                            Keyboard.dismiss();
                             navigation.navigate("ViewProduct", {
                               product: product,
                             });
@@ -1669,10 +1521,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                         }}
                       >
                         <View
-                          key={product.id!}
                           className="flex-1 bg-[#F4F3F3] pt-4 pb-8 px-3 items-center mx-2 relative mb-6"
                           style={{
-                            // 240 only when the name takes 2 lines, otherwise 220
                             minHeight: isLongName
                               ? CARD_HEIGHT_LONG_NAME
                               : CARD_HEIGHT_DEFAULT,
@@ -1687,12 +1537,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                             discountPercent != null &&
                             (() => {
                               const label = `${discountPercent}%`;
-                              const SIZE = 38; // always a circle
+                              const SIZE = 38;
 
-                              // Smaller font for longer text so it always fits inside the circle
-                              let fontSize = 11; // "5%", "12%"
-                              if (label.length === 4) fontSize = 10; // "4.5%"
-                              if (label.length >= 5) fontSize = 9; // "4.55%"
+                              let fontSize = 11;
+                              if (label.length === 4) fontSize = 10;
+                              if (label.length >= 5) fontSize = 9;
 
                               return (
                                 <View
@@ -1819,12 +1668,11 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                             </>
                           )}
 
-                          {/* PRODUCT CARD: In cart, EXPANDED (currently active) */}
+                          {/* PRODUCT CARD: In cart, EXPANDED */}
                           {isProduct && cartItem && isExpanded && (
                             <>
                               {/* Unit Switcher: kg vs g */}
                               <View className="flex-row items-center justify-center mt-2 mb-1">
-                                {/* kg button */}
                                 <TouchableOpacity
                                   activeOpacity={0.8}
                                   onPress={(e) => {
@@ -1857,7 +1705,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                   </Text>
                                 </TouchableOpacity>
 
-                                {/* Arrow icon */}
                                 <View
                                   style={{
                                     height: 22,
@@ -1873,7 +1720,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                   />
                                 </View>
 
-                                {/* g button */}
                                 <TouchableOpacity
                                   activeOpacity={0.8}
                                   onPress={(e) => {
@@ -1909,7 +1755,6 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
 
                               {/* Quantity Selector Capsule */}
                               <View className="flex-row items-center justify-between bg-[#F4F3F3] border border-[#A3A3A3] rounded-full px-1.5 py-1 w-full max-w-[130px] mt-3 shadow-sm">
-                                {/* Minus / Trash Button */}
                                 <TouchableOpacity
                                   activeOpacity={0.8}
                                   onPress={(e) => {
@@ -1933,12 +1778,10 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                   )}
                                 </TouchableOpacity>
 
-                                {/* Qty value */}
                                 <Text className="text-black font-bold text-[12px]">
                                   {cartItem.weight} {cartItem.unit}
                                 </Text>
 
-                                {/* Plus Button */}
                                 <TouchableOpacity
                                   activeOpacity={0.8}
                                   disabled={isItemAtMax}
@@ -1946,9 +1789,8 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                     e.stopPropagation();
                                     handleIncrement(product.id);
                                   }}
-                                  className={`w-6 h-6 rounded-full items-center justify-center ${
-                                    isItemAtMax ? "bg-gray-300" : "bg-black"
-                                  }`}
+                                  className={`w-6 h-6 rounded-full items-center justify-center ${isItemAtMax ? "bg-gray-300" : "bg-black"
+                                    }`}
                                 >
                                   <Ionicons
                                     name="add"
@@ -1958,14 +1800,13 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                 </TouchableOpacity>
                               </View>
 
-                              {/* Price */}
                               <Text className="text-black font-extrabold text-sm mt-2 text-center">
                                 Rs. {formatPrice(calculatedProductPrice)}
                               </Text>
                             </>
                           )}
 
-                          {/* PRODUCT CARD: In cart, COLLAPSED (not the active one) */}
+                          {/* PRODUCT CARD: In cart, COLLAPSED */}
                           {isProduct && cartItem && !isExpanded && (
                             <>
                               <Text className="text-[#5A5859] text-[11px] mt-0.5 text-center">
@@ -1992,7 +1833,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                                 Rs. {formatPrice(basePrice)}
                               </Text>
 
-                              {/* Plus Button — tap to re-expand this card and see live controls */}
+                              {/* Plus Button — re-expand this card */}
                               <TouchableOpacity
                                 activeOpacity={0.8}
                                 disabled={addingItemId === product.id}
@@ -2017,117 +1858,17 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                             </>
                           )}
 
-                          {/* PACKAGE CARD: Not in cart */}
-                          {isPackage && !cartPackage && (
+                          {/* PACKAGE CARD */}
+                          {isPackage && (
                             <>
                               <Text className="text-black font-extrabold text-sm mt-2 text-center">
                                 Rs. {formatPrice(basePrice)}
                               </Text>
 
-                              {/* Add Button */}
                               <TouchableOpacity
                                 activeOpacity={0.8}
-                                disabled={addingItemId === product.id}
                                 onPress={() => {
-                                  handleAddPackage(product as PackageType);
-                                }}
-                                className="w-10 h-10 rounded-full bg-black items-center justify-center absolute -bottom-5"
-                                style={{
-                                  shadowColor: "#000",
-                                  shadowOffset: { width: 0, height: 4 },
-                                  shadowOpacity: 0.3,
-                                  shadowRadius: 4,
-                                  elevation: 5,
-                                }}
-                              >
-                                {addingItemId === product.id ? (
-                                  <ActivityIndicator
-                                    size="small"
-                                    color="#FFFFFF"
-                                  />
-                                ) : (
-                                  <Ionicons
-                                    name="add"
-                                    size={22}
-                                    color="#FFFFFF"
-                                  />
-                                )}
-                              </TouchableOpacity>
-                            </>
-                          )}
-
-                          {/* PACKAGE CARD: In cart, EXPANDED (currently active) */}
-                          {isPackage && cartPackage && isExpanded && (
-                            <>
-                              {/* Quantity Selector capsule for Package */}
-                              <View className="flex-row items-center justify-between bg-[#F4F3F3] border border-[#A3A3A3] rounded-full px-1.5 py-1 w-full max-w-[130px] mt-2 shadow-sm">
-                                {/* Minus / Trash Button */}
-                                <TouchableOpacity
-                                  activeOpacity={0.8}
-                                  onPress={(e) => {
-                                    e.stopPropagation();
-                                    handleDecrementPackage(product.id);
-                                  }}
-                                  className="w-6 h-6 rounded-full bg-black items-center justify-center"
-                                >
-                                  {cartPackage.quantity <= 1 ? (
-                                    <FontAwesome6
-                                      name="trash"
-                                      size={13}
-                                      color="#FFFFFF"
-                                    />
-                                  ) : (
-                                    <Ionicons
-                                      name="remove"
-                                      size={14}
-                                      color="#FFFFFF"
-                                    />
-                                  )}
-                                </TouchableOpacity>
-
-                                {/* Quantity value */}
-                                <Text className="text-black font-bold text-[12px]">
-                                  {cartPackage.quantity}
-                                </Text>
-
-                                {/* Plus Button */}
-                                <TouchableOpacity
-                                  activeOpacity={0.8}
-                                  onPress={(e) => {
-                                    e.stopPropagation();
-                                    handleIncrementPackage(product.id);
-                                  }}
-                                  className="w-6 h-6 rounded-full bg-black items-center justify-center"
-                                >
-                                  <Ionicons
-                                    name="add"
-                                    size={14}
-                                    color="#FFFFFF"
-                                  />
-                                </TouchableOpacity>
-                              </View>
-
-                              {/* Price */}
-                              <Text className="text-black font-extrabold text-sm mt-2 text-center">
-                                Rs. {formatPrice(calculatedPackagePrice)}
-                              </Text>
-                            </>
-                          )}
-
-                          {/* PACKAGE CARD: In cart, COLLAPSED (not the active one) */}
-                          {/* Shows the FROZEN add-time snapshot, not live cartPackage data. */}
-                          {isPackage && cartPackage && !isExpanded && (
-                            <>
-                              <Text className="text-black font-extrabold text-sm mt-0.5 text-center">
-                                Rs. {formatPrice(snapshot?.price ?? basePrice)}
-                              </Text>
-
-                              {/* Re-expand Button — tap to re-expand this card */}
-                              <TouchableOpacity
-                                activeOpacity={0.8}
-                                disabled={addingItemId === product.id}
-                                onPress={() => {
-                                  setExpandedItemId(product.id);
+                                  navigateToViewPackage(product as PackageType);
                                 }}
                                 className="w-10 h-10 rounded-full bg-black items-center justify-center absolute -bottom-5"
                                 style={{
@@ -2140,7 +1881,7 @@ const Home: React.FC<HomeProps> = ({ navigation }) => {
                               >
                                 <Ionicons
                                   name="add"
-                                  size={20}
+                                  size={22}
                                   color="#FFFFFF"
                                 />
                               </TouchableOpacity>
