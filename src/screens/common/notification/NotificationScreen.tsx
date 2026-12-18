@@ -446,7 +446,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         const fresh = result.raw.find((n) => n.id === tapped.id);
         if (fresh) {
           item = mapServerItemToUi(fresh);
-          // Retain local isPaid if previously confirmed paid
           if (tapped.isPaid) {
             item.isPaid = true;
           }
@@ -455,7 +454,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         console.warn("Failed to refresh notification state:", err);
       }
 
-      // Optimistic read update
       if (!item.isRead) {
         setNotifications((previous) => {
           const nextList = previous.map((n) =>
@@ -538,7 +536,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           });
         } else {
           navigation.navigate("OrderConfirmation", {
-            orderId: String(targetId), // processorders.id
+            orderId: String(targetId),
           });
         }
         return;
@@ -556,7 +554,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        // ── Date / time restriction ──
         const now = new Date();
         const createdDate = new Date(item.createdAt);
         const isTodayReminder =
@@ -589,7 +586,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        // Query server for fresh order payment status
         const queryId = item.processOrderId || item.orderId || targetId;
         try {
           const orderRes = await orderService.getOrderById(String(queryId));
@@ -674,7 +670,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         isRead: true,
       })),
     );
-    // Clear badge globally across ALL tabs
+
     updateGlobalUnreadCount(0);
     socketService.emitLocalUnreadCount(0);
     try {

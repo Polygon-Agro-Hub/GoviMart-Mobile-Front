@@ -1219,7 +1219,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
           }}
           style={{
             backgroundColor: "#FFFFFF",
-            paddingTop: searchStuck ? insets.top + 8 : 20,
+            paddingTop: searchStuck ? 8 : 20,
             paddingBottom: 8,
             zIndex: 20,
             elevation: searchStuck ? 4 : 0,
