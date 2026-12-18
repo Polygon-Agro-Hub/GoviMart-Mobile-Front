@@ -115,8 +115,8 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
       Alert.alert(
         "Card Setup Error",
         err?.response?.data?.message ||
-          err?.message ||
-          "Could not launch Payments.lk checkout sheet. Please try again.",
+        err?.message ||
+        "Could not launch Payments.lk checkout sheet. Please try again.",
       );
     } finally {
       setInitiatingGateway(false);
@@ -320,7 +320,7 @@ const SavedCardsScreen: React.FC<Props> = ({ navigation }) => {
                     >
                       <Image
                         source={require("@/assets/images/payment/card.webp")}
-                        className="w-10 h-10"
+                        style={{ width: 40, height: 40 }}
                         resizeMode="cover"
                       />
                     </View>

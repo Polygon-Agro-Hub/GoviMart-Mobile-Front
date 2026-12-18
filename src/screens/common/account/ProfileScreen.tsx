@@ -389,8 +389,10 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
               {creditBalance < 0 && (
                 <>
                   <Text
-                    className="text-center px-5 my-2"
                     style={{
+                      textAlign: "center",
+                      paddingHorizontal: 20,
+                      marginVertical: 8,
                       fontSize: 13,
                     }}
                   >
