@@ -65,7 +65,7 @@ export class PaymentsLkAdapter implements IPaymentGatewayAdapter {
   async chargeSavedCard(params: {
     cardId: string;
     amount: number;
-    paymentType: "order" | "clear_balance";
+    paymentType: "order" | "clear_balance" | "recharge_wallet";
     orderId?: string;
     itemsDescription?: string;
   }): Promise<PaymentResponseData> {

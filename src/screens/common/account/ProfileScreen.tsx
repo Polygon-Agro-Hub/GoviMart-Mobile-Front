@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { RootStackParamList } from "@/types/types";
 import { FontAwesome6 } from "@expo/vector-icons";
 import CustomHeader from "@/component/common/CustomHeader";
 import ConfirmationModal from "@/component/common/ConfirmationModal";
+import WalletInfoPopup from "@/component/common/WalletInfoPopup";
 import ProfileMenuItem from "@/component/my-profile/ProfileMenuItemCard";
 import BottomNavigation from "@/component/common/BottomNavigationBar";
 import customerService from "@/services/customer/customer.service";
@@ -33,15 +34,6 @@ interface ProfileProps {
   navigation: ProfileNavigationProp;
 }
 
-const WALLET_INFO_POINTS = [
-  "Polygon Wallet keeps track of your return related balance.",
-  "A negative balance means you have an outstanding amount to pay before placing your next order (such as handling or delivery fees).",
-  "A positive balance means you have available credit that you can use towards your next purchase, just like regular money.",
-];
-
-const TOOLTIP_SIDE_INSET = 24;
-const ARROW_SIZE = 14;
-
 const Profile: React.FC<ProfileProps> = ({ navigation }) => {
   const user = useSelector((state: RootState) => state.auth.userProfile);
   const isWholesale = (user?.buyerType || "").toLowerCase() === "wholesale";
@@ -53,13 +45,18 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
     useState<boolean>(true);
   const [logoutModalVisible, setLogoutModalVisible] = useState<boolean>(false);
   const [imageError, setImageError] = useState<boolean>(false);
-  const [walletInfoVisible, setWalletInfoVisible] = useState<boolean>(false);
-  const [labelRowLayout, setLabelRowLayout] = useState({
-    x: 0,
-    y: 0,
-    height: 0,
-  });
-  const [infoIconLayout, setInfoIconLayout] = useState({ x: 0, width: 0 });
+
+  // Wallet info popup
+  const infoIconRef = useRef<View>(null);
+  const [infoAnchor, setInfoAnchor] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+
+  const openWalletInfo = () => {
+    infoIconRef.current?.measureInWindow((x, y, width, height) => {
+      setInfoAnchor({ x: x + width / 2, y: y + height });
+    });
+  };
 
   useEffect(() => {
     setImageError(false);
@@ -129,7 +126,7 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
 
       return () => {
         subscription.remove();
-        setWalletInfoVisible(false);
+        setInfoAnchor(null);
       };
     }, [handleBackPress]),
   );
@@ -173,22 +170,8 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
     ? `${titlePrefix}${user.firstName || ""} ${user.lastName || ""}`.trim()
     : "Guest User";
 
-  const tooltipTop = labelRowLayout.y + labelRowLayout.height + 8;
-  const iconCenterX =
-    labelRowLayout.x + infoIconLayout.x + infoIconLayout.width / 2;
-  const arrowLeft = Math.max(
-    16,
-    iconCenterX - TOOLTIP_SIDE_INSET - ARROW_SIZE / 2,
-  );
-
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: "#FFFFFF",
-      }}
-    >
-
+    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <CustomHeader
         title=""
         titleColor="black"
@@ -199,24 +182,11 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingBottom: 120,
-        }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
       >
-        <View
-          style={{
-            alignItems: "center",
-          }}
-        >
+        <View style={{ alignItems: "center" }}>
           {/* Profile Image */}
-
-          <View
-            style={{
-              alignItems: "center",
-              paddingHorizontal: 24,
-            }}
-          >
+          <View style={{ alignItems: "center", paddingHorizontal: 24 }}>
             <View
               style={{
                 shadowColor: "#000",
@@ -262,14 +232,12 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
         </View>
 
         {/* CREDIT BALANCE */}
-
         <View
           style={{
             width: "100%",
             padding: 10,
             marginTop: 22,
             marginBottom: 24,
-            zIndex: 20,
             backgroundColor: isCreditBalanceLoading
               ? "#F2F2F6"
               : creditBalance === 0
@@ -320,7 +288,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           ) : (
             <>
               {/* Credit Icon */}
-
               <View
                 style={{
                   width: 32,
@@ -336,10 +303,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
 
               {/* Label + info icon */}
               <View
-                onLayout={(e) => {
-                  const { x, y, height } = e.nativeEvent.layout;
-                  setLabelRowLayout({ x, y, height });
-                }}
                 style={{
                   marginTop: 15,
                   flexDirection: "row",
@@ -347,32 +310,29 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
                 }}
               >
                 <Text
-                  style={{
-                    fontSize: 14,
-                    color: "#111",
-                    fontWeight: "400",
-                  }}
+                  style={{ fontSize: 14, color: "#111", fontWeight: "400" }}
                 >
                   My Polygon Wallet
                 </Text>
 
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  onLayout={(e) => {
-                    const { x, width } = e.nativeEvent.layout;
-                    setInfoIconLayout({ x, width });
-                  }}
-                  onPress={() => setWalletInfoVisible((prev) => !prev)}
+                <View
+                  ref={infoIconRef}
+                  collapsable={false}
                   style={{ marginLeft: 6 }}
                 >
-                  <FontAwesome6
-                    name="circle-info"
-                    size={13}
-                    color="#111"
-                    solid
-                  />
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    onPress={openWalletInfo}
+                  >
+                    <FontAwesome6
+                      name="circle-info"
+                      size={13}
+                      color="#111"
+                      solid
+                    />
+                  </TouchableOpacity>
+                </View>
               </View>
 
               <Text
@@ -406,9 +366,8 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
                   <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => {
-                      navigation.navigate("PaymentScreen", {
-                        amount: Math.abs(creditBalance),
-                        title: "Payment Summary",
+                      navigation.navigate("RechargeMyWalletScreen", {
+                        walletBalance: creditBalance,
                       });
                     }}
                     style={{
@@ -423,10 +382,7 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
                       shadowColor: "#000",
                       shadowOpacity: 0.18,
                       shadowRadius: 6,
-                      shadowOffset: {
-                        width: 0,
-                        height: 3,
-                      },
+                      shadowOffset: { width: 0, height: 3 },
                       elevation: 6,
                     }}
                   >
@@ -442,142 +398,13 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
                   </TouchableOpacity>
                 </>
               )}
-
-              {/* Wallet info tooltip */}
-              {walletInfoVisible && (
-                <View
-                  style={{
-                    position: "absolute",
-                    top: tooltipTop,
-                    left: TOOLTIP_SIDE_INSET,
-                    right: TOOLTIP_SIDE_INSET,
-                    backgroundColor: "#FFFFFF",
-                    borderRadius: 16,
-                    borderWidth: 1,
-                    borderColor: "#E5E7EB",
-                    paddingHorizontal: 18,
-                    paddingTop: 14,
-                    paddingBottom: 16,
-                    shadowColor: "#000",
-                    shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: 0.15,
-                    shadowRadius: 10,
-                    elevation: 12,
-                  }}
-                >
-                  {/* Arrow pointing at the info icon */}
-                  <View
-                    style={{
-                      position: "absolute",
-                      top: -ARROW_SIZE / 2,
-                      left: arrowLeft,
-                      width: ARROW_SIZE,
-                      height: ARROW_SIZE,
-                      backgroundColor: "#FFFFFF",
-                      borderLeftWidth: 1,
-                      borderTopWidth: 1,
-                      borderColor: "#E5E7EB",
-                      transform: [{ rotate: "45deg" }],
-                    }}
-                  />
-
-                  {/* Header */}
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      paddingBottom: 10,
-                      borderBottomWidth: 1,
-                      borderBottomColor: "#EEF0F3",
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 12,
-                        backgroundColor: "#DCFCE7",
-                        justifyContent: "center",
-                        alignItems: "center",
-                        marginRight: 10,
-                      }}
-                    >
-                      <FontAwesome6 name="check" size={11} color="#16A34A" />
-                    </View>
-
-                    <Text
-                      style={{
-                        flex: 1,
-                        fontSize: 15,
-                        fontWeight: "800",
-                        color: "#111111",
-                      }}
-                    >
-                      What is Polygon Wallet?
-                    </Text>
-
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      onPress={() => setWalletInfoVisible(false)}
-                      style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        backgroundColor: "#4B5563",
-                        justifyContent: "center",
-                        alignItems: "center",
-                      }}
-                    >
-                      <FontAwesome6 name="xmark" size={10} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  </View>
-
-                  {/* Points */}
-                  <View style={{ marginTop: 12 }}>
-                    {WALLET_INFO_POINTS.map((point, index) => (
-                      <View
-                        key={index}
-                        style={{
-                          flexDirection: "row",
-                          marginBottom:
-                            index === WALLET_INFO_POINTS.length - 1 ? 0 : 2,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            width: 14,
-                            fontSize: 13,
-                            lineHeight: 20,
-                            color: "#55596D",
-                          }}
-                        >
-                          •
-                        </Text>
-                        <Text
-                          style={{
-                            flex: 1,
-                            fontSize: 13,
-                            lineHeight: 20,
-                            color: "#55596D",
-                          }}
-                        >
-                          {point}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )}
             </>
           )}
         </View>
 
         {/* MENU */}
-
         <View>
           {/* My Account */}
-
           <ProfileMenuItem
             icon="thumbs-up"
             title="My Account"
@@ -586,8 +413,18 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
             }}
           />
 
-          {/* Update Password */}
+          {/* Recharge My Wallet */}
+          <ProfileMenuItem
+            icon="wallet"
+            title="Recharge My Wallet"
+            onPress={() => {
+              navigation.navigate("RechargeMyWalletScreen", {
+                walletBalance: creditBalance,
+              });
+            }}
+          />
 
+          {/* Update Password */}
           <ProfileMenuItem
             icon="lock"
             title="Update My Password"
@@ -617,7 +454,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           )}
 
           {/* Saved Addresses */}
-
           <ProfileMenuItem
             icon="house"
             title="My Saved Addresses"
@@ -627,7 +463,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           />
 
           {/* Saved Cards */}
-
           <ProfileMenuItem
             icon="credit-card"
             title="Saved Cards"
@@ -637,7 +472,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           />
 
           {/* Complaint */}
-
           <ProfileMenuItem
             icon="headset"
             title="Report a Complaint"
@@ -647,7 +481,6 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           />
 
           {/* Logout */}
-
           <ProfileMenuItem
             icon="right-from-bracket"
             title="Logout"
@@ -667,6 +500,9 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           )}
         </View>
       </ScrollView>
+
+      {/* Wallet Info Popup */}
+      <WalletInfoPopup anchor={infoAnchor} onClose={() => setInfoAnchor(null)} />
 
       {/* Reusable Confirmation Modal for Logout */}
       <ConfirmationModal
