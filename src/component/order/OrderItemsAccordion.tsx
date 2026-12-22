@@ -8,15 +8,15 @@ interface Props {
 }
 
 const getName = (item: any): string => item?.name ?? item?.productName ?? "Item";
-const getQty = (item: any): number => Number(item?.quantity ?? item?.qty ?? 1);
+const getPackageQty = (item: any): number => Number(item?.quantity ?? item?.qty ?? 1);
+const getProductQty = (item: any): number =>
+  Number(item?.weight ?? item?.quantity ?? item?.qty ?? 1);
 
 const formatProductQty = (item: any): string => {
-  const qty = getQty(item);
-  const unit = String(item?.unit ?? item?.unitType ?? "").toLowerCase();
+  const qty = getProductQty(item);
+  const unit = String(item?.unit ?? item?.unitType ?? "").trim().toLowerCase();
 
   if (!unit) return `X ${qty}`;
-  if (unit === "g" && qty >= 1000) return `${qty / 1000} kg`;
-  if (unit === "kg" && qty < 1) return `${Math.round(qty * 1000)} g`;
   return `${qty} ${unit}`;
 };
 
@@ -49,7 +49,7 @@ const OrderItemsAccordion: React.FC<Props> = ({ packages = [], products = [] }) 
 
   // Each package counts by its quantity, each à la carte product counts once.
   const count =
-    packages.reduce((sum, p) => sum + getQty(p), 0) + products.length;
+    packages.reduce((sum, p) => sum + getPackageQty(p), 0) + products.length;
 
   if (count === 0) return null;
 
@@ -95,7 +95,7 @@ const OrderItemsAccordion: React.FC<Props> = ({ packages = [], products = [] }) 
               rows={packages.map((p, i) => ({
                 key: `pkg-${p?.id ?? i}`,
                 name: getName(p),
-                value: `X ${getQty(p)}`,
+                value: `X ${getPackageQty(p)}`,
               }))}
             />
           )}

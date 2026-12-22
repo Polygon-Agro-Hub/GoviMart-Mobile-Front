@@ -102,7 +102,8 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     };
   }, []);
 
-  const canCancel = confirmText.toUpperCase() === "CANCEL" && !loading;
+  // Exact match: lowercase "cancel" keeps the button disabled
+  const canCancel = confirmText === "CANCEL" && !loading;
 
   const onCancelOrder = async () => {
     if (!canCancel) return;
@@ -207,9 +208,7 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
                 You are about to cancel this order.
               </Text>
               {paidAmount > 0 && (
-                <Text
-                  style={{ fontSize: 12, color: "#FF383C", marginTop: 2 }}
-                >
+                <Text style={{ fontSize: 12, color: "#FF383C", marginTop: 2 }}>
                   This action cannot be undone. The amount you have already paid,{" "}
                   <Text style={{ fontWeight: "700" }}>
                     Rs. {formatPrice(paidAmount)}
@@ -217,7 +216,8 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
                   , will be refunded to your Polygon Wallet
                   {isSubscription && refundDateLabel ? (
                     <>
-                      {" "}after your subscription ends on{" "}
+                      {" "}
+                      after your subscription ends on{" "}
                       <Text style={{ fontWeight: "700" }}>
                         {refundDateLabel}
                       </Text>
@@ -260,12 +260,16 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
             <TextInput
               value={confirmText}
               onChangeText={(text) =>
-                setConfirmText(preventPaste(text.replace(/\s+/g, ""), confirmText))
+                setConfirmText(
+                  preventPaste(text.replace(/\s+/g, ""), confirmText),
+                )
               }
               placeholder="Type “CANCEL”"
               placeholderTextColor="#B0B0B0"
-              autoCapitalize="characters"
               {...noPasteProps}
+              // Keep these after the spread so they are not overwritten
+              autoCapitalize="characters"
+              autoCorrect={false}
               maxLength={6}
               style={{
                 marginTop: 12,

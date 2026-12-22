@@ -76,9 +76,9 @@ const CancelSubscription: React.FC<Props> = ({ navigation, route }) => {
   const canSubmit = Boolean(orderId) && confirmText.trim() === CONFIRM_WORD && !loading;
 
   const notes = [
-    
+
     <>
-    Any payments made for paused or upcoming orders that haven't been processed will be automatically refunded to your <Text style={bold}>Polygon Wallet</Text>.
+      Any payments made for paused or upcoming orders that haven't been processed will be automatically refunded to your <Text style={bold}>Polygon Wallet</Text>.
     </>,
     <>
       A <Text style={bold}>{formattedCancellationFee}</Text> cancellation fee will be
@@ -225,7 +225,9 @@ const CancelSubscription: React.FC<Props> = ({ navigation, route }) => {
           }}
           value={confirmText}
           onChangeText={(text) =>
-            setConfirmText(preventPaste(text.replace(/\s+/g, ""), confirmText))
+            setConfirmText(
+              preventPaste(text.replace(/\s+/g, "").toUpperCase(), confirmText),
+            )
           }
           placeholder={CONFIRM_WORD}
           placeholderTextColor="#6B7280"
