@@ -660,6 +660,29 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     return { invoiceData, logoBase64 };
   };
 
+  const renderPdfFile = async (
+    htmlContent: string,
+    includeBase64: boolean = false,
+  ) => {
+    try {
+      return await Print.printToFileAsync({
+        html: htmlContent,
+        width: 595,
+        height: 842,
+        base64: includeBase64,
+      });
+    } catch (firstError) {
+      console.warn(
+        "printToFileAsync with A4 dimensions failed, retrying default:",
+        firstError,
+      );
+      return await Print.printToFileAsync({
+        html: htmlContent,
+        base64: includeBase64,
+      });
+    }
+  };
+
   const handleDownloadInvoice = async () => {
     if (isDownloading || isSharing) return;
 
@@ -675,11 +698,10 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
       const targetFileName = `Invoice_${cleanInvoiceNumber}.pdf`;
 
       if (Platform.OS === "android") {
-        const { base64: pdfBase64 } = await Print.printToFileAsync({
-          html: htmlContent,
-          width: 595,
-          base64: true,
-        });
+        const { base64: pdfBase64 } = await renderPdfFile(htmlContent, true);
+        if (!pdfBase64) {
+          throw new Error("Failed to generate invoice PDF.");
+        }
 
         const permissions =
           await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
@@ -698,7 +720,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           "application/pdf",
         );
 
-        await FileSystem.writeAsStringAsync(fileUri, pdfBase64!, {
+        await FileSystem.writeAsStringAsync(fileUri, pdfBase64, {
           encoding: FileSystem.EncodingType.Base64,
         });
 
@@ -715,10 +737,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         return;
       }
 
-      const { uri } = await Print.printToFileAsync({
-        html: htmlContent,
-        width: 595,
-      });
+      const { uri } = await renderPdfFile(htmlContent);
 
       const namedUri = `${FileSystem.cacheDirectory}${targetFileName}`;
       await FileSystem.deleteAsync(namedUri, { idempotent: true });
@@ -744,10 +763,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     const namedUri = `${FileSystem.cacheDirectory}${fileName}`;
 
     try {
-      const { uri } = await Print.printToFileAsync({
-        html: htmlContent,
-        width: 595,
-      });
+      const { uri } = await renderPdfFile(htmlContent);
       await FileSystem.deleteAsync(namedUri, { idempotent: true });
       await FileSystem.copyAsync({ from: uri, to: namedUri });
       return namedUri;
@@ -760,7 +776,6 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
 
     const { base64: pdfBase64 } = await Print.printToFileAsync({
       html: htmlContent,
-      width: 595,
       base64: true,
     });
     if (!pdfBase64) throw new Error("Failed to generate invoice PDF.");
