@@ -45,6 +45,7 @@ import {
 } from "@/component/common/OrderProcessingModal";
 import { orderRecoveryService } from "@/services/order/orderRecovery.service";
 import { MONTH_NAMES } from "@/constants/days_month";
+import OrderItemsAccordion from "@/component/order/OrderItemsAccordion";
 
 type PaymentMethodNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -158,11 +159,11 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       : 0;
   const subscriptionOrderFields = isSubscription
     ? {
-        cartId: 0,
-        isSubscription: true,
-        subscriptionPackageId: orderContext?.packages?.[0]?.id,
-        subscriptionPlan: orderContext?.subscriptionPlan,
-      }
+      cartId: 0,
+      isSubscription: true,
+      subscriptionPackageId: orderContext?.packages?.[0]?.id,
+      subscriptionPlan: orderContext?.subscriptionPlan,
+    }
     : {};
   const isNavigatingAwayRef = useRef(false);
   const isOrderFinalizedRef = useRef(false);
@@ -396,7 +397,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     const hasPkg = isSubscription
       ? true
       : (cartPackages?.length || 0) > 0 ||
-        (orderContext?.packageTotal || 0) > 0;
+      (orderContext?.packageTotal || 0) > 0;
     const alaCarteOnly = !hasPkg;
 
     const buyerType = userProfile?.buyerType || orderContext?.buyerType;
@@ -413,7 +414,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     const hasPkg = isSubscription
       ? true
       : (cartPackages?.length || 0) > 0 ||
-        (orderContext?.packageTotal || 0) > 0;
+      (orderContext?.packageTotal || 0) > 0;
     const isPackageFlow = resolvedIsFinalizeImdt !== 1 && hasPkg;
     const alaCarteOnly = !hasPkg;
 
@@ -614,8 +615,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     0,
     Number(
       (orderContext as any)?.creditBalance ??
-        (userProfile as any)?.creditBalance ??
-        0,
+      (userProfile as any)?.creditBalance ??
+      0,
     ) || 0,
   );
   const [creditBalance, setCreditBalance] = useState<number>(initialCreditBalance);
@@ -634,8 +635,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const hasPackageInCart = isSubscription
     ? true
     : (cartPackages?.length || 0) > 0 ||
-      (orderContext?.packages?.length || 0) > 0 ||
-      (orderContext?.packageTotal || 0) > 0;
+    (orderContext?.packages?.length || 0) > 0 ||
+    (orderContext?.packageTotal || 0) > 0;
 
   useEffect(() => {
     let isMounted = true;
@@ -645,12 +646,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         const accountPromise = customerService.getAccountDetails();
         const limitPromise = knownUserId
           ? orderService.getDeliveredOrdersTotal(knownUserId).catch((limitErr) => {
-              console.log(
-                "Error loading delivered total / cash limit:",
-                limitErr,
-              );
-              return null;
-            })
+            console.log(
+              "Error loading delivered total / cash limit:",
+              limitErr,
+            );
+            return null;
+          })
           : Promise.resolve(null);
 
         const [response, deliveredResEarly] = await Promise.all([
@@ -692,8 +693,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             deliveredRes.data.data.creditBalance;
           const parsedLimit =
             rawLimit !== undefined &&
-            rawLimit !== null &&
-            rawLimit !== ""
+              rawLimit !== null &&
+              rawLimit !== ""
               ? Number(rawLimit)
               : NaN;
           setCashLimit(Number.isFinite(parsedLimit) ? parsedLimit : 0);
@@ -1731,6 +1732,14 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               <Ionicons name="chevron-forward" size={20} color="#111111" />
             </TouchableOpacity>
           ))}
+
+          {/* ORDER ITEMS */}
+          {!isSubscription && (
+            <OrderItemsAccordion
+              packages={cartPackages}
+              products={cartProducts}
+            />
+          )}
 
           {/* DESCRIPTION */}
           <Text

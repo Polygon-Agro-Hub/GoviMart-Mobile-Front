@@ -76,10 +76,9 @@ const CancelSubscription: React.FC<Props> = ({ navigation, route }) => {
   const canSubmit = Boolean(orderId) && confirmText.trim() === CONFIRM_WORD && !loading;
 
   const notes = [
+    
     <>
-      Any payments made for paused or upcoming orders that haven't been processed will be automatically refunded to your{" "}
-      <Text style={bold}>Polygon Wallet</Text> at 7:00 AM on the day after your
-      subscription ends.
+    Any payments made for paused or upcoming orders that haven't been processed will be automatically refunded to your <Text style={bold}>Polygon Wallet</Text>.
     </>,
     <>
       A <Text style={bold}>{formattedCancellationFee}</Text> cancellation fee will be
