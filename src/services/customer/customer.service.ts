@@ -8,10 +8,27 @@ import {
   VerifyPhoneChangePayload,
 } from "@/types/types";
 
+export interface Subscription {
+  id: string;
+  name: string;
+  remainingAmount: number;
+  endsOn: string; // YYYY-MM-DD
+  pausedUntil?: string; // YYYY-MM-DD
+}
+
 class CustomerService {
   async getAccountDetails() {
     const headers = await getAuthHeader();
     return apiClient.get(ENDPOINTS.CUSTOMER.GET_ACCOUNT_DETAILS, { headers });
+  }
+
+  async getSubscriptionAllocations(): Promise<Subscription[]> {
+    const headers = await getAuthHeader();
+    const res = await apiClient.get(
+      ENDPOINTS.CUSTOMER.GET_SUBSCRIPTION_ALLOCATIONS,
+      { headers },
+    );
+    return res.data?.data ?? [];
   }
 
   async getSavedAddresses() {

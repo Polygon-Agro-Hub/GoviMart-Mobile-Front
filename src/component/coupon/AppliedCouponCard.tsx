@@ -26,7 +26,12 @@ export const AppliedCouponCard: React.FC<AppliedCouponCardProps> = ({
 }) => {
   const theme = getCouponTheme(type);
   const savedAmount = isFreeDelivery ? deliveryCharge : discount;
-  const isVoucher = String(category || "").toLowerCase() === "vouchers";
+  const categoryLower = String(category || "").trim().toLowerCase();
+  const isVoucher =
+    categoryLower === "vouchers" ||
+    categoryLower === "giveaway" ||
+    categoryLower === "selling";
+  const appliedLabel = isVoucher ? "Voucher Applied!" : "Coupon Applied!";
 
   const formatAmount = (num: number) => {
     return (parseFloat(String(num)) || 0).toLocaleString("en-US", {
@@ -82,7 +87,7 @@ export const AppliedCouponCard: React.FC<AppliedCouponCardProps> = ({
           }}
           numberOfLines={1}
         >
-          {code} {isVoucher ? "Voucher Applied!" : "Coupon Applied!"}
+          {code} {appliedLabel}
         </Text>
         <Text
           style={{

@@ -27,6 +27,7 @@ import DeliveryLocation from "@/screens/common/locations/DeliveryLocationScreen"
 import CameraAccess from "@/screens/common/permission/CameraAccess";
 import LocationAccess from "@/screens/common/permission/LocationAccess";
 import NotificationAccess from "@/screens/common/permission/NotificationAccess";
+import AllocatedSubscriptionOrderScreen from "@/screens/common/account/AllocatedSubscriptionOrderScreen";
 
 // ============================================================================
 // --- Shared Customer Screens (Retail & Wholesale) ---
@@ -236,7 +237,8 @@ export const CUSTOMER_STACK_SCREENS: StackRouteConfig[] = [
   { name: "Notification", component: Notifications, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
   { name: "Developer", component: Developer, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
   {name: "RecurringOrderDetails", component: RecurringOrderDetails, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
-  {name: "RechargeMyWalletScreen", component: RechargeMyWalletScreen, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] }
+  {name: "RechargeMyWalletScreen", component: RechargeMyWalletScreen, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
+  {name: "AllocatedSubscriptionOrderScreen", component: AllocatedSubscriptionOrderScreen, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
 ];
 
 // ============================================================================

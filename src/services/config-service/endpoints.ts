@@ -16,6 +16,7 @@ export const ENDPOINTS = {
 
   CUSTOMER: {
     GET_ACCOUNT_DETAILS: "api/customer/account-details",
+    GET_SUBSCRIPTION_ALLOCATIONS: "api/customer/subscription-allocations",
     GET_SAVED_ADDRESSES: "api/customer/fetch-saved-addresses",
     ADD_ADDRESS: "api/customer/add-address",
     UPDATE_ADDRESS: "api/customer/update-address/:addressId",

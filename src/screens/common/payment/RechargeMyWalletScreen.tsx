@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
+  KeyboardAvoidingView,
   ScrollView,
   Text,
   TextInput,
@@ -38,10 +40,18 @@ type PaymentMethod = "card" | "pgi";
 
 const PRESETS = [10000, 25000, 50000, 75000];
 const MAX_WALLET_BALANCE = 999999.99;
+const MIN_CUSTOM_AMOUNT = 2;
+const MAX_CUSTOM_AMOUNT = 100000;
 
 const formatMoney = (n: number) =>
   n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const formatWhole = (n: number) => formatMoney(n).replace(/\.00$/, "");
+// Adds commas while typing, keeping a trailing "." or decimals as entered
+const formatInput = (value: string) => {
+  const [whole, decimal] = value.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return decimal === undefined ? grouped : `${grouped}.${decimal}`;
+};
 
 const CardBrandLogo: React.FC<{ scheme?: string }> = ({ scheme }) => {
   const normalized = (scheme || "visa").toLowerCase();
@@ -78,6 +88,7 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
     (state: RootState) => state.auth?.userProfile,
   );
   const customInputRef = useRef<TextInput>(null);
+  const scrollRef = useRef<ScrollView>(null);
 
   // Info popup
   const infoIconRef = useRef<View>(null);
@@ -122,6 +133,14 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
     setAlertType(type);
     setAlertVisible(true);
   };
+
+  // Scroll to the input and pay button when the keyboard opens
+  useEffect(() => {
+    const sub = Keyboard.addListener("keyboardDidShow", () => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    });
+    return () => sub.remove();
+  }, []);
 
   // Load active gateway config once
   useEffect(() => {
@@ -188,13 +207,18 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
       ? parsedCustom
       : 0
     : effectivePreset;
-  const canPay = amount > 0 && !submitting && !loading;
+  const isCustomAmountInvalid =
+    useCustom &&
+    customAmount !== "" &&
+    !(parsedCustom >= MIN_CUSTOM_AMOUNT && parsedCustom <= MAX_CUSTOM_AMOUNT);
+  const canPay =
+    amount > 0 && !isCustomAmountInvalid && !submitting && !loading;
 
   // Button label strictly follows selected payment method
   const baseButtonLabel =
     method === "card" ? "Make Payment Now" : "Proceed to PGI to Pay";
   const payLabel =
-    amount > 0
+    amount > 0 && !isCustomAmountInvalid
       ? `${baseButtonLabel} (Rs. ${formatMoney(amount)})`
       : baseButtonLabel;
 
@@ -218,9 +242,10 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleCustomAmountChange = (text: string) => {
-    // Allow digits with up to 2 decimal places
-    if (/^\d{0,7}(\.\d{0,2})?$/.test(text)) {
-      setCustomAmount(text);
+    // Store the number without commas (up to 7 digits)
+    const raw = text.replace(/,/g, "");
+    if (/^\d{0,7}(\.\d{0,2})?$/.test(raw)) {
+      setCustomAmount(raw);
     }
   };
 
@@ -254,6 +279,7 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
 
   const handleExecutePayment = async () => {
     if (!canPay) return;
+    Keyboard.dismiss();
 
     // Guard decimal(8,2) column limit on marketplaceusers.creditBalance
     if (walletBalance + amount > MAX_WALLET_BALANCE) {
@@ -523,7 +549,10 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
       : { backgroundColor: "#F3F3F7" };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: "#FFFFFF" }}
+      behavior="padding"
+    >
       <CustomHeader
         title="Recharge My Wallet"
         navigation={navigation}
@@ -541,9 +570,11 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
         </View>
       ) : (
         <ScrollView
+          ref={scrollRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 32 }}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
           showsVerticalScrollIndicator={false}
         >
           {/* Wallet Balance Card */}
@@ -722,40 +753,61 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
 
             {/* Custom Amount Input Area */}
             {useCustom && (
-              <TouchableOpacity
-                activeOpacity={1}
-                onPress={handleSelectCustomArea}
-                style={{
-                  borderRadius: 24,
-                  borderWidth: 1.5,
-                  borderColor: "#FFD9A8",
-                  backgroundColor: "#FFFFFF",
-                  paddingHorizontal: 20,
-                  paddingVertical: 10,
-                  marginTop: 2,
-                }}
-              >
-                <Text
-                  style={{ fontSize: 11.5, color: "#4B5563", marginBottom: 2 }}
-                >
-                  Enter recharge amount (Rs.)
-                </Text>
-                <TextInput
-                  ref={customInputRef}
-                  value={customAmount}
-                  onFocus={handleSelectCustomArea}
-                  onChangeText={handleCustomAmountChange}
-                  placeholder="0.00"
-                  placeholderTextColor="#111827"
-                  keyboardType="decimal-pad"
+              <>
+                <TouchableOpacity
+                  activeOpacity={1}
+                  onPress={handleSelectCustomArea}
                   style={{
-                    fontSize: 15,
-                    fontWeight: "700",
-                    color: "#111827",
-                    paddingVertical: 2,
+                    borderRadius: 24,
+                    borderWidth: 1.5,
+                    borderColor: isCustomAmountInvalid ? "#EF2B2B" : "#FFD9A8",
+                    backgroundColor: "#FFFFFF",
+                    paddingHorizontal: 20,
+                    paddingVertical: 10,
+                    marginTop: 2,
                   }}
-                />
-              </TouchableOpacity>
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: "#4B5563",
+                      marginBottom: 2,
+                    }}
+                  >
+                    Enter recharge amount (Rs.)
+                  </Text>
+                  <TextInput
+                    ref={customInputRef}
+                    value={formatInput(customAmount)}
+                    onFocus={handleSelectCustomArea}
+                    onChangeText={handleCustomAmountChange}
+                    placeholder="0.00"
+                    placeholderTextColor="#111827"
+                    keyboardType="decimal-pad"
+                    style={{
+                      fontSize: 15,
+                      fontWeight: "700",
+                      color: "#111827",
+                      paddingVertical: 2,
+                    }}
+                  />
+                </TouchableOpacity>
+
+                {isCustomAmountInvalid && (
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      color: "#EF2B2B",
+                      marginTop: 6,
+                      marginLeft: 12,
+                    }}
+                  >
+                    Enter an amount between Rs.{" "}
+                    {formatMoney(MIN_CUSTOM_AMOUNT)} and Rs.{" "}
+                    {formatMoney(MAX_CUSTOM_AMOUNT)}.
+                  </Text>
+                )}
+              </>
             )}
 
             <View
@@ -857,7 +909,7 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
         showOkButton={true}
         okButtonText={alertType === "success" ? "Back to Profile" : "OK"}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
