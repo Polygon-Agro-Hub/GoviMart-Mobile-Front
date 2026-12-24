@@ -14,6 +14,7 @@ import LottieView from "lottie-react-native";
 import { RootStackParamList } from "@/types/types";
 import orderService from "@/services/order/order.service";
 import { AlertModal } from "@/component/common/AlertModal";
+import CustomHeader from "@/component/common/CustomHeader";
 import { MONTH_NAMES } from "@/constants/days_month";
 import { noPasteProps, preventPaste } from "@/utils/noPasteInput";
 
@@ -101,7 +102,8 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
     };
   }, []);
 
-  const canCancel = confirmText.toUpperCase() === "CANCEL" && !loading;
+  // Exact match: lowercase "cancel" keeps the button disabled
+  const canCancel = confirmText === "CANCEL" && !loading;
 
   const onCancelOrder = async () => {
     if (!canCancel) return;
@@ -143,27 +145,20 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
   };
 
   return (
-    <View className="flex-1 bg-white">
+    <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
       <StatusBar backgroundColor="#FFFFFF" barStyle="dark-content" />
 
       {/* Header */}
-      <View className="flex-row items-center px-5 pt-3 pb-2">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          className="w-11 h-11 rounded-full border border-[#EEEEEE] items-center justify-center"
-        >
-          <Ionicons name="chevron-back" size={22} color="#000" />
-        </TouchableOpacity>
-        <Text className="flex-1 text-center text-[17px] font-semibold text-black mr-11">
-          Order Cancel Confirmation
-        </Text>
-      </View>
+      <CustomHeader
+        title="Order Cancel Confirmation"
+        showBackButton
+        navigation={navigation}
+      />
 
       <View
         ref={rootRef}
         collapsable={false}
-        className="flex-1"
-        style={{ paddingBottom: keyboardHeight }}
+        style={{ flex: 1, paddingBottom: keyboardHeight }}
       >
         <ScrollView
           ref={scrollRef}
@@ -175,7 +170,14 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
             paddingBottom: 12,
           }}
         >
-          <View className="flex-1 items-center justify-center py-4">
+          <View
+            style={{
+              flex: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              paddingVertical: 16,
+            }}
+          >
             <LottieView
               source={require("@/assets/json/order/cancel-order.json")}
               autoPlay
@@ -185,28 +187,40 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
           </View>
 
           {/* Warning banner */}
-          <View className="bg-[#FFF4F6] rounded-2xl p-4 flex-row">
+          <View
+            style={{
+              backgroundColor: "#FFF4F6",
+              borderRadius: 16,
+              padding: 16,
+              flexDirection: "row",
+            }}
+          >
             <Ionicons
               name="warning"
               size={18}
               color="#FF383C"
               style={{ marginTop: 2 }}
             />
-            <View className="ml-3 flex-1">
-              <Text className="text-[13px] font-bold text-[#FF383C]">
+            <View style={{ marginLeft: 12, flex: 1 }}>
+              <Text
+                style={{ fontSize: 13, fontWeight: "700", color: "#FF383C" }}
+              >
                 You are about to cancel this order.
               </Text>
               {paidAmount > 0 && (
-                <Text className="text-[12px] text-[#FF383C] mt-0.5">
+                <Text style={{ fontSize: 12, color: "#FF383C", marginTop: 2 }}>
                   This action cannot be undone. The amount you have already paid,{" "}
-                  <Text className="font-bold">
+                  <Text style={{ fontWeight: "700" }}>
                     Rs. {formatPrice(paidAmount)}
                   </Text>
                   , will be refunded to your Polygon Wallet
                   {isSubscription && refundDateLabel ? (
                     <>
-                      {" "}after your subscription ends on{" "}
-                      <Text className="font-bold">{refundDateLabel}</Text>
+                      {" "}
+                      after your subscription ends on{" "}
+                      <Text style={{ fontWeight: "700" }}>
+                        {refundDateLabel}
+                      </Text>
                     </>
                   ) : null}
                   .
@@ -216,16 +230,29 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
           </View>
 
           {/* Confirm input */}
-          <View className="mt-4 border border-black rounded-2xl p-4">
-            <View className="flex-row items-center">
+          <View
+            style={{
+              marginTop: 16,
+              borderWidth: 1,
+              borderColor: "#000000",
+              borderRadius: 16,
+              padding: 16,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
               <FontAwesome6 name="lock" size={20} color="#000" />
-              <View className="ml-3 flex-1">
-                <Text className="text-[14px] font-bold text-black">
+              <View style={{ marginLeft: 12, flex: 1 }}>
+                <Text
+                  style={{ fontSize: 14, fontWeight: "700", color: "#000000" }}
+                >
                   To cancel this order
                 </Text>
-                <Text className="text-[12px] text-[#8A8A8A] mt-0.5">
-                  Type <Text className="font-bold text-black">"CANCEL"</Text> in
-                  the box below to confirm.
+                <Text style={{ fontSize: 12, color: "#8A8A8A", marginTop: 2 }}>
+                  Type{" "}
+                  <Text style={{ fontWeight: "700", color: "#000000" }}>
+                    "CANCEL"
+                  </Text>{" "}
+                  in the box below to confirm.
                 </Text>
               </View>
             </View>
@@ -233,28 +260,54 @@ const OrderConfirmedOrderCancelScreen: React.FC<Props> = ({
             <TextInput
               value={confirmText}
               onChangeText={(text) =>
-                setConfirmText(preventPaste(text.replace(/\s+/g, ""), confirmText))
+                setConfirmText(
+                  preventPaste(text.replace(/\s+/g, ""), confirmText),
+                )
               }
               placeholder="Type “CANCEL”"
               placeholderTextColor="#B0B0B0"
-              autoCapitalize="characters"
               {...noPasteProps}
+              // Keep these after the spread so they are not overwritten
+              autoCapitalize="characters"
+              autoCorrect={false}
               maxLength={6}
-              className="mt-3 border rounded-full px-4 py-2.5 text-[14px] text-center font-semibold border-[#FF383C] text-black"
+              style={{
+                marginTop: 12,
+                borderWidth: 1,
+                borderColor: "#FF383C",
+                borderRadius: 9999,
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                fontSize: 14,
+                textAlign: "center",
+                fontWeight: "600",
+                color: "#000000",
+              }}
             />
           </View>
         </ScrollView>
 
         {/* Bottom action */}
-        <View className="px-5 pt-2 pb-5 bg-white">
+        <View
+          style={{
+            paddingHorizontal: 20,
+            paddingTop: 8,
+            paddingBottom: 20,
+            backgroundColor: "#ffffff",
+          }}
+        >
           <TouchableOpacity
             onPress={onCancelOrder}
             disabled={!canCancel}
             activeOpacity={0.85}
-            className={`rounded-full py-4 items-center ${canCancel ? "bg-[#FF383C]" : "bg-[#7F919C]"
-              }`}
+            style={{
+              borderRadius: 9999,
+              paddingVertical: 16,
+              alignItems: "center",
+              backgroundColor: canCancel ? "#FF383C" : "#7F919C",
+            }}
           >
-            <Text className="text-white text-[16px] font-bold">
+            <Text style={{ color: "#ffffff", fontSize: 16, fontWeight: "700" }}>
               {loading ? "Cancelling..." : "Cancel Order"}
             </Text>
           </TouchableOpacity>

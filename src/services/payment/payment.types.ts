@@ -20,7 +20,7 @@ export interface PaymentRequestData {
   amount: number;
   currency?: string;
   itemsDescription?: string;
-  paymentType: "order" | "clear_balance" | "save_card";
+  paymentType: "order" | "clear_balance" | "recharge_wallet" | "save_card";
   gatewayName?: string;
   saveCard?: boolean;
   cardId?: string;
@@ -44,7 +44,7 @@ export interface UnifiedCheckoutSession {
   orderId: string;
   amount: number;
   currency: string;
-  paymentType: "order" | "clear_balance" | "save_card";
+  paymentType: "order" | "clear_balance" | "recharge_wallet" | "save_card";
   customerAddress?: {
     street?: string;
     city?: string;
@@ -72,7 +72,7 @@ export interface IPaymentGatewayAdapter {
   chargeSavedCard?(params: {
     cardId: string;
     amount: number;
-    paymentType: "order" | "clear_balance";
+    paymentType: "order" | "clear_balance" | "recharge_wallet";
     orderId?: string;
     itemsDescription?: string;
   }): Promise<PaymentResponseData>;

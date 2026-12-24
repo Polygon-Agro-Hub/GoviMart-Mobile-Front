@@ -23,7 +23,7 @@ interface ChooseAuthProps {
 const ChooseAuth: React.FC<ChooseAuthProps> = ({ navigation }) => {
   return (
     <ScrollView
-      className="flex-1 bg-white"
+      style={{ flex: 1, backgroundColor: "#ffffff" }}
       contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
       showsVerticalScrollIndicator={false}
     >
@@ -57,85 +57,233 @@ const ChooseAuth: React.FC<ChooseAuthProps> = ({ navigation }) => {
       )}
 
       {/* Top Header Section */}
-      <View className="relative w-full h-[320px] px-6 pt-12 flex-row justify-between items-center">
+      <View
+        style={{
+          position: "relative",
+          width: "100%",
+          height: 320,
+          paddingHorizontal: 21,
+          paddingTop: 42,
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
         {/* Left side text content */}
-        <View className="z-10 w-[55%] items-start justify-center pr-2">
+        <View
+          style={{
+            zIndex: 10,
+            width: "55%",
+            alignItems: "flex-start",
+            justifyContent: "center",
+            paddingRight: 7,
+          }}
+        >
           <Text
-            className="text-3xl font-black text-black text-left leading-tight"
+            style={{
+              fontSize: 26.25,
+              lineHeight: 32.8125,
+              fontWeight: "900",
+              color: "#000000",
+              textAlign: "left",
+            }}
             numberOfLines={2}
             adjustsFontSizeToFit
           >
             {"Good food,\ndelivered fresh."}
           </Text>
-          <Text className="text-xs text-[#5A5859] text-left mt-3 leading-normal">
+          <Text
+            style={{
+              fontSize: 10.5,
+              lineHeight: 15.75,
+              color: "#5A5859",
+              textAlign: "left",
+              marginTop: 10.5,
+            }}
+          >
             {"All your organic buying needs,\nright at your fingertips."}
           </Text>
         </View>
 
         {/* Right side half-screen image with mist */}
-        <View className="absolute top-0 right-0 w-[100%] h-[820px] overflow-hidden">
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            right: 0,
+            width: "100%",
+            height: 820,
+            overflow: "hidden",
+          }}
+        >
           <Image
             source={require("@/assets/images/auth/good-food.webp")}
-            className="w-full h-full"
+            style={{ width: "100%", height: "100%" }}
             resizeMode="cover"
           />
         </View>
       </View>
 
       {/* Info Features Box */}
-      <View className="mx-6 rounded-2xl ">
+      <View style={{ marginHorizontal: 21, borderRadius: 14 }}>
         {/* Feature 1: Leaf */}
-        <View className="flex-row items-center py-2">
-          <View className="w-10 h-10 rounded-md bg-[#F8F6F4] items-center justify-center mr-4">
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 7,
+          }}
+        >
+          <View
+            style={{
+              width: 35,
+              height: 35,
+              borderRadius: 5.25,
+              backgroundColor: "#F8F6F4",
+              alignItems: "center",
+              justifyContent: "center",
+              marginRight: 14,
+            }}
+          >
             <FontAwesome6 name="leaf" size={18} color="black" />
           </View>
-          <View className="flex-1">
-            <Text className="text-base font-bold text-black">
+          <View style={{ flex: 1 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                lineHeight: 21,
+                fontWeight: "700",
+                color: "#000000",
+              }}
+            >
               Farm to door step
             </Text>
-            <Text className="text-xs text-[#5A5859] mt-0.5">
+            <Text
+              style={{
+                fontSize: 10.5,
+                lineHeight: 14,
+                color: "#5A5859",
+                marginTop: 1.75,
+              }}
+            >
               Sourced with delivered within 24 hours
             </Text>
           </View>
         </View>
 
         {/* Border line 1 */}
-        <View className="border-b border-[#E4EBF2] my-2 w-[50%]" />
+        <View
+          style={{
+            borderBottomWidth: 1,
+            borderBottomColor: "#E4EBF2",
+            marginVertical: 7,
+            width: "50%",
+          }}
+        />
 
         {/* Feature 2: Lorry */}
-        <View className="flex-row items-center py-2">
-          <View className="w-10 h-10 rounded-md bg-[#F8F6F4] items-center justify-center mr-4">
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 7,
+          }}
+        >
+          <View
+            style={{
+              width: 35,
+              height: 35,
+              borderRadius: 5.25,
+              backgroundColor: "#F8F6F4",
+              alignItems: "center",
+              justifyContent: "center",
+              marginRight: 14,
+            }}
+          >
             <FontAwesome6 name="truck" size={18} color="black" />
           </View>
-          <View className="flex-1">
-            <Text className="text-base font-bold text-black">
+          <View style={{ flex: 1 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                lineHeight: 21,
+                fontWeight: "700",
+                color: "#000000",
+              }}
+            >
               Fast Delivery
             </Text>
-            <Text className="text-xs text-[#5A5859] mt-0.5">
+            <Text
+              style={{
+                fontSize: 10.5,
+                lineHeight: 14,
+                color: "#5A5859",
+                marginTop: 1.75,
+              }}
+            >
               Right to your door
             </Text>
           </View>
         </View>
 
         {/* Border line 2 */}
-        <View className="border-b border-[#E4EBF2] my-2 w-[50%]" />
+        <View
+          style={{
+            borderBottomWidth: 1,
+            borderBottomColor: "#E4EBF2",
+            marginVertical: 7,
+            width: "50%",
+          }}
+        />
 
         {/* Feature 3: Secure */}
-        <View className="flex-row items-center py-2">
-          <View className="w-10 h-10 rounded-md bg-[#F8F6F4] items-center justify-center mr-4">
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 7,
+          }}
+        >
+          <View
+            style={{
+              width: 35,
+              height: 35,
+              borderRadius: 5.25,
+              backgroundColor: "#F8F6F4",
+              alignItems: "center",
+              justifyContent: "center",
+              marginRight: 14,
+            }}
+          >
             <FontAwesome6 name="shield-halved" size={18} color="black" />
           </View>
-          <View className="flex-1">
-            <Text className="text-base font-bold text-black">
+          <View style={{ flex: 1 }}>
+            <Text
+              style={{
+                fontSize: 14,
+                lineHeight: 21,
+                fontWeight: "700",
+                color: "#000000",
+              }}
+            >
               Secure & Easy
             </Text>
-            <Text className="text-xs text-[#5A5859] mt-0.5">Safe payments</Text>
+            <Text
+              style={{
+                fontSize: 10.5,
+                lineHeight: 14,
+                color: "#5A5859",
+                marginTop: 1.75,
+              }}
+            >
+              Safe payments
+            </Text>
           </View>
         </View>
       </View>
 
       {/* Action Buttons Section */}
-      <View className="mt-10 px-6 pb-8">
+      <View style={{ marginTop: 35, paddingHorizontal: 21, paddingBottom: 28 }}>
         {/* Sign Up Button */}
         <TouchableOpacity
           style={{
@@ -148,21 +296,49 @@ const ChooseAuth: React.FC<ChooseAuthProps> = ({ navigation }) => {
             shadowRadius: 5,
             elevation: 5,
             height: 50,
+            width: "100%",
+            backgroundColor: "#000000",
+            borderRadius: 9999,
+            alignItems: "center",
+            justifyContent: "center",
           }}
-          className="w-full bg-black rounded-full items-center justify-center"
           activeOpacity={0.8}
           onPress={() => navigation.navigate("DeliveryLocation")}
         >
-          <Text className="text-white text-base font-bold">Sign up</Text>
+          <Text
+            style={{
+              color: "#ffffff",
+              fontSize: 14,
+              lineHeight: 21,
+              fontWeight: "700",
+            }}
+          >
+            Sign up
+          </Text>
         </TouchableOpacity>
 
         {/* Text label with side lines */}
-        <View className="flex-row items-center my-8 justify-center">
-          <View className="flex-1 h-[1px] bg-[#E4EBF2]" />
-          <Text className="mx-4 text-xs text-[#5A5859] font-medium">
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            marginVertical: 28,
+            justifyContent: "center",
+          }}
+        >
+          <View style={{ flex: 1, height: 1, backgroundColor: "#E4EBF2" }} />
+          <Text
+            style={{
+              marginHorizontal: 14,
+              fontSize: 10.5,
+              lineHeight: 14,
+              color: "#5A5859",
+              fontWeight: "500",
+            }}
+          >
             If already have an account
           </Text>
-          <View className="flex-1 h-[1px] bg-[#E4EBF2]" />
+          <View style={{ flex: 1, height: 1, backgroundColor: "#E4EBF2" }} />
         </View>
 
         {/* Sign In Button */}
@@ -177,12 +353,25 @@ const ChooseAuth: React.FC<ChooseAuthProps> = ({ navigation }) => {
             shadowRadius: 5,
             elevation: 5,
             height: 50,
+            width: "100%",
+            backgroundColor: "#FF9114",
+            borderRadius: 9999,
+            alignItems: "center",
+            justifyContent: "center",
           }}
-          className="w-full bg-[#FF9114] rounded-full items-center justify-center"
           activeOpacity={0.8}
           onPress={() => navigation.navigate("Login")}
         >
-          <Text className="text-white text-base font-bold">Sign in</Text>
+          <Text
+            style={{
+              color: "#ffffff",
+              fontSize: 14,
+              lineHeight: 21,
+              fontWeight: "700",
+            }}
+          >
+            Sign in
+          </Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

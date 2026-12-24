@@ -160,7 +160,7 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
               }}
             >
               <LottieView
-                source={require("@/assets/json/pickup.json")}
+                source={require("@/assets/json/delivery-methods/pickup.json")}
                 autoPlay
                 loop={true}
                 style={{ width: 70, height: 70 }}
@@ -313,7 +313,7 @@ const OrderDeliveryMethod: React.FC<Props> = ({ navigation, route }) => {
               }}
             >
               <LottieView
-                source={require("@/assets/json/delivery.json")}
+                source={require("@/assets/json/delivery-methods/delivery.json")}
                 autoPlay
                 loop={true}
                 style={{ width: 70, height: 70 }}
