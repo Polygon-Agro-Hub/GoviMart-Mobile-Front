@@ -224,6 +224,7 @@ class OrderService {
         processOrderId?: number | string;
         sheduleDate?: string;
         newTotal?: number;
+        deliveryCharge?: number;
         isPaid?: number | boolean;
         amount?: number;
         moneyPaid?: number;

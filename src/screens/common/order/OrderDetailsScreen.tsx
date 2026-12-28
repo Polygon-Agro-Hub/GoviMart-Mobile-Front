@@ -1300,7 +1300,18 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
                       value={
                         isFreeDeliveryCoupon
                           ? "+ Rs. 0.00"
-                          : `+ Rs. ${formatAmount(parseFloat(order?.delivaryCharge || order?.deliveryCharge) || 0)}`
+                          : `+ Rs. ${formatAmount(
+                              parseFloat(
+                                String(
+                                  order?.curDlvrCharge != null &&
+                                    order?.curDlvrCharge !== ""
+                                    ? order.curDlvrCharge
+                                    : order?.delivaryCharge ||
+                                        order?.deliveryCharge ||
+                                        0,
+                                ),
+                              ) || 0,
+                            )}`
                       }
                     />
 
