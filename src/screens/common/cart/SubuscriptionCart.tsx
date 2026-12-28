@@ -111,6 +111,16 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
   );
 
   const addOnTotal = Math.round(addOnsWeeklyTotal * weeks * 100) / 100;
+  const totalAddOnSavings = useMemo(
+    () =>
+      Math.round(
+        addedList.reduce(
+          (sum, pack) => sum + Math.max(0, Number(pack.savings) || 0),
+          0,
+        ) * 100,
+      ) / 100,
+    [addedList],
+  );
   const combinedWeeklyPrice =
     Math.round((mainPricePerWeek + addOnsWeeklyTotal) * 100) / 100;
   const grandTotal = Math.round((mainTotal + addOnTotal) * 100) / 100;
@@ -378,6 +388,17 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
                 );
               })}
             </View>
+
+            {totalAddOnSavings > 0 && (
+              <View style={styles.congratsBanner}>
+                <Text style={styles.congratsTitle}>Congratulations!</Text>
+                <Text style={styles.congratsBody}>
+                  You&apos;ve saved Rs. {money(totalAddOnSavings)} compared to
+                  the average market price by purchasing our add-on packages.
+                  Enjoy more value for less!
+                </Text>
+              </View>
+            )}
           </View>
         ) : null}
       </ScrollView>
@@ -395,7 +416,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
         </View>
         <View style={styles.summarySubRow}>
           <Text style={styles.summarySubLabel} numberOfLines={1}>
-            {plan?.title || mainPackage.name}
+            {mainPackage.name || plan?.title}
           </Text>
           <Text style={styles.summarySubValue}>
             Rs. {money(mainPricePerWeek)} x {weeks}
@@ -571,6 +592,24 @@ const styles = StyleSheet.create({
   },
   addOnSection: {
     marginTop: 18,
+  },
+  congratsBanner: {
+    marginTop: 14,
+    backgroundColor: "#ECFDF5",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  congratsTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#10B981",
+    marginBottom: 4,
+  },
+  congratsBody: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: "#10B981",
   },
   addOnPrompt: {
     fontSize: 13,
