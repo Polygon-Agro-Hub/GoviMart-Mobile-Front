@@ -1,6 +1,18 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { loginSuccess, logoutSuccess } from "./authSlice";
 
+export interface PackageAddOnItem {
+  id: number;
+  name: string;
+  price: number;
+  description: string;
+  image?: string;
+  packageType?: string | null;
+  endDate?: string | null;
+  totalItems?: number;
+  items: { name: string; count: number }[];
+}
+
 export interface PackageCartItem {
   id: number;
   name: string;
@@ -10,7 +22,9 @@ export interface PackageCartItem {
   totalItems: number;
   isUnavailable?: boolean;
   packageType?: string | null;
+  useOfPack?: "Main" | "Add-on" | string | null;
   endDate?: string | null;
+  addOnPacks?: PackageAddOnItem[];
 }
 
 export interface ProductCartItem {
@@ -256,7 +270,9 @@ const cartSlice = createSlice({
             pkg.totalItems !== mergedPackages[i]?.totalItems ||
             pkg.isUnavailable !== mergedPackages[i]?.isUnavailable ||
             pkg.packageType !== mergedPackages[i]?.packageType ||
-            pkg.endDate !== mergedPackages[i]?.endDate
+            pkg.useOfPack !== mergedPackages[i]?.useOfPack ||
+            pkg.endDate !== mergedPackages[i]?.endDate ||
+            JSON.stringify(pkg.addOnPacks || []) !== JSON.stringify(mergedPackages[i]?.addOnPacks || [])
         );
 
       if (productsChanged) {

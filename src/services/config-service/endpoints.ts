@@ -67,6 +67,7 @@ export const ENDPOINTS = {
     PAUSE_ORDERS: "api/order/pause-orders",
     CANCEL_SUBSCRIPTION: "api/order/cancel-subscription",
     GET_SCHEDULE_ORDERS: "api/order/schedule-orders",
+    CHECK_CONFIRMED_SUBSCRIPTION: "api/order/confirmed-subscription-check",
     GET_SUBSCRIPTION_ORDER_CONFIRMATION: "api/order/order-confirmation/subscription/:orderId/:sheduleDate",
     GET_ORDER_BY_ID: "api/order/:orderId",
     GET_ORDER_PACKAGES: "api/order/packages/:orderId",
