@@ -715,8 +715,11 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                                             }}
                                         >
                                             <Text
+                                                numberOfLines={2}
+                                                ellipsizeMode="tail"
                                                 style={{
-                                                    fontSize: 12.5,
+                                                    fontSize: 12,
+                                                    lineHeight: 16,
                                                     fontWeight: "600",
                                                     color: "#111827",
                                                     textAlign: "center",
@@ -726,6 +729,7 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                                                 {pack.qty > 1 ? ` (x${pack.qty})` : ""}
                                             </Text>
                                             <Text
+                                                numberOfLines={1}
                                                 style={{
                                                     fontSize: 11.5,
                                                     fontWeight: "500",
@@ -739,6 +743,8 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                                                 {pack.useOfPack}
                                             </Text>
                                             <Text
+                                                numberOfLines={1}
+                                                adjustsFontSizeToFit
                                                 style={{
                                                     fontSize: 12.5,
                                                     fontWeight: "700",

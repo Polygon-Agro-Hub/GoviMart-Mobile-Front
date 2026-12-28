@@ -1,3 +1,4 @@
+import React from "react";
 import { FontAwesome6 } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 
@@ -9,6 +10,7 @@ export const SummaryRow = ({
     iconColor,
     icon,
     valueColor,
+    rightComponent,
 }: {
     label: string;
     value: string;
@@ -16,6 +18,7 @@ export const SummaryRow = ({
     iconColor?: string;
     icon?: any;
     valueColor?: string;
+    rightComponent?: React.ReactNode;
 }) => {
     return (
         <View
@@ -46,15 +49,19 @@ export const SummaryRow = ({
                 </Text>
             </View>
 
-            <Text
-                style={{
-                    fontSize: 14,
-                    color: valueColor || "#111111",
-                    fontWeight: bold ? "600" : "500",
-                }}
-            >
-                {value}
-            </Text>
+            {rightComponent ? (
+                rightComponent
+            ) : (
+                <Text
+                    style={{
+                        fontSize: 14,
+                        color: valueColor || "#111111",
+                        fontWeight: bold ? "600" : "500",
+                    }}
+                >
+                    {value}
+                </Text>
+            )}
         </View>
     );
 };
