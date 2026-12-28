@@ -72,7 +72,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
     const fetchAddOns = async () => {
       setLoadingAddOns(true);
       try {
-        const res = await productService.getPackageAddOns(packageId);
+        const res = await productService.getPackageAddons(packageId);
         const list = Array.isArray(res?.data?.addOnPacks)
           ? res.data.addOnPacks
           : [];
@@ -272,8 +272,21 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
             <View style={styles.addOnGrid}>
               {addOns.map((pack) => {
                 const isAdded = addedIds.includes(Number(pack.id));
+                const savings = Number(pack.savings) || 0;
                 return (
                   <View key={pack.id} style={styles.addOnCard}>
+                    {savings > 0 && (
+                      <View style={styles.savesBadge}>
+                        <Ionicons
+                          name="pricetag-outline"
+                          size={11}
+                          color="#FFFFFF"
+                        />
+                        <Text style={styles.savesBadgeText}>
+                          Saves Rs. {money(savings)}
+                        </Text>
+                      </View>
+                    )}
                     <View style={styles.addOnCardHeader}>
                       {pack.image ? (
                         <Image
@@ -580,9 +593,29 @@ const styles = StyleSheet.create({
     borderColor: "#E5E7EB",
     borderRadius: 16,
     padding: 10,
+    overflow: "hidden",
+  },
+  savesBadge: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    zIndex: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#14805A",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderBottomRightRadius: 12,
+  },
+  savesBadgeText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#FFFFFF",
   },
   addOnCardHeader: {
     alignItems: "center",
+    marginTop: 14,
   },
   addOnImage: {
     width: 52,
