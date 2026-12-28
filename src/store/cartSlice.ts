@@ -5,6 +5,7 @@ export interface PackageAddOnItem {
   id: number;
   name: string;
   price: number;
+  savings?: number;
   description: string;
   image?: string;
   packageType?: string | null;

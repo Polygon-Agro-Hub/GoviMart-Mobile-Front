@@ -6,6 +6,7 @@ export interface AddOnPack {
   id: number;
   name: string;
   price: number;
+  savings?: number;
   description: string;
   image?: string;
   packageType?: string | null;
@@ -41,12 +42,42 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>
         {addOns.map((pack) => {
           const added = addedIds.includes(pack.id);
+          const savings = Number(pack.savings) || 0;
           return (
             <View
               key={pack.id}
-              style={{ width: "48.5%", borderWidth: 1, borderColor: "#E5E7EB", borderRadius: 14, padding: 8 }}
+              style={{
+                width: "48.5%",
+                borderWidth: 1,
+                borderColor: "#E5E7EB",
+                borderRadius: 14,
+                padding: 8,
+                overflow: "hidden",
+              }}
             >
-              <View style={{ alignItems: "center" }}>
+              {savings > 0 && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    zIndex: 2,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    backgroundColor: "#14805A",
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderBottomRightRadius: 12,
+                  }}
+                >
+                  <Ionicons name="pricetag-outline" size={11} color="#FFFFFF" />
+                  <Text style={{ fontSize: 10, fontWeight: "700", color: "#FFFFFF" }}>
+                    Saves Rs. {money(savings)}
+                  </Text>
+                </View>
+              )}
+              <View style={{ alignItems: "center", marginTop: 14 }}>
                 {pack.image ? (
                   <Image source={{ uri: pack.image }} style={{ width: 48, height: 48, borderRadius: 24 }} />
                 ) : (
