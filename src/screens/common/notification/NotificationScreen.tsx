@@ -38,8 +38,11 @@ import { AlertModal } from "@/component/common/AlertModal";
 
 export interface UiNotificationItem {
   id: number;
+  mainOrderId?: number;
+  sheduleDate?: string;
   processOrderId?: number;
   orderId?: number;
+  isRecurring?: boolean;
   invNo?: string;
   orderStatus?: string;
   isFinalized: boolean;
@@ -152,9 +155,9 @@ const mapServerItemToUi = (
     returnReason && returnReason.toLowerCase() === "other" && returnNote
       ? returnNote
       : returnNote ||
-        (returnReason && returnReason.toLowerCase() !== "other"
-          ? returnReason
-          : "");
+      (returnReason && returnReason.toLowerCase() !== "other"
+        ? returnReason
+        : "");
 
   if (effectiveReason) {
     messageText = messageText.replace(
@@ -174,7 +177,10 @@ const mapServerItemToUi = (
 
   return {
     id: item.id,
+    mainOrderId: (item as any).mainOrderId,
+    sheduleDate: (item as any).sheduleDate,
     processOrderId: item.processOrderId,
+    isRecurring: toBool((item as any).isRecurring),
     orderId: item.orderId,
     invNo: item.invNo,
     orderStatus: item.orderStatus,
@@ -338,7 +344,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
       if (res.data?.status && Array.isArray(res.data?.notifications)) {
         const raw = res.data.notifications;
         offsetRef.current += raw.length;
-       
+
         setHasMore(raw.length >= PAGE_SIZE);
 
         const incoming = applyRoleFilter(raw.map(mapServerItemToUi));
@@ -440,7 +446,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         const fresh = result.raw.find((n) => n.id === tapped.id);
         if (fresh) {
           item = mapServerItemToUi(fresh);
-          // Retain local isPaid if previously confirmed paid
           if (tapped.isPaid) {
             item.isPaid = true;
           }
@@ -449,7 +454,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         console.warn("Failed to refresh notification state:", err);
       }
 
-      // Optimistic read update
       if (!item.isRead) {
         setNotifications((previous) => {
           const nextList = previous.map((n) =>
@@ -500,6 +504,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
       }
 
       // 2) Please Confirm Your Order -> Order Confirmation screen
+
       if (isOrderConfirmTitle(item.title)) {
         if (!targetId) return;
 
@@ -521,12 +526,21 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        navigation.navigate("OrderConfirmation", {
-          orderId: String(targetId),
-        });
+        if (item.isRecurring && item.mainOrderId && item.sheduleDate) {
+          navigation.navigate("OrderConfirmation", {
+            orderId: String(item.mainOrderId),
+            parentOrderId: String(item.mainOrderId),
+            processOrderId: item.processOrderId,
+            sheduleDate: item.sheduleDate,
+            isRecurring: true,
+          });
+        } else {
+          navigation.navigate("OrderConfirmation", {
+            orderId: String(targetId),
+          });
+        }
         return;
       }
-
       // 3) Payment Reminder !!! -> PaymentScreen (today only, until 11:59 PM)
       if (isPaymentReminderTitle(item.title)) {
         if (!targetId) return;
@@ -540,7 +554,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        // ── Date / time restriction ──
         const now = new Date();
         const createdDate = new Date(item.createdAt);
         const isTodayReminder =
@@ -573,7 +586,6 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
           return;
         }
 
-        // Query server for fresh order payment status
         const queryId = item.processOrderId || item.orderId || targetId;
         try {
           const orderRes = await orderService.getOrderById(String(queryId));
@@ -658,7 +670,7 @@ const Notifications: React.FC<NotificationProps> = ({ navigation }) => {
         isRead: true,
       })),
     );
-    // Clear badge globally across ALL tabs
+
     updateGlobalUnreadCount(0);
     socketService.emitLocalUnreadCount(0);
     try {

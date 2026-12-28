@@ -30,6 +30,10 @@ import { ENDPOINTS } from "@/services/config-service/endpoints";
 import { getAuthHeader } from "@/services/config-service/auth-header";
 import { MONTH_NAMES } from "@/constants/days_month";
 import { TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW } from "@/constants/subscription";
+import {
+  isPastConfirmDeadline,
+  DEADLINE_MESSAGE,
+} from "@/utils/confirmDeadlineUtils";
 
 type OrderConfirmationNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -44,18 +48,6 @@ interface Props {
   navigation: OrderConfirmationNavigationProp;
   route: OrderConfirmationRouteProp;
 }
-
-const CONFIRM_DEADLINE_HOUR = 23;
-const CONFIRM_DEADLINE_MINUTE = 59;
-const DEADLINE_MESSAGE = "Sorry, you cannot confirm this order. Order confirmation is closed after 11:59 PM.";
-
-const isPastConfirmDeadline = (): boolean => {
-  if (TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW) return false;
-  const sl = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-  const slHour = sl.getUTCHours();
-  const slMin = sl.getUTCMinutes();
-  return slHour < 8 || (slHour === CONFIRM_DEADLINE_HOUR && slMin > CONFIRM_DEADLINE_MINUTE);
-};
 
 const formatLongDate = (raw: any): string => {
   if (!raw) return "N/A";
@@ -175,7 +167,6 @@ const CardBrand: React.FC<{ brand?: string }> = ({ brand }) => {
   );
 };
 
-// ─── SCHEDULE TILE ───────────────────────────────────────────────────────────
 const ScheduleTile: React.FC<{
   icon: "calendar" | "clock";
   label: string;
@@ -230,7 +221,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const paramProcessOrderId = route.params?.processOrderId;
   const paramSheduleDate = route.params?.sheduleDate;
   const paramIsRecurring = Boolean(route.params?.isRecurring);
-
   const [order, setOrder] = useState<any>(null);
   const [packagesTotal, setPackagesTotal] = useState(0);
   const [itemsTotal, setItemsTotal] = useState(0);
@@ -568,6 +558,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         ? num(order?.amount)
         : creditPaid + num(order?.moneyPaid)
       : creditPaid;
+  const refundAmount = isSubscriptionOrder
+    ? 0
+    : Math.round(Math.max(0, alreadyPaid - orderFullTotal) * 100) / 100;
 
   const extraDue =
     pay.paid && !isCashOrder
@@ -955,31 +948,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           paddingBottom: 20,
         }}
       >
-        {/* INTRO */}
-        <Text
-          style={{
-            fontSize: 11,
-            color: "#475569",
-            textAlign: "center",
-            lineHeight: 16,
-            marginBottom: 12,
-          }}
-        >
-          {invoiceNo && invoiceNo !== "N/A" ? (
-            <>
-              Here is the updated total for your order{" "}
-              <Text style={{ fontWeight: "700", color: "#111" }}>
-                [{invoiceNo}]
-              </Text>
-              {placed.date ? ` placed at ${placed.time} on ${placed.date}.` : "."}
-            </>
-          ) : (
-            <>
-              Here is the updated total for your scheduled delivery
-              {scheduleDate !== "N/A" ? ` on ${scheduleDate}.` : "."}
-            </>
-          )}
-        </Text>
+
 
         {/* NOTICE */}
         <View
@@ -1001,7 +970,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           <Text
             style={{ flex: 1, fontSize: 11, color: "#111", lineHeight: 16 }}
           >
-            Review & confirm your updated order details below by 11:59 PM today.
+            Review & confirm your updated order details below by 6:00 PM today.
             Please confirm to proceed with scheduling or cancel if no longer
             needed.
           </Text>
@@ -1136,7 +1105,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         </View>
 
         {/* PAYMENT NOTICE */}
-        {/* PAYMENT NOTICE */}
         {isSubscriptionOrder ? (
           <View
             style={{
@@ -1225,7 +1193,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         ) : isCardOrder ? (
           isUnpaidCardOrder ? (
             remaining > 0 ? (
-              // Card order not paid yet: customer must pay now
               <View
                 style={{
                   backgroundColor: "#EEF3FF",
@@ -1391,7 +1358,6 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         )}
 
         {/* PAYMENT SUMMARY */}
-        {/* PAYMENT SUMMARY (hidden for subscription orders) */}
         {!isSubscriptionOrder && (
           <View
             style={{
@@ -1460,6 +1426,31 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
               value={`Rs. ${formatAmount(orderFullTotal)}`}
               bold
             />
+          </View>
+        )}
+
+        {/* REFUND NOTICE: new total is lower than the amount already paid */}
+        {refundAmount > 0 && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: "#F1F1F5",
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 20,
+            }}
+          >
+            <Ionicons
+              name="information-circle"
+              size={18}
+              color="#111"
+              style={{ marginRight: 10 }}
+            />
+            <Text style={{ flex: 1, fontSize: 11, color: "#111", lineHeight: 16 }}>
+              Once you accept the order, Rs. {formatAmount(refundAmount)} will be
+              refunded to your Polygon Wallet.
+            </Text>
           </View>
         )}
 

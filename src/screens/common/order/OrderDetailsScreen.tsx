@@ -24,6 +24,7 @@ import LoadingPage from "@/component/common/LoadingPage";
 import orderService from "@/services/order/order.service";
 import complaintService from "@/services/complaint/complaint.service";
 import ComplaintReply from "@/component/complaint/ComplaintReply";
+import { getOrderStatusItems } from "@/utils/orderStatusUtils";
 
 type OrderDetailsNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -138,35 +139,6 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
       day: "numeric",
       year: "numeric",
     });
-  };
-
-  const formatStatusDate = (dateString?: string | Date | null) => {
-    if (!dateString) return "";
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return "";
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const getProcessingDateAndTimeString = (
-    deliveryDateString?: string | Date | null,
-  ) => {
-    if (!deliveryDateString) return "07:00 PM";
-    const date = new Date(deliveryDateString);
-    if (isNaN(date.getTime())) return "07:00 PM";
-    const procDate = new Date(date);
-    procDate.setDate(procDate.getDate() - 3);
-    const formattedDate = procDate.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-    return `${formattedDate}, 07:00 PM`;
   };
 
   const isPackageDispatched =
@@ -439,424 +411,6 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
     }, [invoiceNo]),
   );
 
-  const NORMAL_STAGES = [
-    "Ordered",
-    "Processing",
-    "Out For Delivery",
-    "Collected",
-    "On the way",
-    "Delivered",
-  ];
-
-
-  const isCancelledDuringReview = () =>
-    Number(order?.isPackage) === 1 && Number(order?.isFinalizeImdt) === 0;
-
-  const getStatusItems = () => {
-    const isPickup =
-      (
-        order?.delivaryMethod ||
-        order?.deliveryMethod ||
-        order?.deliveryType ||
-        ""
-      ).toUpperCase() === "PICKUP";
-    const status = order?.processStatus || "Pending";
-    const updateTime = formatStatusDate(order?.updatedAt || order?.createdAt);
-    const orderTime = formatStatusDate(order?.createdAt);
-    const processingTime = getProcessingDateAndTimeString(
-      order?.sheduleDate || order?.scheduleDate || order?.deliveryDate,
-    );
-    const packTimeFormatted = formatStatusDate(order?.packTime);
-    const outForDeliveryTime = packTimeFormatted || updateTime;
-    const returnTime = formatStatusDate(order?.returnTime || order?.updatedAt);
-    const returnReasonText =
-      order?.returnNote || order?.returnReason || "Customer didn't answer.";
-
-
-    if (isPickup) {
-      const PICKUP_STAGES = [
-        "Ordered",
-        "Processing",
-        "Ready to Pickup",
-        "Picked up",
-      ];
-
-      const isPickupActive = (stage: string) => {
-        let normalizedStatus = status;
-        if (status === "Pending") normalizedStatus = "Ordered";
-        if (status === "Confirmed") normalizedStatus = "Processing";
-        if (status === "Out For Delivery") normalizedStatus = "Ready to Pickup";
-        if (status === "Delivered") normalizedStatus = "Picked up";
-
-        const currentIdx = PICKUP_STAGES.indexOf(normalizedStatus);
-        const stageIdx = PICKUP_STAGES.indexOf(stage);
-
-        return stageIdx !== -1 && currentIdx >= stageIdx;
-      };
-
-      const readyToPickupTime = packTimeFormatted || updateTime;
-      const pickedUpTime = formatStatusDate(order?.deliveredTime) || updateTime;
-
-      if (status === "Return" || status === "Return Received") {
-        const pickupReturnReason =
-          order?.returnNote ||
-          order?.returnReason ||
-          "Customer did not picked up the order during the day.";
-
-        const schedDate = formatDate(order?.sheduleDate || order?.scheduleDate);
-        const schedTime = order?.sheduleTime || order?.scheduleTime;
-        const pickupReturnTime =
-          schedDate !== "N/A"
-            ? `${schedDate}${schedTime ? `, ${schedTime}` : ""}`
-            : returnTime || updateTime;
-
-        return [
-          {
-            title: "Ordered",
-            date: orderTime || "Just now",
-            icon: "cart-shopping",
-            active: true,
-          },
-          {
-            title: "Processing",
-            date: processingTime,
-            icon: "box-open",
-            active: true,
-          },
-          {
-            title: "Ready to Pickup",
-            date: readyToPickupTime,
-            icon: "bag-shopping",
-            active: true,
-          },
-          {
-            title: "Returned",
-            date: pickupReturnTime,
-            icon: "xmark",
-            active: true,
-            description: `Reason : ${pickupReturnReason}`,
-          },
-        ];
-      }
-
-      if (status === "Cancelled" || status?.toLowerCase() === "cancelled") {
-        const showProcessing = isCancelledDuringReview();
-        return [
-          {
-            title: "Ordered",
-            date: orderTime || "Just now",
-            icon: "cart-shopping",
-            active: true,
-          },
-          ...(showProcessing
-            ? [
-              {
-                title: "Processing",
-                date: processingTime,
-                icon: "box-open",
-                active: true,
-              },
-            ]
-            : []),
-          {
-            title: "Cancelled",
-            date: "",
-            icon: "xmark",
-            active: true,
-          },
-        ];
-      }
-
-      return [
-        {
-          title: "Ordered",
-          date: orderTime || "Just now",
-          icon: "cart-shopping",
-          active: true,
-        },
-        {
-          title: "Processing",
-          date: isPickupActive("Processing") ? processingTime : "",
-          icon: "box-open",
-          active: isPickupActive("Processing"),
-        },
-        {
-          title: "Ready to Pickup",
-          date: isPickupActive("Ready to Pickup") ? readyToPickupTime : "",
-          icon: "bag-shopping",
-          active: isPickupActive("Ready to Pickup"),
-        },
-        {
-          title: "Picked up",
-          date: isPickupActive("Picked up") ? pickedUpTime : "",
-          icon: "check",
-          active: isPickupActive("Picked up"),
-        },
-      ];
-    }
-
-
-
-    const holdHistory: Array<{
-      holdTime?: string | Date | null;
-      restartedTime?: string | Date | null;
-      holdReason?: string;
-    }> = order?.holdHistory || [];
-
-    if (status === "Hold" || holdHistory.length > 0) {
-      const outTime = formatStatusDate(
-        order?.packTime || order?.outDlvrDate || order?.driverCollectedTime,
-      );
-      const collectedTime = formatStatusDate(order?.driverCollectedTime);
-      const onTheWayTime = formatStatusDate(order?.driverStartTime);
-      const isHoldNow = status === "Hold";
-      const isCompletedOrDelivered =
-        status === "Delivered" || status === "Completed";
-      const isReturnOrReturned =
-        status === "Return" || status === "Return Received";
-
-      const holdItems: Array<{
-        title: string;
-        date: string;
-        icon: string;
-        active: boolean;
-        description?: string;
-      }> = [
-          {
-            title: "Ordered",
-            date: orderTime || "Just now",
-            icon: "cart-shopping",
-            active: true,
-          },
-          {
-            title: "Processing",
-            date: processingTime,
-            icon: "box-open",
-            active: true,
-          },
-          {
-            title: "Out For Delivery",
-            date: outTime || updateTime,
-            icon: "dolly",
-            active: true,
-          },
-          {
-            title: "Collected",
-            date: collectedTime || updateTime,
-            icon: "truck",
-            active: true,
-          },
-          {
-            title: "On the way",
-            date: onTheWayTime || updateTime,
-            icon: "truck-fast",
-            active: true,
-          },
-        ];
-
-      holdHistory.forEach((hld) => {
-        holdItems.push({
-          title: "Hold",
-          date: formatStatusDate(hld.holdTime || null) || updateTime,
-          icon: "pause",
-          active: true,
-          description: `Reason : ${hld.holdReason || "On Hold"}`,
-        });
-        if (hld.restartedTime) {
-          holdItems.push({
-            title: "On the way",
-            date: formatStatusDate(hld.restartedTime as any),
-            icon: "truck-fast",
-            active: true,
-          });
-        }
-      });
-
-      if (isHoldNow && holdHistory.length === 0) {
-        holdItems.push({
-          title: "Hold",
-          date: updateTime,
-          icon: "pause",
-          active: true,
-          description: "Reason : On Hold",
-        });
-      }
-
-      if (isCompletedOrDelivered) {
-        holdItems.push({
-          title: "Delivered",
-          date: formatStatusDate(order?.deliveredTime) || updateTime,
-          icon: "check",
-          active: true,
-        });
-      } else if (
-        !isHoldNow &&
-        (status === "On the way" || order?.drvStatus === "On the way")
-      ) {
-        const lastItem = holdItems[holdItems.length - 1];
-        if (!lastItem || lastItem.title !== "On the way") {
-          holdItems.push({
-            title: "On the way",
-            date: updateTime,
-            icon: "truck-fast",
-            active: true,
-          });
-        }
-        holdItems.push({
-          title: "Delivered",
-          date: "",
-          icon: "check",
-          active: false,
-        });
-      } else if (isReturnOrReturned) {
-        const returnTimeFormatted = formatStatusDate(
-          order?.returnTime || order?.updatedAt,
-        );
-        const returnReason =
-          order?.returnNote || order?.returnReason || "Customer didn't answer.";
-        holdItems.push({
-          title: "Returned",
-          date: returnTimeFormatted || updateTime,
-          icon: "xmark",
-          active: true,
-          description: `Reason : ${returnReason}`,
-        });
-      }
-
-      return holdItems;
-    }
-
-    if (status === "Return" || status === "Return Received") {
-      const collectedTime =
-        formatStatusDate(order?.driverCollectedTime) || updateTime;
-      const onTheWayTime =
-        formatStatusDate(order?.driverStartTime) || updateTime;
-      return [
-        {
-          title: "Ordered",
-          date: orderTime || "Just now",
-          icon: "cart-shopping",
-          active: true,
-        },
-        {
-          title: "Processing",
-          date: processingTime,
-          icon: "box-open",
-          active: true,
-        },
-        {
-          title: "Out For Delivery",
-          date: outForDeliveryTime,
-          icon: "dolly",
-          active: true,
-        },
-        {
-          title: "Collected",
-          date: collectedTime,
-          icon: "truck",
-          active: true,
-        },
-        {
-          title: "On the way",
-          date: onTheWayTime,
-          icon: "truck-fast",
-          active: true,
-        },
-        {
-          title: "Returned",
-          date: returnTime || updateTime,
-          icon: "xmark",
-          active: true,
-          description: `Reason : ${returnReasonText}`,
-        },
-      ];
-    }
-
-    if (status === "Cancelled" || status?.toLowerCase() === "cancelled") {
-      const showProcessing = isCancelledDuringReview();
-      return [
-        {
-          title: "Ordered",
-          date: orderTime || "Just now",
-          icon: "cart-shopping",
-          active: true,
-        },
-        ...(showProcessing
-          ? [
-            {
-              title: "Processing",
-              date: processingTime,
-              icon: "box-open",
-              active: true,
-            },
-          ]
-          : []),
-        {
-          title: "Cancelled",
-          date: "",
-          icon: "xmark",
-          active: true,
-        },
-      ];
-    }
-
-    const isActive = (stage: string) => {
-      let normalizedStatus = status;
-      if (status === "Pending") normalizedStatus = "Ordered";
-      if (status === "Confirmed") normalizedStatus = "Processing";
-
-      const currentIdx = NORMAL_STAGES.indexOf(normalizedStatus);
-      const stageIdx = NORMAL_STAGES.indexOf(stage);
-
-      return stageIdx !== -1 && currentIdx >= stageIdx;
-    };
-
-    return [
-      {
-        title: "Ordered",
-        date: orderTime || "Just now",
-        icon: "cart-shopping",
-        active: true,
-      },
-      {
-        title: "Processing",
-        date: isActive("Processing") ? processingTime : "",
-        icon: "box-open",
-        active: isActive("Processing"),
-      },
-      {
-        title: "Out For Delivery",
-        date: isActive("Out For Delivery") ? outForDeliveryTime : "",
-        icon: "dolly",
-        active: isActive("Out For Delivery"),
-      },
-      {
-        title: "Collected",
-        date: isActive("Collected")
-          ? formatStatusDate(order?.driverCollectedTime) || updateTime
-          : "",
-        icon: "truck",
-        active: isActive("Collected"),
-      },
-      {
-        title: "On the way",
-        date: isActive("On the way")
-          ? formatStatusDate(order?.driverStartTime) || updateTime
-          : "",
-        icon: "truck-fast",
-        active: isActive("On the way"),
-      },
-      {
-        title: "Delivered",
-        date: isActive("Delivered")
-          ? formatStatusDate(order?.deliveredTime) || updateTime
-          : "",
-        icon: "check",
-        active: isActive("Delivered"),
-      },
-    ];
-  };
-
   if (loading || complaintLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
@@ -874,6 +428,13 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
       </View>
     );
   }
+
+  const statusItems = getOrderStatusItems(
+    order,
+    formatDate(order?.sheduleDate || order?.scheduleDate),
+    order?.sheduleTime || order?.scheduleTime || "",
+    Number(order?.isPackage) === 1 && Number(order?.isFinalizeImdt) === 0,
+  );
 
   return (
     <View
@@ -1157,28 +718,24 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
             Order Status
           </Text>
 
-          {getStatusItems().map((status, index) => {
-            const desc = (status as any).description;
+          {statusItems.map((status, index) => {
+            const desc = status.description;
             const isReason =
               typeof desc === "string" && /^Reason\s*:/i.test(desc);
-            const rawBody = isReason
-              ? desc.replace(/^Reason\s*:\s*/i, "")
-              : desc;
             const cleanReasonBody = isReason
-              ? rawBody.replace(/^[“"'\s]+|[”"'\s]+$/g, "")
+              ? desc!
+                .replace(/^Reason\s*:\s*/i, "")
+                .replace(/^[“"'\s]+|[”"'\s]+$/g, "")
               : desc;
+            const isLast = index === statusItems.length - 1;
 
             return (
               <View
                 key={`${status.title}-${index}`}
                 style={{
                   flexDirection: "row",
-                  minHeight: (status as any).description
-                    ? 46
-                    : index === getStatusItems().length - 1
-                      ? 21
-                      : 27,
-                  marginBottom: index === getStatusItems().length - 1 ? 14 : 6,
+                  minHeight: desc ? 46 : isLast ? 21 : 27,
+                  marginBottom: isLast ? 14 : 6,
                 }}
               >
                 {/* Timeline */}
@@ -1207,7 +764,7 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
                     />
                   </View>
 
-                  {index !== getStatusItems().length - 1 && (
+                  {!isLast && (
                     <View
                       style={{
                         position: "absolute",

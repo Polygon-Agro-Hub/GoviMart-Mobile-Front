@@ -41,6 +41,13 @@ interface ComplaintDetail {
   images?: { id: number; image: string }[];
 }
 
+/*
+ * NOTE: NativeWind on mobile uses 1rem = 14px (not 16px).
+ * Values below are the exact numbers NativeWind produced from the
+ * original className tags (arbitrary px values like [13px] stay as-is),
+ * so the UI size stays identical.
+ */
+
 const formatDateTime = (dateString?: string | null) => {
   if (!dateString) return "";
   const date = new Date(dateString);
@@ -134,7 +141,7 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-white">
+      <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
         <CustomHeader
           title="View Complaint"
           titleColor="black"
@@ -142,7 +149,9 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
           navigation={navigation}
           onBackPress={handleBack}
         />
-        <View className="flex-1 justify-center items-center">
+        <View
+          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
           <LoadingPage message="Loading..." fullScreen={false} />
         </View>
       </View>
@@ -151,7 +160,7 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
 
   if (!complaint) {
     return (
-      <View className="flex-1 bg-white">
+      <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
         <CustomHeader
           title="View Complaint"
           titleColor="black"
@@ -159,8 +168,17 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
           navigation={navigation}
           onBackPress={handleBack}
         />
-        <View className="flex-1 justify-center items-center px-8">
-          <Text className="text-sm text-[#555555]">Complaint not found.</Text>
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            alignItems: "center",
+            paddingHorizontal: 28,
+          }}
+        >
+          <Text style={{ fontSize: 12.25, lineHeight: 17.5, color: "#555555" }}>
+            Complaint not found.
+          </Text>
         </View>
       </View>
     );
@@ -170,7 +188,7 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
   const hasPhotos = (complaint.images?.length ?? 0) > 0;
 
   return (
-    <View className="flex-1 bg-white">
+    <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
       {/* HEADER */}
       <CustomHeader
         title="View Complaint"
@@ -190,31 +208,70 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
       >
         {/* COMPLAINT DETAILS CARD */}
 
-        <View className="border border-[#DCE2E8] rounded-2xl px-3 pt-[7px] pb-3.5 bg-white mb-3.5">
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: "#DCE2E8",
+            borderRadius: 14,
+            paddingHorizontal: 10.5,
+            paddingTop: 7,
+            paddingBottom: 12.25,
+            backgroundColor: "#ffffff",
+            marginBottom: 12.25,
+          }}
+        >
           {/* Complaint ID */}
 
-          <View className="px-1.5 py-[7px] border-b border-[#EEF0F2]">
-            <Text className="text-[13px] text-[#676771] mb-[4px]">
+          <View
+            style={{
+              paddingHorizontal: 5.25,
+              paddingVertical: 7,
+              borderBottomWidth: 1,
+              borderBottomColor: "#EEF0F2",
+            }}
+          >
+            <Text style={{ fontSize: 13, color: "#676771", marginBottom: 4 }}>
               Complaint ID
             </Text>
 
-            <Text className="text-[15.5px] text-black font-bold mb-1">
+            <Text
+              style={{
+                fontSize: 15.5,
+                color: "#000000",
+                fontWeight: "700",
+                marginBottom: 3.5,
+              }}
+            >
               {complaint.refId}
             </Text>
 
-            <Text className="text-[13px] text-[#5A5859]">
+            <Text style={{ fontSize: 13, color: "#5A5859" }}>
               Sent : At {formatDateTime(complaint.createdAt)}
             </Text>
           </View>
 
           {/* Category */}
 
-          <View className="px-1.5 py-[7px] border-b border-[#EEF0F2]">
-            <Text className="text-[13px] text-[#676771] mb-[4px]">
+          <View
+            style={{
+              paddingHorizontal: 5.25,
+              paddingVertical: 7,
+              borderBottomWidth: 1,
+              borderBottomColor: "#EEF0F2",
+            }}
+          >
+            <Text style={{ fontSize: 13, color: "#676771", marginBottom: 4 }}>
               Category
             </Text>
 
-            <Text className="text-[15.5px] text-black font-bold mb-1">
+            <Text
+              style={{
+                fontSize: 15.5,
+                color: "#000000",
+                fontWeight: "700",
+                marginBottom: 3.5,
+              }}
+            >
               {complaint.categoryEnglish || "Complaint"}
             </Text>
           </View>
@@ -222,14 +279,26 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
           {/* Description */}
 
           <View
-            className={`px-1.5 py-[7px] ${hasPhotos ? "border-b border-[#EEF0F2]" : ""
-              }`}
+            style={{
+              paddingHorizontal: 5.25,
+              paddingVertical: 7,
+              ...(hasPhotos
+                ? { borderBottomWidth: 1, borderBottomColor: "#EEF0F2" }
+                : {}),
+            }}
           >
-            <Text className="text-[13px] text-[#676771] mb-[4px]">
+            <Text style={{ fontSize: 13, color: "#676771", marginBottom: 4 }}>
               Description
             </Text>
 
-            <Text className="text-[14.5px] leading-[22px] text-black font-medium">
+            <Text
+              style={{
+                fontSize: 14.5,
+                lineHeight: 22,
+                color: "#000000",
+                fontWeight: "500",
+              }}
+            >
               {formatComplaintText(complaint.complain)}
             </Text>
           </View>
@@ -237,8 +306,16 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
           {/* Photos (hidden when there are none) */}
 
           {hasPhotos && (
-            <View className="px-1.5 py-[7px] pb-0">
-              <Text className="text-[13px] text-[#676771] mb-[5px]">
+            <View
+              style={{
+                paddingHorizontal: 5.25,
+                paddingTop: 7,
+                paddingBottom: 0,
+              }}
+            >
+              <Text
+                style={{ fontSize: 13, color: "#676771", marginBottom: 5 }}
+              >
                 Photos ({complaint.images?.length})
               </Text>
 
@@ -253,11 +330,17 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
                   <TouchableOpacity
                     key={`${photo.id}-${index}`}
                     activeOpacity={0.9}
-                    className="w-20 h-20 rounded-[10px] overflow-hidden mr-3"
+                    style={{
+                      width: 70,
+                      height: 70,
+                      borderRadius: 10,
+                      overflow: "hidden",
+                      marginRight: 10.5,
+                    }}
                   >
                     <Image
                       source={{ uri: photo.image }}
-                      className="w-full h-full"
+                      style={{ width: "100%", height: "100%" }}
                       resizeMode="cover"
                     />
                   </TouchableOpacity>
@@ -267,7 +350,17 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
           )}
         </View>
 
-        <View className="border border-[#DCE2E8] rounded-2xl px-2.5 py-3.5 bg-white relative">
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: "#DCE2E8",
+            borderRadius: 14,
+            paddingHorizontal: 8.75,
+            paddingVertical: 12.25,
+            backgroundColor: "#ffffff",
+            position: "relative",
+          }}
+        >
           {/* Connecting line */}
 
           <View
@@ -285,8 +378,25 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
 
           {/* COMPLAINT SUBMITTED */}
 
-          <View className="flex-row items-center min-h-[64px] mb-5">
-            <View className="w-[35px] h-[35px] rounded-full justify-center items-center z-10 bg-black">
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              minHeight: 64,
+              marginBottom: 17.5,
+            }}
+          >
+            <View
+              style={{
+                width: 35,
+                height: 35,
+                borderRadius: 9999,
+                justifyContent: "center",
+                alignItems: "center",
+                zIndex: 10,
+                backgroundColor: "#000000",
+              }}
+            >
               <FontAwesome6
                 name="paper-plane"
                 solid
@@ -295,16 +405,25 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
               />
             </View>
 
-            <View className="flex-1 ml-2.5 pt-px">
-              <Text className="text-[15px] text-black font-bold mb-[3px]">
+            <View style={{ flex: 1, marginLeft: 8.75, paddingTop: 1 }}>
+              <Text
+                style={{
+                  fontSize: 15,
+                  color: "#000000",
+                  fontWeight: "700",
+                  marginBottom: 3,
+                }}
+              >
                 Complaint Submitted
               </Text>
 
-              <Text className="text-[13px] text-[#5A5859] leading-[17px]">
+              <Text style={{ fontSize: 13, color: "#5A5859", lineHeight: 17 }}>
                 Your complaint has been submitted.
               </Text>
 
-              <Text className="text-[12.5px] text-[#5A5859] mt-1">
+              <Text
+                style={{ fontSize: 12.5, color: "#5A5859", marginTop: 3.5 }}
+              >
                 At {formatDateTime(complaint.createdAt)}
               </Text>
             </View>
@@ -312,17 +431,41 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
 
           {/* UNDER REVIEW */}
 
-          <View className="flex-row items-center min-h-[64px] mb-5">
-            <View className="w-[35px] h-[35px] rounded-full justify-center items-center z-10 bg-black">
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              minHeight: 64,
+              marginBottom: 17.5,
+            }}
+          >
+            <View
+              style={{
+                width: 35,
+                height: 35,
+                borderRadius: 9999,
+                justifyContent: "center",
+                alignItems: "center",
+                zIndex: 10,
+                backgroundColor: "#000000",
+              }}
+            >
               <Ionicons name="hourglass" size={19} color="#FFFFFF" />
             </View>
 
-            <View className="flex-1 ml-2.5 pt-px">
-              <Text className="text-[15px] text-black font-bold mb-[3px]">
+            <View style={{ flex: 1, marginLeft: 8.75, paddingTop: 1 }}>
+              <Text
+                style={{
+                  fontSize: 15,
+                  color: "#000000",
+                  fontWeight: "700",
+                  marginBottom: 3,
+                }}
+              >
                 Under Review
               </Text>
 
-              <Text className="text-[13px] text-[#5A5859] leading-[17px]">
+              <Text style={{ fontSize: 13, color: "#5A5859", lineHeight: 17 }}>
                 We are reviewing your complaint.
               </Text>
             </View>
@@ -330,10 +473,24 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
 
           {/* PENDING RESOLUTION */}
 
-          <View className="flex-row items-center min-h-[64px] mb-0">
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              minHeight: 64,
+              marginBottom: 0,
+            }}
+          >
             <View
-              className={`w-[35px] h-[35px] rounded-full justify-center items-center z-10 ${isClosed ? "bg-black" : "bg-[#F0F1F4]"
-                }`}
+              style={{
+                width: 35,
+                height: 35,
+                borderRadius: 9999,
+                justifyContent: "center",
+                alignItems: "center",
+                zIndex: 10,
+                backgroundColor: isClosed ? "#000000" : "#F0F1F4",
+              }}
             >
               <Ionicons
                 name="chatbubble-ellipses"
@@ -342,12 +499,19 @@ const ViewComplaint: React.FC<ViewComplaintProps> = ({ navigation, route }) => {
               />
             </View>
 
-            <View className="flex-1 ml-2.5 pt-px">
-              <Text className="text-[15px] text-black font-bold mb-[3px]">
+            <View style={{ flex: 1, marginLeft: 8.75, paddingTop: 1 }}>
+              <Text
+                style={{
+                  fontSize: 15,
+                  color: "#000000",
+                  fontWeight: "700",
+                  marginBottom: 3,
+                }}
+              >
                 {isClosed ? "Complaint Closed." : "Pending Resolution"}
               </Text>
 
-              <Text className="text-[13px] text-[#5A5859] leading-[17px]">
+              <Text style={{ fontSize: 13, color: "#5A5859", lineHeight: 17 }}>
                 {isClosed
                   ? "Please view the reply from our team for more details."
                   : "Our team will get back to you soon."}

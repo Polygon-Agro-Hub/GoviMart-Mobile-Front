@@ -27,6 +27,7 @@ import DeliveryLocation from "@/screens/common/locations/DeliveryLocationScreen"
 import CameraAccess from "@/screens/common/permission/CameraAccess";
 import LocationAccess from "@/screens/common/permission/LocationAccess";
 import NotificationAccess from "@/screens/common/permission/NotificationAccess";
+import AllocatedSubscriptionOrderScreen from "@/screens/common/account/AllocatedSubscriptionOrderScreen";
 
 // ============================================================================
 // --- Shared Customer Screens (Retail & Wholesale) ---
@@ -64,6 +65,7 @@ import ComplaintHistory from "@/screens/common/complaints/ComplaintHistoryScreen
 import ViewComplaint from "@/screens/common/complaints/ViewComplaintScreen";
 import Notifications from "@/screens/common/notification/NotificationScreen";
 import Developer from "@/screens/common/developer/DeveloperScreen";
+import RechargeMyWalletScreen from "@/screens/common/payment/RechargeMyWalletScreen";
 
 // ============================================================================
 // --- Retail-Only Screens (Package Review & Customization) ---
@@ -234,7 +236,9 @@ export const CUSTOMER_STACK_SCREENS: StackRouteConfig[] = [
   { name: "ViewComplaint", component: ViewComplaint, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
   { name: "Notification", component: Notifications, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
   { name: "Developer", component: Developer, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
-  {name: "RecurringOrderDetails", component: RecurringOrderDetails, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] }
+  {name: "RecurringOrderDetails", component: RecurringOrderDetails, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
+  {name: "RechargeMyWalletScreen", component: RechargeMyWalletScreen, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
+  {name: "AllocatedSubscriptionOrderScreen", component: AllocatedSubscriptionOrderScreen, allowedRoles: [ROLES.RETAIL, ROLES.WHOLESALE] },
 ];
 
 // ============================================================================

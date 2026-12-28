@@ -43,6 +43,13 @@ interface Complaint {
   userId: number;
 }
 
+/*
+ * NOTE: NativeWind on mobile uses 1rem = 14px (not 16px).
+ * Values below are the exact numbers NativeWind produced from the
+ * original className tags (arbitrary px values like [25px] stay as-is),
+ * so the UI size stays identical.
+ */
+
 const ComplaintHistory: React.FC<ComplaintHistoryProps> = ({ navigation }) => {
   const user = useSelector((state: RootState) => state.auth.userProfile);
 
@@ -138,7 +145,7 @@ const ComplaintHistory: React.FC<ComplaintHistoryProps> = ({ navigation }) => {
   );
 
   return (
-    <View className="flex-1 bg-white">
+    <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
       <CustomHeader
         title="Complaint History"
         titleColor="black"
@@ -148,7 +155,9 @@ const ComplaintHistory: React.FC<ComplaintHistoryProps> = ({ navigation }) => {
       />
 
       {loading ? (
-        <View className="flex-1 justify-center items-center">
+        <View
+          style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
+        >
           <LoadingPage message="Loading Complaints..." fullScreen={false} />
         </View>
       ) : complaints.length === 0 ? (
@@ -200,37 +209,95 @@ const ComplaintHistory: React.FC<ComplaintHistoryProps> = ({ navigation }) => {
           {complaints.map((complaint) => (
             <View
               key={complaint.id}
-              className="w-full min-h-[132px] border border-[#DCE2E8] rounded-[19px] p-4 mb-4 bg-white"
+              style={{
+                width: "100%",
+                minHeight: 132,
+                borderWidth: 1,
+                borderColor: "#DCE2E8",
+                borderRadius: 19,
+                padding: 14,
+                marginBottom: 14,
+                backgroundColor: "#ffffff",
+              }}
             >
               {/* Complaint ID */}
-              <Text className="text-[14px] font-semibold text-[#111111] mb-[6px]">
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: "600",
+                  color: "#111111",
+                  marginBottom: 6,
+                }}
+              >
                 #{complaint.refId}
               </Text>
 
               {/* Category */}
-              <Text className="text-[15.5px] font-bold text-[#111111] mb-2.5">
+              <Text
+                style={{
+                  fontSize: 15.5,
+                  fontWeight: "700",
+                  color: "#111111",
+                  marginBottom: 8.75,
+                }}
+              >
                 {complaint.categoryEnglish}
               </Text>
 
               {/* Sent Date */}
-              <Text className="text-[13px] text-[#666666] mb-2.5">
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: "#666666",
+                  marginBottom: 8.75,
+                }}
+              >
                 Sent : At {formatDateTime(complaint.createdAt)}
               </Text>
 
               {/* Bottom Actions */}
-              <View className="flex-row items-center gap-[7px]">
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 7,
+                }}
+              >
                 {/* Status */}
                 {!(complaint.status === "Closed") ? (
-                  <View className="h-[25px] px-2 rounded-[5px] bg-[#F4F4F4] flex-row items-center gap-1">
+                  <View
+                    style={{
+                      height: 25,
+                      paddingHorizontal: 7,
+                      borderRadius: 5,
+                      backgroundColor: "#F4F4F4",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 3.5,
+                    }}
+                  >
                     <Ionicons name="hourglass" size={12} color="#111" />
-                    <Text className="text-[12px] text-[#333333]">
+                    <Text style={{ fontSize: 12, color: "#333333" }}>
                       Waiting..
                     </Text>
                   </View>
                 ) : (
-                  <View className="h-[25px] px-2 rounded-[5px] bg-[#E3FFEA] flex-row items-center gap-1 mr-1.5">
+                  <View
+                    style={{
+                      height: 25,
+                      paddingHorizontal: 7,
+                      borderRadius: 5,
+                      backgroundColor: "#E3FFEA",
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 3.5,
+                      marginRight: 5.25,
+                    }}
+                  >
                     <Ionicons name="checkmark-circle" size={13} color="#000" />
-                    <Text className="text-[12px] text-[#111111]">Closed</Text>
+                    <Text style={{ fontSize: 12, color: "#111111" }}>
+                      Closed
+                    </Text>
                   </View>
                 )}
 
@@ -238,10 +305,27 @@ const ComplaintHistory: React.FC<ComplaintHistoryProps> = ({ navigation }) => {
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => handleView(complaint.id)}
-                  className="h-[25px] px-[9px] rounded-[5px] bg-black justify-center items-center shadow-md"
-                  style={{ elevation: 3 }}
+                  style={{
+                    height: 25,
+                    paddingHorizontal: 9,
+                    borderRadius: 5,
+                    backgroundColor: "#000000",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: 0.1,
+                    shadowRadius: 6,
+                    elevation: 3,
+                  }}
                 >
-                  <Text className="text-[12px] text-white font-semibold">
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: "#ffffff",
+                      fontWeight: "600",
+                    }}
+                  >
                     View Complaint
                   </Text>
                 </TouchableOpacity>
@@ -251,14 +335,27 @@ const ComplaintHistory: React.FC<ComplaintHistoryProps> = ({ navigation }) => {
                   activeOpacity={complaint.reply ? 0.8 : 1}
                   disabled={!complaint.reply}
                   onPress={() => handleReply(complaint)}
-                  className={`h-[25px] px-[9px] rounded-[5px] justify-center items-center shadow-md ${
-                    complaint.reply ? "bg-black" : "bg-[#9EADB5]"
-                  }`}
                   style={{
+                    height: 25,
+                    paddingHorizontal: 9,
+                    borderRadius: 5,
+                    backgroundColor: complaint.reply ? "#000000" : "#9EADB5",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 4 },
+                    shadowOpacity: 0.1,
+                    shadowRadius: 6,
                     elevation: complaint.reply ? 3 : 0,
                   }}
                 >
-                  <Text className="text-[12px] text-white font-semibold">
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: "#ffffff",
+                      fontWeight: "600",
+                    }}
+                  >
                     View Reply
                   </Text>
                 </TouchableOpacity>

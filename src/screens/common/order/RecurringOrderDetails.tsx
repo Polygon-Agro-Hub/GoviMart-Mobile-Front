@@ -53,8 +53,6 @@ const WEEK_ORDER = [
     "Sunday",
 ];
 
-/* ------------------------------- helpers ---------------------------------- */
-
 const formatOrderDate = (dateString?: string) => {
     if (!dateString || dateString === "N/A") return "N/A";
     const date = new Date(dateString);

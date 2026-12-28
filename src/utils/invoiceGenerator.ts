@@ -846,8 +846,8 @@ export const buildInvoiceHtml = (
           : ""
       }
 
-      ${
-        !isPickup && !isSubscriptionOrder && deliveryFeeNum > 0
+           ${
+        !isPickup && (isSubscriptionOrder || deliveryFeeNum > 0)
           ? `
       <tr>
         <td>Delivery Charges</td>

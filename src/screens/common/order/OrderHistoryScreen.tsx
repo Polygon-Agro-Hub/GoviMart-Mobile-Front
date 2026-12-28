@@ -19,6 +19,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import LoadingPage from "@/component/common/LoadingPage";
 import GlobalSearchModal from "@/component/common/GlobalSearchModal";
 import orderService from "@/services/order/order.service";
+import { filterOptions } from "@/constants/order-filter";
 
 type OrderHistoryNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -39,15 +40,14 @@ interface Order {
   total: number;
   rawOrderDate?: string;
   rawScheduleDate?: string;
-  // from orders + ordersubcriptions (see getRetailOrderHistoryDao)
   ordType?: string;
   validityPeriod?: number | null;
   scheduleType: string;
   subscriptionType: "One Time" | "Recurring" | "Package";
-  groupKey: string; // parentOrderId
+  groupKey: string; 
   deliveryType: string;
-  groupStatus: string; // ordersubcriptions.grpStatus
-  plan: string; // "4 Weeks" | "12 Months"
+  groupStatus: string; 
+  plan: string; 
   ordersUntil?: string;
   selectedDays: string[];
   packageName: string;
@@ -56,23 +56,17 @@ interface Order {
 
 interface RecurringOrder {
   id: string;
-  title: string; // e.g. "Once a Week Recurring Order" / "Package Subscription"
-  status: string; // "Active" | "Finished" | ...
-  subtitle: string; // e.g. "Recurring for : 4 Weeks"
-  days: string; // e.g. "Wednesday & Thursday"
-  fulfilment: string; // "Delivery" | "Pickup"
+  title: string; 
+  status: string; 
+  subtitle: string; 
+  days: string; 
+  fulfilment: string; 
   recentInvoiceNumber: string;
   recentStatus: string;
 }
 
 type OrderType = "one-time" | "recurring";
 
-const filterOptions = [
-  { label: "Ordered Date", value: "Ordered Date" },
-  { label: "Scheduled Date", value: "Scheduled Date" },
-];
-
-// API sends subscriptionType: "One Time" | "Recurring" | "Package"
 const isOneTime = (o: Order) => {
   if (o.subscriptionType && o.subscriptionType !== "One Time") return false;
   const ot = String(o.ordType || "").trim().toLowerCase();

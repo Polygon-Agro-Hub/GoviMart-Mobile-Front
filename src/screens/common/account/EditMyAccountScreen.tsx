@@ -1034,7 +1034,7 @@ const MyAccount: React.FC<MyAccountProps> = ({ navigation }) => {
   };
 
   return (
-    <View className="flex-1 bg-white">
+    <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
       {/* HEADER */}
 
       <CustomHeader

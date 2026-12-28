@@ -48,7 +48,7 @@ export const isWithinConfirmWindow = (): boolean => {
   if (TEMP_ALLOW_FULL_DAY_CONFIRM_WINDOW) return true;
   const now = new Date();
   const currentHour = now.getHours();
-  return currentHour >= 8 && currentHour <= 23;
+  return currentHour >= 8 && currentHour < 18;
 };
 
 const ReadyToConfirmBanner: React.FC<ReadyToConfirmBannerProps> = ({

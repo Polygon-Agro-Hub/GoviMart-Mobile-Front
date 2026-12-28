@@ -26,6 +26,8 @@ interface CouponModalProps {
     discount: number;
     isFreeDelivery: boolean;
   }) => void;
+  appliedCouponCodes?: string[];
+  hasSellingVoucher?: boolean;
   deliveryMethod?: "home" | "pickup" | string;
   cartTotal?: number;
   packageTotal?: number;
@@ -49,8 +51,13 @@ const isPromoCategory = (category?: string | null) => {
   return c === "promos" || c === "promo";
 };
 
-const isVoucherCategory = (category?: string | null) =>
-  String(category || "").trim().toLowerCase() === "vouchers";
+const isSellingCategory = (category?: string | null) =>
+  String(category || "").trim().toLowerCase() === "selling";
+
+const isVoucherCategory = (category?: string | null) => {
+  const c = String(category || "").trim().toLowerCase();
+  return c === "vouchers" || c === "giveaway" || c === "selling";
+};
 
 const isFixedAmountType = (type?: string | null) =>
   String(type || "").trim().toLowerCase() === "fixed amount";
@@ -120,6 +127,8 @@ const CouponModal: React.FC<CouponModalProps> = ({
   visible,
   onClose,
   onApplyCoupon,
+  appliedCouponCodes = [],
+  hasSellingVoucher = false,
   deliveryMethod = "home",
   cartTotal = 0,
   packageTotal = 0,
@@ -158,10 +167,16 @@ const CouponModal: React.FC<CouponModalProps> = ({
 
   const isVoucherExhausted = (item?: CouponItem | null) => {
     if (!item) return false;
-    if (!isVoucherCategory(item.category)) return false;
+    const catLower = String(item.category || "").trim().toLowerCase();
     const allowCount = Number(item.allowCount) || 0;
     const usedCount = Number(item.usedCount) || 0;
-    return allowCount > 0 && usedCount >= allowCount;
+    if (catLower === "vouchers" || catLower === "giveaway") {
+      return allowCount > 0 && usedCount >= allowCount;
+    }
+    if (catLower === "selling") {
+      return allowCount > 0 && usedCount >= allowCount;
+    }
+    return false;
   };
 
   const fetchCoupons = async () => {
@@ -199,10 +214,15 @@ const CouponModal: React.FC<CouponModalProps> = ({
       if (now > end) return false;
     }
 
-    if (isVoucherCategory(item.category)) {
+    const catLower = String(item.category || "").trim().toLowerCase();
+    if (catLower === "vouchers" || catLower === "giveaway") {
       const allowCount = Number(item.allowCount) || 0;
       const usedCount = Number(item.usedCount) || 0;
       if (allowCount <= 0 || usedCount >= allowCount) return false;
+    } else if (catLower === "selling") {
+      const allowCount = Number(item.allowCount) || 0;
+      const usedCount = Number(item.usedCount) || 0;
+      if (allowCount > 0 && usedCount >= allowCount) return false;
     }
 
     return true;
@@ -211,11 +231,19 @@ const CouponModal: React.FC<CouponModalProps> = ({
   const isPickup = deliveryMethod?.toLowerCase() === "pickup";
   const hasAnyPackage = Boolean(hasPackages || Number(packageTotal) > 0);
 
+  const appliedCodesSet = React.useMemo(
+    () => new Set(appliedCouponCodes.map((c) => String(c || "").trim().toUpperCase())),
+    [appliedCouponCodes],
+  );
+
   const displayedCoupons = React.useMemo(() => {
     return coupons
       .filter((item) => {
         if (!isPromoCategory(item.category)) return false;
         if (!isValidCoupon(item)) return false;
+        if (appliedCodesSet.has(String(item.code || "").trim().toUpperCase())) {
+          return false;
+        }
         if (isPickup && isFreeDeliveryType(item.type)) {
           return false;
         }
@@ -246,7 +274,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
           numeric: true,
         }),
       );
-  }, [coupons, deliveryMethod, hasAnyPackage, cartTotal, packageTotal]);
+  }, [coupons, appliedCodesSet, deliveryMethod, hasAnyPackage, cartTotal, packageTotal]);
 
   const getCouponDescription = (item: CouponItem) => {
     const isFreeDel = isFreeDeliveryType(item.type);
@@ -284,9 +312,28 @@ const CouponModal: React.FC<CouponModalProps> = ({
       return;
     }
 
+    if (appliedCodesSet.has(trimmed)) {
+      setErrorMessage("This coupon or voucher is already applied.");
+      return;
+    }
+
+    if (appliedCodesSet.size > 0 && !hasSellingVoucher) {
+      setErrorMessage(
+        "Additional vouchers or coupons can only be added after applying a Selling voucher first.",
+      );
+      return;
+    }
+
     const localMatch = coupons.find(
       (c) => String(c.code || "").toUpperCase() === trimmed,
     );
+
+    if (hasSellingVoucher && localMatch && isSellingCategory(localMatch.category)) {
+      setErrorMessage(
+        "Only one Selling voucher can be applied per order. You can add free vouchers or promo coupons.",
+      );
+      return;
+    }
 
     if (isPickup && localMatch && isFreeDeliveryType(localMatch.type)) {
       setErrorMessage(
@@ -357,6 +404,12 @@ const CouponModal: React.FC<CouponModalProps> = ({
             String(res.data.code || trimmed).toUpperCase(),
         );
         const resolvedCategory = res.data.category || matchByCode?.category;
+        if (hasSellingVoucher && isSellingCategory(resolvedCategory)) {
+          setErrorMessage(
+            "Only one Selling voucher can be applied per order. You can add free vouchers or promo coupons.",
+          );
+          return;
+        }
         const resolvedApplicatedTo =
           res.data.applicatedTo ?? matchByCode?.applicatedTo ?? null;
 
@@ -935,26 +988,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
               </ScrollView>
 
               {/* Bottom Footnote Badge */}
-              <View
-                style={{
-                  backgroundColor: "#F3F4F6",
-                  borderRadius: 12,
-                  paddingVertical: 6,
-                  paddingHorizontal: 12,
-                  alignSelf: "center",
-                  marginTop: 10,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: "#4B5563",
-                    fontWeight: "500",
-                  }}
-                >
-                  Only one coupon can be applied for a order.
-                </Text>
-              </View>
+              
             </>
           )}
         </View>
