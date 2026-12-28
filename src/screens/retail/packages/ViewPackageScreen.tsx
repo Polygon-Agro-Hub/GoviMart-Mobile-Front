@@ -348,7 +348,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     const weeks = selectedPlan.weeks || 52;
     const subscriptionTotal = selectedPlan.price * weeks;
 
-    navigation.navigate("CheckoutScreen", {
+    navigation.navigate("SubuscriptionCart", {
       orderContext: {
         packageTotal: subscriptionTotal,
         productTotal: 0,
