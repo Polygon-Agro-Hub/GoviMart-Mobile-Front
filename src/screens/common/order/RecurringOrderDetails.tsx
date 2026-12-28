@@ -43,6 +43,16 @@ interface Order {
     rawScheduleDate?: string;
 }
 
+interface SubscribedPackItem {
+    packageId: number | null;
+    packageName: string;
+    useOfPack: "Main" | "Add-on";
+    isAddon: boolean;
+    qty: number;
+    price: number;
+    totalPrice: number;
+}
+
 const WEEK_ORDER = [
     "Monday",
     "Tuesday",
@@ -396,6 +406,74 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
         const hasValidPkgPrice =
             parsedPkgPrice !== null && !Number.isNaN(parsedPkgPrice);
 
+        const rawSubscribed: any[] = Array.isArray(detail.subscribedPackages)
+            ? detail.subscribedPackages
+            : [];
+
+        const subscribedPacks: SubscribedPackItem[] =
+            rawSubscribed.length > 0
+                ? rawSubscribed
+                      .map((p: any) => {
+                          const qty = parseInt(String(p.qty || 1), 10) || 1;
+                          const unitPrice = Number(p.price ?? 0) || 0;
+                          const totalPrice =
+                              p.totalPrice != null
+                                  ? Number(p.totalPrice) || 0
+                                  : unitPrice * qty;
+                          const isAddon =
+                              Boolean(p.isAddon) ||
+                              String(p.useOfPack || "").trim().toLowerCase() ===
+                                  "add-on";
+                          return {
+                              packageId:
+                                  p.packageId != null ? Number(p.packageId) : null,
+                              packageName: String(p.packageName || "Package"),
+                              useOfPack: isAddon ? "Add-on" : "Main",
+                              isAddon,
+                              qty,
+                              price: unitPrice,
+                              totalPrice,
+                          } as SubscribedPackItem;
+                      })
+                      .sort((a, b) => Number(a.isAddon) - Number(b.isAddon))
+                : isPackage && detail.packageName
+                  ? [
+                        {
+                            packageId:
+                                detail.packageId != null
+                                    ? Number(detail.packageId)
+                                    : null,
+                            packageName: String(detail.packageName),
+                            useOfPack: "Main",
+                            isAddon: false,
+                            qty: 1,
+                            price: hasValidPkgPrice ? parsedPkgPrice : 0,
+                            totalPrice: hasValidPkgPrice ? parsedPkgPrice : 0,
+                        },
+                    ]
+                  : [];
+
+        const addOnCount = subscribedPacks.filter((p) => p.isAddon).length;
+        const subscribedPacksHeader =
+            addOnCount === 0
+                ? "SUBSCRIBED PACKS (MAIN)"
+                : addOnCount === 1
+                  ? "SUBSCRIBED PACKS (MAIN + 1 ADD-ON)"
+                  : `SUBSCRIBED PACKS (MAIN + ${addOnCount} ADD-ONS)`;
+
+        const computedPerOrderTotal =
+            detail.perOrderTotal != null &&
+            !Number.isNaN(Number(detail.perOrderTotal))
+                ? Number(detail.perOrderTotal)
+                : subscribedPacks.length > 0
+                  ? subscribedPacks.reduce(
+                        (sum, p) => sum + (p.totalPrice || 0),
+                        0,
+                    )
+                  : hasValidPkgPrice
+                    ? parsedPkgPrice
+                    : null;
+
         // days: selectedDays from the order, fall back to weekdays of the schedule dates
         let days: string[] = Array.isArray(detail.selectedDays)
             ? detail.selectedDays
@@ -434,10 +512,9 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                 ? "Package Subscription"
                 : `${detail.scheduleType || "Recurring"} Recurring Order`,
             status, // ordersubcriptions.grpStatus
-            packageLine:
-                isPackage && detail.packageName
-                    ? `${detail.packageName}${hasValidPkgPrice ? ` · Rs. ${formatAmount(parsedPkgPrice)} / per package` : ""}`
-                    : "",
+            perOrderPrice: computedPerOrderTotal,
+            subscribedPacks,
+            subscribedPacksHeader,
             dayTag: days.length ? `Every ${days.join(" & ")}` : "",
             timeSlot: detail.scheduleTime || "N/A",
             method: detail.deliveryMethod || "N/A",
@@ -573,11 +650,109 @@ const RecurringOrderDetails: React.FC<Props> = ({ navigation, route }) => {
                             </View>
                         </View>
 
-                        {/* Package line (package subscription only) */}
-                        {summary.isPackage && !!summary.packageLine && (
-                            <Text style={{ fontSize: 13, color: "#565B70", marginTop: 4 }}>
-                                {summary.packageLine}
+                        {/* Per-order price & Subscribed Packs (package subscription only) */}
+                        {summary.isPackage && summary.perOrderPrice != null && (
+                            <Text style={{ fontSize: 13.5, color: "#6B7280", marginTop: 4 }}>
+                                <Text style={{ fontWeight: "700", color: "#374151" }}>
+                                    Rs. {formatAmount(summary.perOrderPrice)}
+                                </Text>{" "}
+                                / per order
                             </Text>
+                        )}
+
+                        {summary.isPackage && summary.subscribedPacks.length > 0 && (
+                            <View
+                                style={{
+                                    backgroundColor: "#F2F4F7",
+                                    borderRadius: 14,
+                                    padding: 12,
+                                    marginTop: 12,
+                                }}
+                            >
+                                <Text
+                                    style={{
+                                        fontSize: 11.5,
+                                        fontWeight: "600",
+                                        letterSpacing: 0.3,
+                                        color: "#4B5563",
+                                        textAlign: "center",
+                                        marginBottom: 10,
+                                    }}
+                                >
+                                    {summary.subscribedPacksHeader}
+                                </Text>
+
+                                <View
+                                    style={{
+                                        flexDirection: "row",
+                                        flexWrap:
+                                            summary.subscribedPacks.length > 3
+                                                ? "wrap"
+                                                : "nowrap",
+                                        gap: 8,
+                                    }}
+                                >
+                                    {summary.subscribedPacks.map((pack, idx) => (
+                                        <View
+                                            key={`${pack.packageId ?? pack.packageName}-${idx}`}
+                                            style={{
+                                                flex:
+                                                    summary.subscribedPacks.length > 3
+                                                        ? undefined
+                                                        : 1,
+                                                width:
+                                                    summary.subscribedPacks.length > 3
+                                                        ? "48%"
+                                                        : undefined,
+                                                backgroundColor: "#FFFFFF",
+                                                borderRadius: 10,
+                                                borderWidth: 1,
+                                                borderColor: "#E5E7EB",
+                                                paddingVertical: 10,
+                                                paddingHorizontal: 8,
+                                                alignItems: "center",
+                                                justifyContent: "center",
+                                            }}
+                                        >
+                                            <Text
+                                                style={{
+                                                    fontSize: 12.5,
+                                                    fontWeight: "600",
+                                                    color: "#111827",
+                                                    textAlign: "center",
+                                                }}
+                                            >
+                                                {pack.packageName}
+                                                {pack.qty > 1 ? ` (x${pack.qty})` : ""}
+                                            </Text>
+                                            <Text
+                                                style={{
+                                                    fontSize: 11.5,
+                                                    fontWeight: "500",
+                                                    color: pack.isAddon
+                                                        ? "#F97316"
+                                                        : "#16A34A",
+                                                    marginTop: 2,
+                                                    textAlign: "center",
+                                                }}
+                                            >
+                                                {pack.useOfPack}
+                                            </Text>
+                                            <Text
+                                                style={{
+                                                    fontSize: 12.5,
+                                                    fontWeight: "700",
+                                                    color: "#111827",
+                                                    marginTop: 4,
+                                                    textAlign: "center",
+                                                }}
+                                            >
+                                                Rs. {formatAmount(pack.totalPrice)}
+                                            </Text>
+                                        </View>
+                                    ))}
+                                </View>
+                            </View>
                         )}
 
                         {/* Day tag */}
