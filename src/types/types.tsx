@@ -199,6 +199,7 @@ export type RootStackParamList = {
   } | undefined;
   OrderDeliveryMethod: { orderContext?: OrderContext } | undefined;
   RechargeMyWalletScreen: { walletBalance?: number } | undefined;
+  AllocatedSubscriptionOrderScreen: undefined;
   OrderConfirmed: {
     orderId?: string | number;
     processOrderId?: string | number;

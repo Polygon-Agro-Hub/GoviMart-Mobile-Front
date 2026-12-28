@@ -107,7 +107,7 @@ export class PaymentsLkAdapter implements IPaymentGatewayAdapter {
     const response = await apiClient.post(
       ENDPOINTS.PAYMENT.INITIATE,
       {
-        amount: 10,
+        amount: 2,
         paymentType: "save_card",
         saveCard: true,
         gatewayName: "payments_lk",
@@ -123,7 +123,7 @@ export class PaymentsLkAdapter implements IPaymentGatewayAdapter {
         checkoutUrl: data.checkoutUrl,
         sessionId: data.sessionId,
         orderId: data.orderId || "",
-        amount: data.amount || 10,
+        amount: data.amount || 2,
         currency: "LKR",
         paymentType: "save_card",
         customerAddress: data.customerAddress,

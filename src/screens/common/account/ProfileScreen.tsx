@@ -7,6 +7,8 @@ import {
   ScrollView,
   BackHandler,
 } from "react-native";
+import { Entypo } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store";
 import { logoutSuccess, updateUserProfile } from "@/store/authSlice";
@@ -16,11 +18,10 @@ import { tokenStorage } from "@/utils/tokenStorage";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { useFocusEffect } from "@react-navigation/native";
 import { RootStackParamList } from "@/types/types";
-import { FontAwesome6 } from "@expo/vector-icons";
-import CustomHeader from "@/component/common/CustomHeader";
 import ConfirmationModal from "@/component/common/ConfirmationModal";
 import WalletInfoPopup from "@/component/common/WalletInfoPopup";
 import ProfileMenuItem from "@/component/my-profile/ProfileMenuItemCard";
+import WalletSummaryCards from "@/component/my-profile/WalletSummaryCards";
 import BottomNavigation from "@/component/common/BottomNavigationBar";
 import customerService from "@/services/customer/customer.service";
 import authService from "@/services/auth/auth.service";
@@ -39,12 +40,26 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
   const isWholesale = (user?.buyerType || "").toLowerCase() === "wholesale";
 
   const dispatch = useDispatch();
+  const insets = useSafeAreaInsets();
 
   const [creditBalance, setCreditBalance] = useState<number>(0);
   const [isCreditBalanceLoading, setIsCreditBalanceLoading] =
     useState<boolean>(true);
   const [logoutModalVisible, setLogoutModalVisible] = useState<boolean>(false);
   const [imageError, setImageError] = useState<boolean>(false);
+
+  const [allocatedAmount, setAllocatedAmount] = useState<number>(0);
+  const [allocatedCount, setAllocatedCount] = useState<number>(0);
+
+  const fetchAllocations = async () => {
+    try {
+      const data = await customerService.getSubscriptionAllocations();
+      setAllocatedAmount(data.reduce((sum, s) => sum + s.remainingAmount, 0));
+      setAllocatedCount(data.length);
+    } catch (error) {
+      console.log("error fetching allocations: ", error);
+    }
+  };
 
   // Wallet info popup
   const infoIconRef = useRef<View>(null);
@@ -118,6 +133,7 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
   useFocusEffect(
     useCallback(() => {
       fetchAcccountDetails();
+      fetchAllocations();
 
       const subscription = BackHandler.addEventListener(
         "hardwareBackPress",
@@ -162,6 +178,12 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
     }
   };
 
+  const goToRecharge = () => {
+    navigation.navigate("RechargeMyWalletScreen", {
+      walletBalance: creditBalance,
+    });
+  };
+
   const hasValidUserImage =
     !imageError && user?.image && user.image.trim() !== "";
 
@@ -171,22 +193,44 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
     : "Guest User";
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
-      <CustomHeader
-        title=""
-        titleColor="black"
-        showBackButton={true}
-        navigation={navigation}
-        onBackPress={handleBackPress}
-      />
-
+    <View
+      style={{ flex: 1, backgroundColor: "#FFFFFF", paddingTop: 5 }}
+    >
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}
       >
-        <View style={{ alignItems: "center" }}>
+        {/* Back button */}
+        <TouchableOpacity
+          onPress={handleBackPress}
+          activeOpacity={0.7}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={{
+            position: "absolute",
+            top: 6,
+            left: 16,
+            zIndex: 10,
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "#FFFFFF",
+            borderWidth: 1,
+            borderColor: "#E5E7EB",
+            elevation: 2,
+            shadowColor: "#000",
+            shadowOpacity: 0.08,
+            shadowRadius: 3,
+            shadowOffset: { width: 0, height: 1 },
+          }}
+        >
+          <Entypo name="chevron-left" size={26} color="black" />
+        </TouchableOpacity>
+
+        <View style={{ alignItems: "center",paddingTop :15 }}>
           {/* Profile Image */}
-          <View style={{ alignItems: "center", paddingHorizontal: 24 }}>
+          <View style={{ alignItems: "center" }}>
             <View
               style={{
                 shadowColor: "#000",
@@ -203,8 +247,8 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
                 }
                 onError={() => setImageError(true)}
                 style={{
-                  width: 110,
-                  height: 110,
+                  width: 80,
+                  height: 80,
                   borderRadius: 55,
                   borderWidth: 4,
                   borderColor: "#F3F4F6",
@@ -231,173 +275,53 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           </View>
         </View>
 
-        {/* CREDIT BALANCE */}
-        <View
-          style={{
-            width: "100%",
-            padding: 10,
-            marginTop: 22,
-            marginBottom: 24,
-            backgroundColor: isCreditBalanceLoading
-              ? "#F2F2F6"
-              : creditBalance === 0
-                ? "#F2F2F6"
-                : creditBalance > 0
-                  ? "#E3FFEA"
-                  : "#FFEBEB",
-            borderRadius: 12,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          {isCreditBalanceLoading ? (
-            <>
-              {/* Credit Icon Skeleton */}
-              <View
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  backgroundColor: "#D9DCE3",
-                }}
-              />
+        {/* WALLET CARDS */}
+        <View style={{ marginTop: 22, marginBottom: 24 }}>
+          <WalletSummaryCards
+            loading={isCreditBalanceLoading}
+            balance={creditBalance}
+            allocatedAmount={allocatedAmount}
+            allocatedCount={allocatedCount}
+            infoIconRef={infoIconRef}
+            onInfoPress={openWalletInfo}
+            onAllocatedPress={() =>
+              navigation.navigate("AllocatedSubscriptionOrderScreen")
+            }
+          />
 
-              {/* Label Skeleton */}
-              <View
-                style={{
-                  width: 120,
-                  height: 14,
-                  borderRadius: 7,
-                  backgroundColor: "#D9DCE3",
-                  marginTop: 15,
-                }}
-              />
-
-              {/* Amount Skeleton */}
-              <View
-                style={{
-                  width: 100,
-                  height: 22,
-                  borderRadius: 8,
-                  backgroundColor: "#D9DCE3",
-                  marginTop: 6,
-                  marginBottom: 4,
-                }}
-              />
-            </>
-          ) : (
+          {!isCreditBalanceLoading && creditBalance < 0 && (
             <>
-              {/* Credit Icon */}
-              <View
+              <Text
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 999,
-                  backgroundColor: "#000",
-                  justifyContent: "center",
-                  alignItems: "center",
+                  textAlign: "center",
+                  paddingHorizontal: 20,
+                  marginTop: 12,
+                  fontSize: 13,
                 }}
               >
-                <FontAwesome6 name="wallet" size={15} color="#FFF" />
-              </View>
+                You won’t be able to place a new order until the negative
+                balance is cleared. This balance occurred due to a previous
+                return order. Once the outstanding amount is paid, you’ll be
+                able to place orders again. Thank you for your understanding!
+              </Text>
 
-              {/* Label + info icon */}
-              <View
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={goToRecharge}
                 style={{
-                  marginTop: 15,
-                  flexDirection: "row",
+                  marginTop: 12,
+                  paddingVertical: 12,
+                  borderRadius: 30,
+                  backgroundColor: "#FF383C",
                   alignItems: "center",
                 }}
               >
                 <Text
-                  style={{ fontSize: 14, color: "#111", fontWeight: "400" }}
+                  style={{ color: "#FFF", fontSize: 17, fontWeight: "700" }}
                 >
-                  My Polygon Wallet
+                  Clear the negative balance
                 </Text>
-
-                <View
-                  ref={infoIconRef}
-                  collapsable={false}
-                  style={{ marginLeft: 6 }}
-                >
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    onPress={openWalletInfo}
-                  >
-                    <FontAwesome6
-                      name="circle-info"
-                      size={13}
-                      color="#111"
-                      solid
-                    />
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <Text
-                style={{
-                  marginTop: 1,
-                  fontSize: 20,
-                  fontWeight: "800",
-                  color: creditBalance < 0 ? "#FF383C" : "#000",
-                }}
-              >
-                Rs. {creditBalance.toFixed(2)}
-              </Text>
-
-              {creditBalance < 0 && (
-                <>
-                  <Text
-                    style={{
-                      textAlign: "center",
-                      paddingHorizontal: 20,
-                      marginVertical: 8,
-                      fontSize: 13,
-                    }}
-                  >
-                    You won’t be able to place a new order until the negative
-                    balance is cleared. This balance occurred due to a previous
-                    return order. Once the outstanding amount is paid, you’ll be
-                    able to place orders again. Thank you for your
-                    understanding!
-                  </Text>
-
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={() => {
-                      navigation.navigate("RechargeMyWalletScreen", {
-                        walletBalance: creditBalance,
-                      });
-                    }}
-                    style={{
-                      paddingVertical: 12,
-                      marginTop: 10,
-                      marginBottom: 10,
-                      width: "90%",
-                      backgroundColor: "#FF383C",
-                      borderRadius: 30,
-                      justifyContent: "center",
-                      alignItems: "center",
-                      shadowColor: "#000",
-                      shadowOpacity: 0.18,
-                      shadowRadius: 6,
-                      shadowOffset: { width: 0, height: 3 },
-                      elevation: 6,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: "#FFF",
-                        fontSize: 17,
-                        fontWeight: "700",
-                      }}
-                    >
-                      Clear the negative balance
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              )}
+              </TouchableOpacity>
             </>
           )}
         </View>
@@ -413,15 +337,11 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
             }}
           />
 
-          {/* Recharge My Wallet */}
+          {/* Recharge Wallet */}
           <ProfileMenuItem
             icon="wallet"
-            title="Recharge My Wallet"
-            onPress={() => {
-              navigation.navigate("RechargeMyWalletScreen", {
-                walletBalance: creditBalance,
-              });
-            }}
+            title="Recharge Ready-to-Use Wallet"
+            onPress={goToRecharge}
           />
 
           {/* Update Password */}
@@ -465,7 +385,7 @@ const Profile: React.FC<ProfileProps> = ({ navigation }) => {
           {/* Saved Cards */}
           <ProfileMenuItem
             icon="credit-card"
-            title="Saved Cards"
+            title="Saved Credit / Debit Card"
             onPress={() => {
               navigation.navigate("SavedCards");
             }}
