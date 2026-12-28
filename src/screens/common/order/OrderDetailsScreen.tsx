@@ -49,6 +49,8 @@ interface Package {
   name: string;
   quantity: number;
   price: number;
+  useOfPack?: string;
+  isAddon?: boolean;
   image?: string;
   packageImage?: string;
   packingStatus?: string;
@@ -304,11 +306,17 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
                 existing.packingStatus = p.packingStatus;
               }
             } else {
+              const isAddon =
+                Boolean(p.isAddon) ||
+                String(p.useOfPack || "").trim().toLowerCase() === "add-on";
+
               packageMap.set(key, {
                 id: packageMap.size + 1,
                 name: p.displayName,
                 quantity: qty,
                 price: priceNum,
+                useOfPack: isAddon ? "Add-on" : "Main",
+                isAddon,
                 image:
                   p.packageImage ||
                   p.image ||
@@ -331,7 +339,10 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
             }
           });
 
-          setPackages(Array.from(packageMap.values()));
+          const orderedPackages = Array.from(packageMap.values()).sort(
+            (a, b) => Number(Boolean(a.isAddon)) - Number(Boolean(b.isAddon)),
+          );
+          setPackages(orderedPackages);
         }
 
         if (itemsRes.data && itemsRes.data.status) {
@@ -970,6 +981,19 @@ const OrderDetails: React.FC<Props> = ({ navigation, route }) => {
                       ) : null}
                     </Text>
                   </View>
+
+                  {pkg.isAddon && (
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "600",
+                        color: "#F97316",
+                        marginLeft: 8,
+                      }}
+                    >
+                      Add-On
+                    </Text>
+                  )}
                 </View>
               </TouchableOpacity>
             ))}

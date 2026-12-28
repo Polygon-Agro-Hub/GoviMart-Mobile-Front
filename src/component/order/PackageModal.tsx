@@ -10,6 +10,8 @@ interface Package {
     name: string;
     quantity: number;
     price: number;
+    useOfPack?: string;
+    isAddon?: boolean;
     image?: string;
     packageImage?: string;
     items: PackageItem[];
@@ -115,17 +117,36 @@ export const PackageModal = ({ visible, onVisible, packages }: PackageModalProps
                                 marginBottom: 13
                             }}
                         >
-                            <Text
+                            <View
                                 style={{
-                                    fontSize: 13,
-                                    fontWeight:
-                                        "600",
-                                    marginBottom:
-                                        8,
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    marginBottom: 8,
                                 }}
                             >
-                                {pkg.name} {pkg.quantity > 1 ? `(X${pkg.quantity})` : ""}
-                            </Text>
+                                <Text
+                                    style={{
+                                        fontSize: 13,
+                                        fontWeight: "600",
+                                        flex: 1,
+                                    }}
+                                >
+                                    {pkg.name} {pkg.quantity > 1 ? `(X${pkg.quantity})` : ""}
+                                </Text>
+                                {pkg.isAddon && (
+                                    <Text
+                                        style={{
+                                            fontSize: 11.5,
+                                            fontWeight: "600",
+                                            color: "#F97316",
+                                            marginLeft: 8,
+                                        }}
+                                    >
+                                        Add-On
+                                    </Text>
+                                )}
+                            </View>
 
                             {pkg.items && pkg.items.map(
                                 (

@@ -24,6 +24,15 @@ class ProductService {
             },
         });
     }
+    async getPackageAddons(mainId: number) {
+        const url = ENDPOINTS.PRODUCT.GET_PACKAGE_ADDONS.replace(":mainId", String(mainId));
+        return apiClient.get(`${url}?_t=${Date.now()}`, {
+            headers: {
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                Pragma: "no-cache",
+            },
+        });
+    }
     async getPackageItemProducts(productTypeId: number | string, buyerType: string = "Retail") {
         const url = ENDPOINTS.PRODUCT.GET_PACKAGE_ITEM_PRODUCTS.replace(":productTypeId", String(productTypeId));
         return apiClient.get(url, {

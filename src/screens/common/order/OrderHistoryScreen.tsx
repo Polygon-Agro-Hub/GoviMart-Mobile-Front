@@ -52,6 +52,9 @@ interface Order {
   selectedDays: string[];
   packageName: string;
   packagePrice: number | null;
+  perOrderPackageTotal?: number | null;
+  addOnCount?: number;
+  addOnTotalPrice?: number | null;
 }
 
 interface RecurringOrder {
@@ -59,6 +62,7 @@ interface RecurringOrder {
   title: string; 
   status: string; 
   subtitle: string; 
+  packageBreakdown?: string;
   days: string; 
   fulfilment: string; 
   recentInvoiceNumber: string;
@@ -279,6 +283,19 @@ const RecurringOrderCard = ({
         {order.subtitle}
       </Text>
 
+      {!!order.packageBreakdown && (
+        <Text
+          style={{
+            fontSize: 12,
+            fontWeight: "600",
+            color: "#C2410C",
+            marginTop: 3,
+          }}
+        >
+          {order.packageBreakdown}
+        </Text>
+      )}
+
       {/* TAGS */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
         {!!order.days && <Tag label={order.days} showIcon />}
@@ -395,10 +412,18 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
         ot === "subcription" ||
         ot === "subscription";
 
+      const totalPkgPrice = recent.perOrderPackageTotal ?? recent.packagePrice;
       const priceText =
-        recent.packagePrice !== null
-          ? ` (Rs. ${formatAmount(recent.packagePrice)})`
+        totalPkgPrice !== null
+          ? ` (Rs. ${formatAmount(totalPkgPrice)})`
           : "";
+
+      const addOnCount = Number(recent.addOnCount || 0);
+      const addOnLabel = addOnCount === 1 ? "Add-on" : "Add-ons";
+      const packageBreakdown =
+        isPackage && recent.packageName
+          ? `${recent.packageName} (Rs. ${formatAmount(recent.packagePrice ?? 0)}) + ${addOnCount} ${addOnLabel} (Rs. ${formatAmount(recent.addOnTotalPrice ?? 0)})`
+          : undefined;
 
       return {
         id: key,
@@ -409,6 +434,7 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
         subtitle: isPackage
           ? `${recent.packageName || "Package"}${recent.plan ? ` · ${recent.plan}` : ""}${priceText}`
           : `Recurring for : ${recent.plan || recent.scheduleType}`,
+        packageBreakdown,
         days: recent.selectedDays.join(" & "),
         fulfilment: recent.deliveryType,
         recentInvoiceNumber: recent.invoiceNumber,
@@ -536,6 +562,10 @@ const OrderHistory: React.FC<Props> = ({ navigation }) => {
                     : [],
                   packageName: bo.packageName || "",
                   packagePrice: parseNumericPrice(bo.packagePrice),
+                  perOrderPackageTotal: parseNumericPrice(bo.perOrderPackageTotal),
+                  addOnCount:
+                    bo.addOnCount != null ? Number(bo.addOnCount) : 0,
+                  addOnTotalPrice: parseNumericPrice(bo.addOnTotalPrice),
                 };
               },
             );
