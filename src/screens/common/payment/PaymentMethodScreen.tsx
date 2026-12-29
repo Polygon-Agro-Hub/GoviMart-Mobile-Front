@@ -583,14 +583,21 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const hasSellingVoucher =
     appliedCoupons.length > 0 && isSellingCategory(appliedCoupons[0].category);
 
+  const removeCouponKeepingSellingRule = (
+    prev: AppliedCouponItem[],
+    removeIndex: number,
+  ): AppliedCouponItem[] => {
+    if (removeIndex < 0) return prev;
+    const next = prev.filter((_, i) => i !== removeIndex);
+    if (next.length > 0 && !isSellingCategory(next[0]?.category) && isSellingCategory(prev[0]?.category)) {
+      // Stacked free vouchers / promo coupons require a Selling voucher at index 0
+      return [];
+    }
+    return next;
+  };
+
   const handleRemoveAppliedCoupon = (index: number) => {
-    setAppliedCoupons((prev) => {
-      if (index === 0 && prev.length > 1 && isSellingCategory(prev[0]?.category)) {
-        // Free vouchers / promo coupons can only be stacked on top of a Selling voucher
-        return [];
-      }
-      return prev.filter((_, i) => i !== index);
-    });
+    setAppliedCoupons((prev) => removeCouponKeepingSellingRule(prev, index));
   };
 
   const cartProducts = useSelector(
@@ -1092,11 +1099,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           });
           if (!couponCheckRes.data || !couponCheckRes.data.status) {
             setIsConfirming(false);
-            setAppliedCoupons((prev) => {
-              const idx = prev.findIndex((c) => c.code === couponItem.code);
-              if (idx === 0 && isSellingCategory(prev[0]?.category)) return [];
-              return prev.filter((c) => c.code !== couponItem.code);
-            });
+            setAppliedCoupons((prev) =>
+              removeCouponKeepingSellingRule(
+                prev,
+                prev.findIndex((c) => c.code === couponItem.code),
+              ),
+            );
             Alert.alert(
               "Coupon Unavailable",
               couponCheckRes.data?.message ||
@@ -1106,11 +1114,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           }
         } catch (couponErr: any) {
           setIsConfirming(false);
-          setAppliedCoupons((prev) => {
-            const idx = prev.findIndex((c) => c.code === couponItem.code);
-            if (idx === 0 && isSellingCategory(prev[0]?.category)) return [];
-            return prev.filter((c) => c.code !== couponItem.code);
-          });
+          setAppliedCoupons((prev) =>
+            removeCouponKeepingSellingRule(
+              prev,
+              prev.findIndex((c) => c.code === couponItem.code),
+            ),
+          );
           Alert.alert(
             "Coupon Unavailable",
             couponErr?.response?.data?.message ||
@@ -2310,7 +2319,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               if (prev.length === 0) {
                 return [couponResult];
               }
-              if (isSellingCategory(prev[0].category) && !isSellingCategory(couponResult.category)) {
+              if (isSellingCategory(prev[0].category)) {
                 return [...prev, couponResult];
               }
               return [couponResult];
