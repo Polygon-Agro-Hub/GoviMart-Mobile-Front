@@ -519,6 +519,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           : orderCtx.moneyPaid || 0,
       amountDue: apiInvoice?.amountDue,
       isFreeDeliveryCoupon: apiInvoice?.isFreeDeliveryCoupon,
+      hasSameDaySubscriptionFreeDelivery: Boolean(
+        apiInvoice?.hasSameDaySubscriptionFreeDelivery,
+      ),
       isSubscription: isSubInvoice,
       ordType: apiInvoice?.ordType,
       familyPackItems:
@@ -561,11 +564,12 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         (apiInvoice?.additionalItems && apiInvoice.additionalItems.length > 0)
           ? apiInvoice.additionalItemsTotal
           : productTotal,
-      deliveryFee: isSubInvoice
-        ? 0
-        : apiInvoice?.deliveryFee !== undefined
-          ? apiInvoice.deliveryFee
-          : deliveryFee,
+      deliveryFee:
+        isSubInvoice || apiInvoice?.hasSameDaySubscriptionFreeDelivery
+          ? 0
+          : apiInvoice?.deliveryFee !== undefined
+            ? apiInvoice.deliveryFee
+            : deliveryFee,
       discount:
         apiInvoice?.discount !== undefined ? apiInvoice.discount : discount,
       couponDiscount:

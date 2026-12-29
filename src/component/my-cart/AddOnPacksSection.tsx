@@ -1,6 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { View, Text, Image, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import {
+  PackageItemInfoModal,
+  usePackageItemInfo,
+} from "@/component/package/PackageItemInfoModal";
 
 export interface AddOnPack {
   id: number;
@@ -12,7 +16,7 @@ export interface AddOnPack {
   packageType?: string | null;
   endDate?: string | null;
   totalItems?: number;
-  items: { name: string; count: number }[];
+  items: { productTypeId?: number | null; name: string; count: number }[];
 }
 
 interface Props {
@@ -30,6 +34,8 @@ const center = { alignItems: "center", justifyContent: "center" } as const;
 const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove }) => {
   const [openId, setOpenId] = useState<number | null>(null);
   const openPack = addOns.find((a) => a.id === openId);
+  const iconRefs = useRef<Record<string, View | null>>({});
+  const { infoPopup, openInfoForElement, closeInfoPopup } = usePackageItemInfo();
 
   if (addOns.length === 0) return null;
 
@@ -98,16 +104,38 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
                 <Text style={{ fontSize: 10, fontWeight: "400", color: "#64748B" }}> / per pack</Text>
               </Text>
 
-              {pack.items.map((item, idx) => (
-                <View
-                  key={`${pack.id}-${item.name}-${idx}`}
-                  style={{ flexDirection: "row", alignItems: "center", paddingVertical: 3, borderBottomWidth: 1, borderColor: "#F1F5F9" }}
-                >
-                  <Text style={{ flex: 1, fontSize: 12, color: "#64748B" }}>{item.name}</Text>
-                  <Text style={{ fontSize: 12, marginRight: 4 }}>{String(item.count).padStart(2, "0")}</Text>
-                  <Ionicons name="information-circle" size={14} color="#000" />
-                </View>
-              ))}
+              {pack.items.map((item, idx) => {
+                const refKey = `${pack.id}-${idx}`;
+                return (
+                  <View
+                    key={`${pack.id}-${item.name}-${idx}`}
+                    style={{ flexDirection: "row", alignItems: "center", paddingVertical: 3, borderBottomWidth: 1, borderColor: "#F1F5F9" }}
+                  >
+                    <Text style={{ flex: 1, fontSize: 12, color: "#64748B" }}>{item.name}</Text>
+                    <Text style={{ fontSize: 12, marginRight: 4 }}>{String(item.count).padStart(2, "0")}</Text>
+                    <View
+                      ref={(el) => {
+                        iconRefs.current[refKey] = el;
+                      }}
+                      collapsable={false}
+                    >
+                      <TouchableOpacity
+                        onPress={() =>
+                          openInfoForElement(
+                            iconRefs.current[refKey],
+                            item.name,
+                            item.productTypeId,
+                          )
+                        }
+                        accessibilityLabel={`Info about ${item.name}`}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons name="information-circle" size={16} color="#000" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })}
 
               {/* marginTop "auto" keeps buttons aligned when item lists differ */}
               <View style={{ marginTop: "auto", paddingTop: 10 }}>
@@ -159,6 +187,7 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
           </Text>
         </View>
       )}
+      <PackageItemInfoModal infoPopup={infoPopup} onClose={closeInfoPopup} />
     </View>
   );
 };
