@@ -328,13 +328,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
       (c) => String(c.code || "").toUpperCase() === trimmed,
     );
 
-    if (hasSellingVoucher && localMatch && isSellingCategory(localMatch.category)) {
-      setErrorMessage(
-        "Only one Selling voucher can be applied per order. You can add free vouchers or promo coupons.",
-      );
-      return;
-    }
-
     if (isPickup && localMatch && isFreeDeliveryType(localMatch.type)) {
       setErrorMessage(
         "Free delivery coupons are not applicable for pickup orders.",
@@ -404,12 +397,6 @@ const CouponModal: React.FC<CouponModalProps> = ({
             String(res.data.code || trimmed).toUpperCase(),
         );
         const resolvedCategory = res.data.category || matchByCode?.category;
-        if (hasSellingVoucher && isSellingCategory(resolvedCategory)) {
-          setErrorMessage(
-            "Only one Selling voucher can be applied per order. You can add free vouchers or promo coupons.",
-          );
-          return;
-        }
         const resolvedApplicatedTo =
           res.data.applicatedTo ?? matchByCode?.applicatedTo ?? null;
 

@@ -53,6 +53,14 @@ const formatInput = (value: string) => {
   return decimal === undefined ? grouped : `${grouped}.${decimal}`;
 };
 
+// "5" -> "5.00", "5." -> "5.00", "5.5" -> "5.50"
+const padDecimals = (value: string) => {
+  const n = Number(value);
+  return value !== "" && Number.isFinite(n) ? n.toFixed(2) : value;
+};
+// "5.00" -> "5", so the user can keep typing whole numbers
+const stripZeroDecimals = (value: string) => value.replace(/\.00$/, "");
+
 const CardBrandLogo: React.FC<{ scheme?: string }> = ({ scheme }) => {
   const normalized = (scheme || "visa").toLowerCase();
   if (normalized.includes("master")) {
@@ -136,10 +144,16 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
 
   // Scroll to the input and pay button when the keyboard opens
   useEffect(() => {
-    const sub = Keyboard.addListener("keyboardDidShow", () => {
+    const showSub = Keyboard.addListener("keyboardDidShow", () => {
       scrollRef.current?.scrollToEnd({ animated: true });
     });
-    return () => sub.remove();
+    const hideSub = Keyboard.addListener("keyboardDidHide", () => {
+      customInputRef.current?.blur();
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
   }, []);
 
   // Load active gateway config once
@@ -779,7 +793,11 @@ const RechargeMyWalletScreen: React.FC<Props> = ({ navigation, route }) => {
                   <TextInput
                     ref={customInputRef}
                     value={formatInput(customAmount)}
-                    onFocus={handleSelectCustomArea}
+                    onFocus={() => {
+                      handleSelectCustomArea();
+                      setCustomAmount(stripZeroDecimals);
+                    }}
+                    onBlur={() => setCustomAmount(padDecimals)}
                     onChangeText={handleCustomAmountChange}
                     placeholder="0.00"
                     placeholderTextColor="#111827"
