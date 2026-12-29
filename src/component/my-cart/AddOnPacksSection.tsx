@@ -39,6 +39,16 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
 
   if (addOns.length === 0) return null;
 
+  const totalAddOnSavings =
+    Math.round(
+      addOns
+        .filter((pack) => addedIds.includes(pack.id))
+        .reduce(
+          (sum, pack) => sum + Math.max(0, Number(pack.savings) || 0),
+          0,
+        ) * 100,
+    ) / 100;
+
   return (
     <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: "#FF9114", marginTop: 8, paddingTop: 10 }}>
       <Text style={{ fontSize: 15, fontWeight: "700", marginBottom: 10 }}>
@@ -166,6 +176,40 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
           );
         })}
       </View>
+
+      {totalAddOnSavings > 0 && (
+        <View
+          style={{
+            marginTop: 12,
+            backgroundColor: "#E6FFF9",
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 13,
+              fontWeight: "700",
+              color: "#16896C",
+              marginBottom: 4,
+            }}
+          >
+            Congratulations!
+          </Text>
+          <Text
+            style={{
+              fontSize: 11.5,
+              lineHeight: 16,
+              color: "#16896C",
+            }}
+          >
+            You&apos;ve saved Rs. {money(totalAddOnSavings)} compared to the
+            average market price by purchasing our add-on packages. Enjoy more
+            value for less!
+          </Text>
+        </View>
+      )}
 
       {/* Details popover, drawn last so it sits above the cards */}
       {openPack && (
