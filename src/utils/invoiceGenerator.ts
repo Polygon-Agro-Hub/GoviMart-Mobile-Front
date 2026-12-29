@@ -59,6 +59,7 @@ export interface InvoiceData {
   moneyPaid?: string | number | null;
   amountDue?: string;
   isFreeDeliveryCoupon?: boolean;
+  hasSameDaySubscriptionFreeDelivery?: boolean;
   isSubscription?: boolean;
   ordType?: string;
   qrCode?: string | null;
@@ -208,7 +209,9 @@ export function getPaymentStatusInfo(
   const remainingAfterCredit = grandTotal - creditPaidNum;
   const isPickup = invoice.deliveryMethod?.toLowerCase().includes("pickup");
   const cashLabel = isPickup ? "Cash on Pickup" : "Cash on Delivery";
-  const isFreeDelivery = !!invoice.isFreeDeliveryCoupon;
+  const isFreeDelivery = Boolean(
+    invoice.isFreeDeliveryCoupon || invoice.hasSameDaySubscriptionFreeDelivery
+  );
   const isSubscriptionOrder = Boolean(
     invoice.isSubscription ||
       ["subscription", "subcription"].includes(
@@ -273,14 +276,6 @@ export const buildInvoiceHtml = (
   const isPickup = (invoice.deliveryMethod || "").toLowerCase().includes("pickup");
   const deliveryMethodLabel = isPickup ? "Instore Pickup" : "Delivery";
 
-  const paymentTypeLabel =
-    detectPaymentType(
-      invoice.paymentMethod || "Cash",
-      invoice.deliveryMethod || "",
-      creditPaidAmount,
-      grandTotalAmount
-    ) || "N/A";
-
   const billing: BillingInfo = invoice.billingInfo || {
     title: "",
     fullName: invoice.customerName || "Valued Customer",
@@ -319,7 +314,10 @@ export const buildInvoiceHtml = (
       ),
   );
   const deliveryFeeNum =
-    isPickup || invoice.isFreeDeliveryCoupon || isSubscriptionOrder
+    isPickup ||
+    invoice.isFreeDeliveryCoupon ||
+    invoice.hasSameDaySubscriptionFreeDelivery ||
+    isSubscriptionOrder
       ? 0
       : parseAmount(invoice.deliveryFee);
   const discountNum = parseAmount(invoice.discount);
@@ -336,6 +334,14 @@ export const buildInvoiceHtml = (
   if (finalGrandTotal === 0 && grandTotalAmount > 0) {
     finalGrandTotal = grandTotalAmount;
   }
+
+  const paymentTypeLabel =
+    detectPaymentType(
+      invoice.paymentMethod || "Cash",
+      invoice.deliveryMethod || "",
+      creditPaidAmount,
+      finalGrandTotal
+    ) || "N/A";
 
   const { rows: paymentStatusRows, showDeliveryNote } = getPaymentStatusInfo(
     invoice,

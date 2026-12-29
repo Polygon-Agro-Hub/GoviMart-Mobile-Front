@@ -11,7 +11,7 @@ export interface PackageAddOnItem {
   packageType?: string | null;
   endDate?: string | null;
   totalItems?: number;
-  items: { name: string; count: number }[];
+  items: { productTypeId?: number | null; name: string; count: number }[];
 }
 
 export interface PackageCartItem {
