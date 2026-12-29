@@ -51,48 +51,31 @@ export function getOsVersion(): string | number {
 /**
  * Opens this app's page on the Play Store (Android) or App Store (iOS).
  * Supports both Apple ID number and bundle identifier fallback for iOS.
+ * Returns true if a store or web URL was opened, false otherwise.
  */
-export async function openStore(): Promise<void> {
+export async function openStore(): Promise<boolean> {
   const isIos = Platform.OS === 'ios';
+  const appleId = APP_UPDATE_CONFIG.iosAppStoreId?.trim();
+  const bundleId = APP_UPDATE_CONFIG.iosBundleIdentifier?.trim() || 'com.polygonagro.Polygon';
 
-  if (isIos) {
-    const appleId = APP_UPDATE_CONFIG.iosAppStoreId?.trim();
-    const bundleId = APP_UPDATE_CONFIG.iosBundleIdentifier?.trim() || 'com.polygonagro.Polygon';
+  const storeUrl = isIos
+    ? (appleId ? `itms-apps://apps.apple.com/app/id${appleId}` : `itms-apps://apps.apple.com/app/${bundleId}`)
+    : `market://details?id=${APP_UPDATE_CONFIG.androidPackageName}`;
 
-    // If numeric Apple ID exists, link directly to app ID; otherwise link by bundle ID / search
-    const storeUrl = appleId
-      ? `itms-apps://apps.apple.com/app/id${appleId}`
-      : `itms-apps://apps.apple.com/app/${bundleId}`;
-
-    const webUrl = appleId
-      ? `https://apps.apple.com/app/id${appleId}`
-      : `https://apps.apple.com/app/${bundleId}`;
-
-    try {
-      const canOpen = await Linking.canOpenURL(storeUrl);
-      await Linking.openURL(canOpen ? storeUrl : webUrl);
-    } catch {
-      try {
-        await Linking.openURL(webUrl);
-      } catch {
-        // Silently swallow
-      }
-    }
-    return;
-  }
-
-  // Android
-  const storeUrl = `market://details?id=${APP_UPDATE_CONFIG.androidPackageName}`;
-  const webUrl = `https://play.google.com/store/apps/details?id=${APP_UPDATE_CONFIG.androidPackageName}`;
+  const webUrl = isIos
+    ? (appleId ? `https://apps.apple.com/app/id${appleId}` : `https://apps.apple.com/app/${bundleId}`)
+    : `https://play.google.com/store/apps/details?id=${APP_UPDATE_CONFIG.androidPackageName}`;
 
   try {
     const canOpen = await Linking.canOpenURL(storeUrl);
     await Linking.openURL(canOpen ? storeUrl : webUrl);
+    return true;
   } catch {
     try {
       await Linking.openURL(webUrl);
+      return true;
     } catch {
-      // Silently swallow
+      return false;
     }
   }
 }
