@@ -15,6 +15,7 @@ export interface OrderSummaryProps {
     discount?: number;
     discountLabel?: string;
     deliveryFee?: number;
+    originalDeliveryFee?: number;
     isFreeDelivery?: boolean;
     grandTotal?: number;
     buttonText?: string;
@@ -30,6 +31,7 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
     discount = 0,
     discountLabel = "Received Discount",
     deliveryFee,
+    originalDeliveryFee,
     isFreeDelivery = false,
     grandTotal,
     buttonText = "Proceed to Checkout",
@@ -227,24 +229,39 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
                         </Text>
 
                         {isFreeDelivery ? (
-                            <View
-                                style={{
-                                    backgroundColor: "#E6FFF9",
-                                    paddingHorizontal: 14,
-                                    paddingVertical: 5,
-                                    borderRadius: 999,
-                                }}
-                            >
-                                <Text
+                            <View style={{ flexDirection: "row", alignItems: "center" }}>
+                                {Boolean(originalDeliveryFee && originalDeliveryFee > 0) && (
+                                    <Text
+                                        style={{
+                                            fontSize: 15,
+                                            fontWeight: "500",
+                                            color: "#94A3B8",
+                                            textDecorationLine: "line-through",
+                                            marginRight: 8,
+                                        }}
+                                    >
+                                        + Rs. {formatPrice(originalDeliveryFee || 0)}
+                                    </Text>
+                                )}
+                                <View
                                     style={{
-                                        fontSize: 13,
-                                        fontWeight: "800",
-                                        color: "#16896C",
-                                        letterSpacing: 0.4,
+                                        backgroundColor: "#E6FFF9",
+                                        paddingHorizontal: 14,
+                                        paddingVertical: 5,
+                                        borderRadius: 999,
                                     }}
                                 >
-                                    FREE
-                                </Text>
+                                    <Text
+                                        style={{
+                                            fontSize: 13,
+                                            fontWeight: "800",
+                                            color: "#16896C",
+                                            letterSpacing: 0.4,
+                                        }}
+                                    >
+                                        FREE
+                                    </Text>
+                                </View>
                             </View>
                         ) : (
                             <Text

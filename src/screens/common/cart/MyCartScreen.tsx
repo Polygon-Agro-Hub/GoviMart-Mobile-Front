@@ -12,6 +12,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store";
 import {
+  addPackage,
   increasePackageQuantity,
   decreasePackageQuantity,
   removePackage,
@@ -39,6 +40,7 @@ import cartService from "@/services/cart/cart.service";
 import customerService from "@/services/customer/customer.service";
 import socketService from "@/services/socket/socket.service";
 import { RootStackParamList, OrderContext } from "@/types/types";
+import AddOnPacksSection, { AddOnPack } from "@/component/my-cart/AddOnPacksSection";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, "MyCart">;
 
@@ -83,6 +85,85 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     productsRef.current = products;
     packagesRef.current = packages;
   }, [products, packages]);
+
+  const isWholesale =
+    String(userProfile?.buyerType || "").toLowerCase() === "wholesale";
+
+  const cartPackageIdSet = React.useMemo(
+    () => new Set(packages.map((p) => Number(p.id))),
+    [packages],
+  );
+
+  const mainPackages = React.useMemo(
+    () => packages.filter((p) => String(p.useOfPack || "Main") !== "Add-on"),
+    [packages],
+  );
+
+  // Add-on packages currently attached to any main package in the cart
+  const linkedAddOnIds = React.useMemo(() => {
+    const ids = new Set<number>();
+    mainPackages.forEach((mp) => {
+      (mp.addOnPacks || []).forEach((ao) => ids.add(Number(ao.id)));
+    });
+    return ids;
+  }, [mainPackages]);
+
+  // Render any orphaned Add-on packages (whose main package was removed) as regular cards
+  const standaloneAddOnPackages = React.useMemo(
+    () =>
+      packages.filter(
+        (p) =>
+          String(p.useOfPack || "Main") === "Add-on" &&
+          !linkedAddOnIds.has(Number(p.id)),
+      ),
+    [packages, linkedAddOnIds],
+  );
+
+  const addAddOn = (addOn: AddOnPack) => {
+    if (cartPackageIdSet.has(Number(addOn.id))) return;
+    isCartSyncingRef.current = true;
+    deletedPackageIdsRef.current.delete(addOn.id);
+    dispatch(clearDeletedPackageId(addOn.id));
+    dispatch(
+      addPackage({
+        id: addOn.id,
+        name: addOn.name,
+        image: addOn.image || "",
+        price: Number(addOn.price) || 0,
+        quantity: 1,
+        totalItems: addOn.totalItems || addOn.items.reduce((s, it) => s + (it.count || 1), 0) || 1,
+        packageType: addOn.packageType || null,
+        useOfPack: "Add-on",
+        endDate: addOn.endDate || null,
+        addOnPacks: [],
+      }),
+    );
+
+    if (token) {
+      const promiseKey = `add-addon-${addOn.id}-${Date.now()}`;
+      const p = cartService
+        .syncCartPackage(addOn.id, 1)
+        .catch((err) => {
+          console.error("Failed DB sync for addAddOn:", err);
+          syncAndCheckCart(true);
+        })
+        .finally(() => {
+          activePromisesRef.current.delete(promiseKey);
+          if (activePromisesRef.current.size === 0) {
+            setTimeout(() => {
+              isCartSyncingRef.current = false;
+            }, 400);
+          }
+        });
+      activePromisesRef.current.set(promiseKey, p);
+    } else {
+      isCartSyncingRef.current = false;
+    }
+  };
+
+  const removeAddOn = (addOnId: number) => {
+    deletePackage(addOnId);
+  };
 
   const sortedProducts = React.useMemo(() => {
     return [...products].sort((a, b) =>
@@ -753,7 +834,56 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
                     6,
                   )}
 
-                  {packages.map((item) => (
+                  {mainPackages.map((item) => {
+                    const addOns = !isWholesale ? item.addOnPacks || [] : [];
+                    const hasAddOns = addOns.length > 0;
+                    const addedIdsForMain = addOns
+                      .filter((ao) => cartPackageIdSet.has(Number(ao.id)))
+                      .map((ao) => ao.id);
+
+                    if (!hasAddOns) {
+                      return (
+                        <PackageCartCard
+                          key={item.id}
+                          item={item}
+                          onIncrease={increasePackage}
+                          onDecrease={decreasePackage}
+                          onDelete={deletePackage}
+                        />
+                      );
+                    }
+
+                    return (
+                      <View
+                        key={item.id}
+                        style={{
+                          borderWidth: 1,
+                          borderColor: "#FF9114",
+                          borderRadius: 20,
+                          padding: 6,
+                          marginBottom: 12,
+                        }}
+                      >
+                        <PackageCartCard
+                          item={item}
+                          onIncrease={increasePackage}
+                          onDecrease={decreasePackage}
+                          onDelete={deletePackage}
+                        />
+                        <AddOnPacksSection
+                          addOns={addOns}
+                          addedIds={addedIdsForMain}
+                          onAdd={(addOnId) => {
+                            const found = addOns.find((ao) => ao.id === addOnId);
+                            if (found) addAddOn(found);
+                          }}
+                          onRemove={removeAddOn}
+                        />
+                      </View>
+                    );
+                  })}
+
+                  {standaloneAddOnPackages.map((item) => (
                     <PackageCartCard
                       key={item.id}
                       item={item}

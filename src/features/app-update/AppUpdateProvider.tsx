@@ -153,8 +153,14 @@ export function AppUpdateProvider({ children }: AppUpdateProviderProps) {
 
   // ── Button handlers ──────────────────────────────────────────────────────
 
-  const handleUpdate = useCallback(() => {
-    openStore();
+  const handleUpdate = useCallback(async () => {
+    const opened = await openStore();
+    if (!opened) {
+      if (__DEV__) {
+        console.warn('[AppUpdate] Store could not be opened — dismissing prompt.');
+      }
+      setPromptVisible(false);
+    }
   }, []);
 
   const handleLater = useCallback(async () => {

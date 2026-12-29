@@ -163,6 +163,9 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       isSubscription: true,
       subscriptionPackageId: orderContext?.packages?.[0]?.id,
       subscriptionPlan: orderContext?.subscriptionPlan,
+      ...(orderContext?.addOnPackageIds?.length
+        ? { addOnPackageIds: orderContext.addOnPackageIds }
+        : {}),
     }
     : {};
   const isNavigatingAwayRef = useRef(false);

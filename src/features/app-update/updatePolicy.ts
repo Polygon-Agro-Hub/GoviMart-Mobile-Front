@@ -123,8 +123,8 @@ export function decideUpdate({
     return NO_UPDATE;
   }
 
-  if (minimum && compareVersions(installed, minimum) < 0) {
-    return { kind: 'force', installedVersion: installed, latestVersion: latest ?? minimum };
+  if (minimum && latest && compareVersions(installed, minimum) < 0) {
+    return { kind: 'force', installedVersion: installed, latestVersion: latest };
   }
   if (latest && compareVersions(installed, latest) < 0) {
     return { kind: 'soft', installedVersion: installed, latestVersion: latest };
