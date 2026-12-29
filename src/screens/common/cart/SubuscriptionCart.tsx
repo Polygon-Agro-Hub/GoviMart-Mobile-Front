@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -16,6 +16,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomHeader from "@/component/common/CustomHeader";
 import { AddOnPack } from "@/component/my-cart/AddOnPacksSection";
+import {
+  PackageItemInfoModal,
+  usePackageItemInfo,
+} from "@/component/package/PackageItemInfoModal";
 import productService from "@/services/product/product.service";
 import { RootStackParamList } from "@/types/types";
 
@@ -58,6 +62,8 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
       : [],
   );
   const [openDetailId, setOpenDetailId] = useState<number | null>(null);
+  const iconRefs = useRef<Record<string, View | null>>({});
+  const { infoPopup, openInfoForElement, closeInfoPopup } = usePackageItemInfo();
 
   useEffect(() => {
     let active = true;
@@ -333,24 +339,46 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
                     </Text>
 
                     {Array.isArray(pack.items) &&
-                      pack.items.map((item, idx) => (
-                        <View
-                          key={`${pack.id}-${item.name}-${idx}`}
-                          style={styles.addOnItemRow}
-                        >
-                          <Text style={styles.addOnItemName} numberOfLines={1}>
-                            {item.name}
-                          </Text>
-                          <Text style={styles.addOnItemCount}>
-                            {String(item.count).padStart(2, "0")}
-                          </Text>
-                          <Ionicons
-                            name="information-circle"
-                            size={14}
-                            color="#000000"
-                          />
-                        </View>
-                      ))}
+                      pack.items.map((item, idx) => {
+                        const refKey = `${pack.id}-${idx}`;
+                        return (
+                          <View
+                            key={`${pack.id}-${item.name}-${idx}`}
+                            style={styles.addOnItemRow}
+                          >
+                            <Text style={styles.addOnItemName} numberOfLines={1}>
+                              {item.name}
+                            </Text>
+                            <Text style={styles.addOnItemCount}>
+                              {String(item.count).padStart(2, "0")}
+                            </Text>
+                            <View
+                              ref={(el) => {
+                                iconRefs.current[refKey] = el;
+                              }}
+                              collapsable={false}
+                            >
+                              <TouchableOpacity
+                                onPress={() =>
+                                  openInfoForElement(
+                                    iconRefs.current[refKey],
+                                    item.name,
+                                    item.productTypeId,
+                                  )
+                                }
+                                accessibilityLabel={`Info about ${item.name}`}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              >
+                                <Ionicons
+                                  name="information-circle"
+                                  size={16}
+                                  color="#000000"
+                                />
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        );
+                      })}
 
                     <View style={styles.cardActionWrap}>
                       {isAdded ? (
@@ -487,6 +515,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
           </Pressable>
         </Pressable>
       </Modal>
+      <PackageItemInfoModal infoPopup={infoPopup} onClose={closeInfoPopup} />
     </View>
   );
 };
