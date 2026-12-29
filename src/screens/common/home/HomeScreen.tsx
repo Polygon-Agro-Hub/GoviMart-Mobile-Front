@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -97,6 +97,25 @@ const normalizeUnit = (raw?: string | null): "g" | "kg" => {
 
 const isOutOfStockItem = (item: ShopItem) =>
   item.type === "product" && Number(item.isEnable ?? 1) === 0;
+
+const sortShopItems = (items: ShopItem[]) => {
+  const packages = items.filter((item) => item.type !== "product");
+  const products = items
+    .filter((item) => item.type === "product")
+    .sort(
+      (a, b) =>
+        // enabled first, disabled last
+        Number(isOutOfStockItem(a)) - Number(isOutOfStockItem(b)) ||
+        // then A–Z, ignoring case
+        String(a.displayName ?? "").trim().localeCompare(
+          String(b.displayName ?? "").trim(),
+          undefined,
+          { sensitivity: "base" },
+        ),
+    );
+
+  return [...packages, ...products];
+};
 
 const BannerSkeleton = () => {
   const pulseAnim = React.useRef(new Animated.Value(0.3)).current;
@@ -205,6 +224,69 @@ const ProductGridSkeleton = () => {
   );
 };
 
+const OutOfStockToggle = ({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (next: boolean) => void;
+}) => {
+  const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: value ? 1 : 0,
+      duration: 180,
+      useNativeDriver: false,
+    }).start();
+  }, [value, anim]);
+
+  const thumbX = anim.interpolate({ inputRange: [0, 1], outputRange: [2, 14] });
+  const trackColor = anim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#E5E5EA", "#FF9114"],
+  });
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={() => onChange(!value)}
+      hitSlop={{ top: 10, bottom: 5, left: 8, right: 8 }}
+      style={{ flexDirection: "row", alignItems: "center" }}
+    >
+      <Text style={{ fontSize: 10, color: "#494A65", marginRight: 6 }}>
+        Hide out of stock
+      </Text>
+      <Animated.View
+        style={{
+          width: 28,
+          height: 16,
+          borderRadius: 8,
+          backgroundColor: trackColor,
+          justifyContent: "center",
+        }}
+      >
+        <Animated.View
+          style={{
+            width: 12,
+            height: 12,
+            borderRadius: 6,
+            backgroundColor: "#FFFFFF",
+            borderWidth: 0.5,
+            borderColor: "#D8D8DE",
+            transform: [{ translateX: thumbX }],
+            elevation: 2,
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.15,
+            shadowRadius: 2,
+          }}
+        />
+      </Animated.View>
+    </TouchableOpacity>
+  );
+};
+
 const Home: React.FC<HomeProps> = ({ navigation, route }) => {
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
@@ -250,6 +332,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [hideOutOfStock, setHideOutOfStock] = useState(false);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [longNameMap, setLongNameMap] = useState<Record<string, boolean>>({});
   const scrollRef = useRef<ScrollView>(null);
@@ -812,9 +895,17 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
     dispatch,
   ]);
 
+  // Hide out-of-stock products when the toggle is on, then sort
+  const sortedItems = useMemo(() => {
+    const visibleItems = hideOutOfStock
+      ? shopItems.filter((item) => !isOutOfStockItem(item))
+      : shopItems;
+    return sortShopItems(visibleItems);
+  }, [shopItems, hideOutOfStock]);
+
   const itemRows: ShopItem[][] = [];
-  for (let i = 0; i < shopItems?.length; i += 2) {
-    itemRows.push(shopItems?.slice(i, i + 2));
+  for (let i = 0; i < sortedItems.length; i += 2) {
+    itemRows.push(sortedItems.slice(i, i + 2));
   }
 
   const handleProfileNavigation = useCallback(() => {
@@ -1198,7 +1289,7 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
           }}
           style={{
             backgroundColor: "#FFFFFF",
-            paddingTop: searchStuck ? insets.top + 8 : 20,
+            paddingTop: searchStuck ? 8 : 20,
             paddingBottom: 8,
             zIndex: 20,
             elevation: searchStuck ? 4 : 0,
@@ -1323,12 +1414,20 @@ const Home: React.FC<HomeProps> = ({ navigation, route }) => {
               );
             })}
           </ScrollView>
+
+          {/* Hide out of stock toggle (below categories, right aligned) */}
+          <View className="flex-row justify-end px-6 mt-4">
+            <OutOfStockToggle
+              value={hideOutOfStock}
+              onChange={setHideOutOfStock}
+            />
+          </View>
         </View>
 
         {searchQuery.trim().length > 0 && (
           <View className="flex-row items-center justify-between px-6 mt-6">
             <Text className="text-black text-base font-bold">
-              Results for "{searchQuery.trim()}" ({shopItems.length})
+              Results for "{searchQuery.trim()}" ({sortedItems.length})
             </Text>
             <TouchableOpacity onPress={handleClearSearch} activeOpacity={0.7}>
               <Text className="text-[#FB4300] text-sm font-bold">Clear</Text>

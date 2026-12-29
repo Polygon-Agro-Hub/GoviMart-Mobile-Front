@@ -21,6 +21,10 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view
 import axios from "axios";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store";
+import {
+  FIELD_LABELS,
+  SAVE_ADDRESS_AS_MAX_LENGTH,
+} from "@/constants/address.constants";
 
 type AddAddressNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -41,24 +45,6 @@ interface CityResult {
   province: string;
   isAvailable: boolean;
 }
-
-const SAVE_ADDRESS_AS_MAX_LENGTH = 20;
-
-const FIELD_LABELS = {
-  saveAddressAs: "Save Address As",
-  title: "Title",
-  billingName: "Billing Name",
-  mobileNumber1: "Mobile Number 1",
-  mobileNumber2: "Mobile Number 2",
-  buildingType: "Building Type",
-  houseNo: "Building / Plot No",
-  streetName: "Street Name",
-  city: "Your City",
-  buildingNo: "Apartment / Building No",
-  buildingName: "Apartment / Building Name",
-  unitNo: "Flat / Unit Number",
-  floorNo: "Floor Number",
-} as const;
 
 const requiredMessage = (label: string) => `${label} is required`;
 

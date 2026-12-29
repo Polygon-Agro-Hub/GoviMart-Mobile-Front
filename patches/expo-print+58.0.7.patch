@@ -1,0 +1,62 @@
+diff --git a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
+index d1e413e..0f2b8b4 100644
+--- a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
++++ b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
+@@ -8,6 +8,7 @@ import android.print.PrintAttributes
+ import android.print.PrintDocumentAdapter
+ import android.print.PrintDocumentAdapterLayoutCallback
+ import android.print.PrintDocumentAdapterWriteCallback
++import android.print.PrintDocumentInfo
+ import android.webkit.WebView
+ import android.webkit.WebViewClient
+ import androidx.annotation.UiThread
+@@ -88,18 +89,37 @@ internal class PrintPDFRenderTask(private val context: Context, private val opti
+ 
+     override fun onPageFinished(view: WebView, url: String) {
+       document = view.createPrintDocumentAdapter("Document")
+-      // layout the document with appropriate print attributes
+-      document.onLayout(null, printAttributes, null, object : PrintDocumentAdapterLayoutCallback() {}, null)
+-      @SuppressLint("Range")
+-      val pageHeight = PIXELS_PER_MIL * printAttributes.mediaSize!!.heightMils
+-      numberOfPages = 1 + (view.contentHeight / pageHeight).toInt()
+-
+-      // Write to a file if file path was passed, otherwise invoke onRenderFinish callback
+-      if (fileDescriptor != null) {
+-        document.onWrite(arrayOf(PageRange.ALL_PAGES), fileDescriptor, null, printDocumentWriteCallback)
+-      } else {
+-        callbacks.onRenderFinished(document, null, numberOfPages)
+-      }
++      val attrs = printAttributes
++      // Wait for Android WebView layout to finish before invoking onWrite
++      document.onLayout(
++        null,
++        attrs,
++        null,
++        object : PrintDocumentAdapterLayoutCallback() {
++          override fun onLayoutFinished(info: PrintDocumentInfo?, changed: Boolean) {
++            @SuppressLint("Range")
++            val pageHeight = PIXELS_PER_MIL * attrs.mediaSize!!.heightMils
++            numberOfPages = info?.pageCount?.takeIf { it > 0 }
++              ?: (1 + (view.contentHeight / pageHeight).toInt())
++
++            // Write to a file if file path was passed, otherwise invoke onRenderFinish callback
++            if (fileDescriptor != null) {
++              document.onWrite(arrayOf(PageRange.ALL_PAGES), fileDescriptor, null, printDocumentWriteCallback)
++            } else {
++              callbacks.onRenderFinished(document, null, numberOfPages)
++            }
++          }
++
++          override fun onLayoutFailed(error: CharSequence?) {
++            callbacks.onRenderError(PdfWriteException())
++          }
++
++          override fun onLayoutCancelled() {
++            callbacks.onRenderError(PdfWriteException())
++          }
++        },
++        null
++      )
+     }
+   }
+   private val printDocumentWriteCallback: PrintDocumentAdapterWriteCallback = object : PrintDocumentAdapterWriteCallback() {

@@ -42,7 +42,7 @@ interface NotificationAccessProps {
   blockBackNavigation?: boolean;
 }
 
-const notificationImage = require("@/assets/images/permission/notification.jpg");
+const notificationImage = require("@/assets/images/permission/notification.webp");
 
 const NotificationAccess: React.FC<NotificationAccessProps> = ({
   navigation,
