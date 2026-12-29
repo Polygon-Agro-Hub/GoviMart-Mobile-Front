@@ -510,24 +510,50 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
   const deletePackage = (id: number) => {
     isCartSyncingRef.current = true;
     dispatch(setCartSyncing(true));
-    deletedPackageIdsRef.current.add(id);
-    if (packageSyncTimersRef.current[id]) {
-      clearTimeout(packageSyncTimersRef.current[id]);
-      delete packageSyncTimersRef.current[id];
-    }
+
+    const remainingAfterDelete = packagesRef.current.filter((p) => p.id !== id);
+    const remainingValidAddOnIds = new Set<number>();
+    remainingAfterDelete.forEach((p) => {
+      if (String(p.useOfPack || "Main") !== "Add-on" && !p.isUnavailable) {
+        (p.addOnPacks || []).forEach((ao) =>
+          remainingValidAddOnIds.add(Number(ao.id)),
+        );
+      }
+    });
+    const orphanedAddOnIds = remainingAfterDelete
+      .filter(
+        (p) =>
+          String(p.useOfPack || "Main") === "Add-on" &&
+          !remainingValidAddOnIds.has(Number(p.id)),
+      )
+      .map((p) => p.id);
+    const idsToClear = [id, ...orphanedAddOnIds];
+
+    idsToClear.forEach((pkgId) => {
+      deletedPackageIdsRef.current.add(pkgId);
+      if (packageSyncTimersRef.current[pkgId]) {
+        clearTimeout(packageSyncTimersRef.current[pkgId]);
+        delete packageSyncTimersRef.current[pkgId];
+      }
+    });
+
     dispatch(removePackage(id));
     if (token) {
       const promiseKey = `del-pkg-${id}-${Date.now()}`;
       const p = cartService
         .removeCartPackage(id)
         .then(() => {
-          deletedPackageIdsRef.current.delete(id);
-          dispatch(clearDeletedPackageId(id));
+          idsToClear.forEach((pkgId) => {
+            deletedPackageIdsRef.current.delete(pkgId);
+            dispatch(clearDeletedPackageId(pkgId));
+          });
         })
         .catch((err) => {
           console.error("Failed DB sync for deletePackage:", err);
-          deletedPackageIdsRef.current.delete(id);
-          dispatch(clearDeletedPackageId(id));
+          idsToClear.forEach((pkgId) => {
+            deletedPackageIdsRef.current.delete(pkgId);
+            dispatch(clearDeletedPackageId(pkgId));
+          });
           syncAndCheckCart(true);
         })
         .finally(() => {
