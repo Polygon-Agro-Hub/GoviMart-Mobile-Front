@@ -386,7 +386,6 @@ export const buildInvoiceHtml = (
   <title>Invoice - ${invoice.invoiceNumber}</title>
   <style>
     @page {
-      size: A4;
       margin: 0;
     }
     * {
@@ -412,12 +411,21 @@ export const buildInvoiceHtml = (
       color: #3E206D;
       margin-bottom: 12px;
     }
-    .company-header {
-      display: grid;
-      grid-template-columns: 3fr 2fr;
-      column-gap: 0;
+    .layout-table {
+      width: 100%;
+      border-collapse: collapse;
       margin-bottom: 12px;
-      align-items: flex-start;
+    }
+    .layout-table > tbody > tr > td {
+      vertical-align: top;
+      padding: 0;
+    }
+    .layout-col-left {
+      width: 60%;
+      padding-right: 10px;
+    }
+    .layout-col-right {
+      width: 40%;
     }
     .company-details {
       font-size: 11px;
@@ -449,14 +457,6 @@ export const buildInvoiceHtml = (
     }
     .brand-fallback span {
       color: #16A34A;
-    }
-    .info-grid {
-      display: grid;
-      grid-template-columns: 3fr 2fr;
-      column-gap: 0;
-      row-gap: 8px;
-      font-size: 11px;
-      margin-bottom: 12px;
     }
     .info-block {
       line-height: 1.5;
@@ -629,25 +629,35 @@ export const buildInvoiceHtml = (
 <body>
   <div class="invoice-title">INVOICE</div>
 
-  <div class="company-header">
-    <div class="company-details">
-      <div class="name">Polygon Holdings (Private) Ltd</div>
-      <p>No. 42/46, Nawam Mawatha, Colombo 02.</p>
-      <p>Contact No: +94 71 2 795 795 </p>
-      <p>Email Address: info@polygon.lk</p>
-    </div>
-    <div class="logo-container">
-      ${
-        logoBase64
-          ? `<img src="${logoBase64}" alt="Polygon Logo" />`
-          : `<div class="brand-fallback">Govi<span>Mart</span></div>`
-      }
-    </div>
-  </div>
+  <table class="layout-table">
+    <tbody>
+      <tr>
+        <td class="layout-col-left">
+          <div class="company-details">
+            <div class="name">Polygon Holdings (Private) Ltd</div>
+            <p>No. 42/46, Nawam Mawatha, Colombo 02.</p>
+            <p>Contact No: +94 71 2 795 795 </p>
+            <p>Email Address: info@polygon.lk</p>
+          </div>
+        </td>
+        <td class="layout-col-right">
+          <div class="logo-container">
+            ${
+              logoBase64
+                ? `<img src="${logoBase64}" alt="Polygon Logo" />`
+                : `<div class="brand-fallback">Govi<span>Mart</span></div>`
+            }
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 
-  <div class="info-grid">
-    <!-- Left Column: Bill To, Address, Invoice No, Delivery Method, Pickup Centre -->
-    <div>
+  <table class="layout-table">
+    <tbody>
+      <tr>
+        <!-- Left Column: Bill To, Address, Invoice No, Delivery Method, Pickup Centre -->
+        <td class="layout-col-left">
       <div class="info-block">
         <p class="bold-label">Bill To:</p>
         <p>${cleanTitle ? `${cleanTitle}. ` : ""}${billing.fullName || "Valued Customer"}</p>
@@ -706,31 +716,33 @@ export const buildInvoiceHtml = (
       `
           : ""
       }
-    </div>
+        </td>
 
-    <!-- Right Column: Grand Total, Payment Method, Ordered Date, Scheduled Date -->
-    <div>
-      <div class="info-block">
-        <p class="bold-label">Grand Total:</p>
-        <p class="grand-total-display">${formatCurrencyWithCommas(finalGrandTotal)}</p>
-      </div>
+        <!-- Right Column: Grand Total, Payment Method, Ordered Date, Scheduled Date -->
+        <td class="layout-col-right">
+          <div class="info-block">
+            <p class="bold-label">Grand Total:</p>
+            <p class="grand-total-display">${formatCurrencyWithCommas(finalGrandTotal)}</p>
+          </div>
 
-      <div class="info-block" style="margin-top: 12px;">
-        <p class="bold-label">Payment Method:</p>
-        <p>${paymentTypeLabel}</p>
-      </div>
+          <div class="info-block" style="margin-top: 12px;">
+            <p class="bold-label">Payment Method:</p>
+            <p>${paymentTypeLabel}</p>
+          </div>
 
-      <div class="info-block" style="margin-top: 12px;">
-        <p class="bold-label">Ordered Date:</p>
-        <p>${formatDateStr(invoice.invoiceDate)}</p>
-      </div>
+          <div class="info-block" style="margin-top: 12px;">
+            <p class="bold-label">Ordered Date:</p>
+            <p>${formatDateStr(invoice.invoiceDate)}</p>
+          </div>
 
-      <div class="info-block" style="margin-top: 12px;">
-        <p class="bold-label">Scheduled Date:</p>
-        <p>${formatDateStr(invoice.scheduledDate)}</p>
-      </div>
-    </div>
-  </div>
+          <div class="info-block" style="margin-top: 12px;">
+            <p class="bold-label">Scheduled Date:</p>
+            <p>${formatDateStr(invoice.scheduledDate)}</p>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 
   <!-- Family Pack Sections -->
   ${familyPacks

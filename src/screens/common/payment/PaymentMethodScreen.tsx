@@ -207,7 +207,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     if (isSubscription) {
       const state = navigation.getState?.();
       const routes = state?.routes || [];
-      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("ViewPackage");
+      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("SubuscriptionCart");
       if (viewPkgIdx !== -1) {
         const stepsBack = routes.length - 1 - viewPkgIdx;
         if (stepsBack > 0) {
@@ -223,7 +223,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           routes: [
             { name: "Home" },
             {
-              name: "ViewPackage",
+              name: "SubuscriptionCart",
               params: {
                 packageId: subPkg.id,
                 packageName: subPkg.name || "Package",

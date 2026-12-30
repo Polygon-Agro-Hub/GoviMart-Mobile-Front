@@ -7,13 +7,11 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Modal,
-  StyleSheet,
   Pressable,
 } from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RouteProp } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomHeader from "@/component/common/CustomHeader";
 import { AddOnPack } from "@/component/my-cart/AddOnPacksSection";
 import {
@@ -41,7 +39,6 @@ const money = (value: number) =>
   });
 
 const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
-  const insets = useSafeAreaInsets();
   const orderContext = route.params?.orderContext;
   const mainPackage = orderContext?.packages?.[0];
   const plan = orderContext?.subscriptionPlan;
@@ -83,7 +80,14 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
           ? res.data.addOnPacks
           : [];
         if (active) {
-          setAddOns(list);
+          setAddOns(
+            [...list].sort((a: AddOnPack, b: AddOnPack) =>
+              (a.name || "").localeCompare(b.name || "", undefined, {
+                sensitivity: "base",
+                numeric: true,
+              }),
+            ),
+          );
           setAddedIds((prev) =>
             prev.filter((id) => list.some((p: AddOnPack) => Number(p.id) === id)),
           );
@@ -191,7 +195,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
 
   if (!mainPackage) {
     return (
-      <View style={styles.root}>
+      <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
         <CustomHeader
           title="My Packages"
           titleColor="#000000"
@@ -199,14 +203,16 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
           showBackButton={true}
           navigation={navigation}
         />
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>No subscription package selected.</Text>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24 }}>
+          <Text style={{ fontSize: 15, color: "#64748B", marginBottom: 16, textAlign: "center" }}>
+            No subscription package selected.
+          </Text>
           <TouchableOpacity
-            style={styles.checkoutButton}
+            style={{ width: "100%", height: 50, borderRadius: 25, backgroundColor: "#000000", alignItems: "center", justifyContent: "center", marginTop: 16 }}
             onPress={() => navigation.goBack()}
             activeOpacity={0.85}
           >
-            <Text style={styles.checkoutButtonText}>Go Back</Text>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: "#FFFFFF" }}>Go Back</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -214,7 +220,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <CustomHeader
         title={headerTitle}
         titleColor="#000000"
@@ -224,104 +230,97 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
       />
 
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
         {/* Main Package section header */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Main Package</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: "#111827" }}>Main Package</Text>
           <TouchableOpacity
-            style={styles.changeButton}
+            style={{ flexDirection: "row", alignItems: "center", gap: 5 }}
             onPress={() => navigation.goBack()}
             activeOpacity={0.7}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Ionicons name="sync" size={14} color="#FF9114" />
-            <Text style={styles.changeButtonText}>Change Subscription</Text>
+            <Text style={{ fontSize: 12.5, fontWeight: "600", color: "#FF9114" }}>Change Subscription</Text>
           </TouchableOpacity>
         </View>
 
         {/* Main Package Card */}
-        <View style={styles.mainCard}>
-          <View style={styles.mainCardTop}>
+        <View style={{ backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#FF9114", borderRadius: 16, padding: 14 }}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
             {mainPackage.image ? (
               <Image
                 source={{ uri: mainPackage.image }}
-                style={styles.mainImage}
+                style={{ width: 56, height: 56, borderRadius: 28, marginRight: 14 }}
               />
             ) : (
-              <View style={[styles.mainImage, styles.imagePlaceholder]}>
+              <View style={{ width: 56, height: 56, borderRadius: 28, marginRight: 14, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" }}>
                 <Ionicons name="cube-outline" size={24} color="#94A3B8" />
               </View>
             )}
 
-            <View style={styles.mainInfo}>
-              <Text style={styles.mainName} numberOfLines={2}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: "#111827", marginBottom: 4 }} numberOfLines={2}>
                 {mainPackage.name}
               </Text>
-              <Text style={styles.mainPrice}>
+              <Text style={{ fontSize: 13.5, fontWeight: "700", color: "#111827" }}>
                 Rs. {money(mainPricePerWeek)} x {weeks}
               </Text>
             </View>
           </View>
 
-          <View style={styles.mainDivider} />
+          <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: "#E5E7EB", marginTop: 12, marginBottom: 10 }} />
 
-          <Text style={styles.totalItemsText}>
+          <Text style={{ fontSize: 12.5, fontWeight: "500", color: "#475569" }}>
             Total Items : {String(mainTotalItems).padStart(2, "0")}
           </Text>
         </View>
 
         {/* Add-On Section */}
         {loadingAddOns ? (
-          <View style={styles.loaderWrap}>
+          <View style={{ paddingVertical: 28, alignItems: "center", justifyContent: "center" }}>
             <ActivityIndicator size="small" color="#FF9114" />
           </View>
         ) : addOns.length > 0 ? (
-          <View style={styles.addOnSection}>
-            <Text style={styles.addOnPrompt}>
+          <View style={{ marginTop: 18 }}>
+            <Text style={{ fontSize: 13, lineHeight: 19, color: "#64748B", textAlign: "center", paddingHorizontal: 12, marginBottom: 14 }}>
               Would you like to include an optional add-on pack with your
               subscription?
             </Text>
 
-            <View style={styles.addOnGrid}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 12 }}>
               {addOns.map((pack) => {
                 const isAdded = addedIds.includes(Number(pack.id));
                 const savings = Number(pack.savings) || 0;
                 return (
-                  <View key={pack.id} style={styles.addOnCard}>
+                  <View
+                    key={pack.id}
+                    style={{ width: "48.5%", backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E5E7EB", borderRadius: 16, padding: 10, overflow: "hidden" }}
+                  >
                     {savings > 0 && (
-                      <View style={styles.savesBadge}>
-                        <Ionicons
-                          name="pricetag-outline"
-                          size={11}
-                          color="#FFFFFF"
-                        />
-                        <Text style={styles.savesBadgeText}>
+                      <View style={{ position: "absolute", top: 0, left: 0, zIndex: 2, flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#14805A", paddingHorizontal: 8, paddingVertical: 4, borderBottomRightRadius: 12 }}>
+                        <Ionicons name="pricetag-outline" size={11} color="#FFFFFF" />
+                        <Text style={{ fontSize: 10, fontWeight: "700", color: "#FFFFFF" }}>
                           Saves Rs. {money(savings)}
                         </Text>
                       </View>
                     )}
-                    <View style={styles.addOnCardHeader}>
+                    <View style={{ alignItems: "center", marginTop: 14 }}>
                       {pack.image ? (
                         <Image
                           source={{ uri: pack.image }}
-                          style={styles.addOnImage}
+                          style={{ width: 52, height: 52, borderRadius: 26 }}
                         />
                       ) : (
-                        <View
-                          style={[styles.addOnImage, styles.imagePlaceholder]}
-                        >
-                          <Ionicons
-                            name="cube-outline"
-                            size={20}
-                            color="#94A3B8"
-                          />
+                        <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: "#F1F5F9", alignItems: "center", justifyContent: "center" }}>
+                          <Ionicons name="cube-outline" size={20} color="#94A3B8" />
                         </View>
                       )}
 
-                      <Text style={styles.addOnName} numberOfLines={2}>
+                      <Text style={{ fontSize: 12.5, fontWeight: "700", color: "#111827", textAlign: "center", marginTop: 8 }} numberOfLines={2}>
                         {pack.name}
                       </Text>
 
@@ -329,13 +328,13 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
                         onPress={() => setOpenDetailId(Number(pack.id))}
                         hitSlop={{ top: 6, bottom: 6, left: 10, right: 10 }}
                       >
-                        <Text style={styles.detailsLink}>Details</Text>
+                        <Text style={{ fontSize: 12, color: "#FF9114", textDecorationLine: "underline", marginTop: 3 }}>Details</Text>
                       </TouchableOpacity>
                     </View>
 
-                    <Text style={styles.addOnPrice}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: "#111827", marginTop: 10, marginBottom: 6 }}>
                       Rs. {money(pack.price)}
-                      <Text style={styles.perPackText}> / per pack</Text>
+                      <Text style={{ fontSize: 10, fontWeight: "400", color: "#64748B" }}> / per pack</Text>
                     </Text>
 
                     {Array.isArray(pack.items) &&
@@ -344,12 +343,12 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
                         return (
                           <View
                             key={`${pack.id}-${item.name}-${idx}`}
-                            style={styles.addOnItemRow}
+                            style={{ flexDirection: "row", alignItems: "center", paddingVertical: 3, borderBottomWidth: 1, borderColor: "#F1F5F9" }}
                           >
-                            <Text style={styles.addOnItemName} numberOfLines={1}>
+                            <Text style={{ flex: 1, fontSize: 11.5, color: "#64748B", marginRight: 4 }} numberOfLines={1}>
                               {item.name}
                             </Text>
-                            <Text style={styles.addOnItemCount}>
+                            <Text style={{ fontSize: 11.5, fontWeight: "600", color: "#111827", marginRight: 4 }}>
                               {String(item.count).padStart(2, "0")}
                             </Text>
                             <View
@@ -369,32 +368,24 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
                                 accessibilityLabel={`Info about ${item.name}`}
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                               >
-                                <Ionicons
-                                  name="information-circle"
-                                  size={16}
-                                  color="#000000"
-                                />
+                                <Ionicons name="information-circle" size={16} color="#000000" />
                               </TouchableOpacity>
                             </View>
                           </View>
                         );
                       })}
 
-                    <View style={styles.cardActionWrap}>
+                    <View style={{ marginTop: "auto", paddingTop: 10 }}>
                       {isAdded ? (
-                        <View style={styles.addedRow}>
-                          <View style={styles.addedPill}>
-                            <Ionicons
-                              name="checkmark-circle"
-                              size={16}
-                              color="#047857"
-                            />
-                            <Text style={styles.addedPillText}>Added</Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, height: 36, borderRadius: 18, backgroundColor: "#ECFDF5" }}>
+                            <Ionicons name="checkmark-circle" size={16} color="#047857" />
+                            <Text style={{ fontSize: 12, fontWeight: "600", color: "#047857" }}>Added</Text>
                           </View>
                           <TouchableOpacity
                             onPress={() => handleRemove(pack.id)}
                             accessibilityLabel={`Remove ${pack.name}`}
-                            style={styles.trashButton}
+                            style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: "#F1F5F9", alignItems: "center", justifyContent: "center" }}
                             activeOpacity={0.75}
                           >
                             <Ionicons name="trash" size={16} color="#F43F5E" />
@@ -403,10 +394,10 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
                       ) : (
                         <TouchableOpacity
                           onPress={() => handleAdd(pack.id)}
-                          style={styles.addButton}
+                          style={{ height: 36, borderRadius: 18, backgroundColor: "#000000", alignItems: "center", justifyContent: "center" }}
                           activeOpacity={0.85}
                         >
-                          <Text style={styles.addButtonText}>
+                          <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFFFFF" }}>
                             Add to the Cart
                           </Text>
                         </TouchableOpacity>
@@ -418,9 +409,9 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
             </View>
 
             {totalAddOnSavings > 0 && (
-              <View style={styles.congratsBanner}>
-                <Text style={styles.congratsTitle}>Congratulations!</Text>
-                <Text style={styles.congratsBody}>
+              <View style={{ marginTop: 14, backgroundColor: "#ECFDF5", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 }}>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: "#10B981", marginBottom: 4 }}>Congratulations!</Text>
+                <Text style={{ fontSize: 11.5, lineHeight: 16, color: "#10B981" }}>
                   You&apos;ve saved Rs. {money(totalAddOnSavings)} compared to
                   the average market price by purchasing our add-on packages.
                   Enjoy more value for less!
@@ -433,39 +424,46 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
 
       {/* Bottom Summary & CTA */}
       <View
-        style={[
-          styles.summaryContainer,
-          { paddingBottom: Math.max(insets.bottom, 16) },
-        ]}
+        style={{
+          backgroundColor: "#FFFFFF",
+          borderTopWidth: 1,
+          borderColor: "#F1F5F9",
+          paddingHorizontal: 16,
+          paddingTop: 14,
+          paddingBottom: 16,
+        }}
       >
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Main Packages</Text>
-          <Text style={styles.summaryTotalValue}>Rs. {money(mainTotal)}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+          <Text style={{ fontSize: 13.5, fontWeight: "500", color: "#475469" }}>Main Packages</Text>
+          <Text style={{ fontSize: 14.5, fontWeight: "800", color: "#111827" }}>Rs. {money(mainTotal)}</Text>
         </View>
-        <View style={styles.summarySubRow}>
-          <Text style={styles.summarySubLabel} numberOfLines={1}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, backgroundColor: "#F2F2F6" }}>
+          <Text style={{ flex: 1, fontSize: 12, lineHeight: 18, fontWeight: "500", color: "#111827" }} numberOfLines={1}>
             {mainPackage.name || plan?.title}
           </Text>
-          <Text style={styles.summarySubValue}>
+          <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: "600", color: "#111827" }}>
             Rs. {money(mainPricePerWeek)} x {weeks}
           </Text>
         </View>
 
         {addedList.length > 0 && (
           <>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Add-On Packages</Text>
-              <Text style={styles.summaryTotalValue}>
+            <View style={{ height: 1, backgroundColor: "#F1F5F9", marginVertical: 10 }} />
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+              <Text style={{ fontSize: 13.5, fontWeight: "500", color: "#475469" }}>Add-On Packages</Text>
+              <Text style={{ fontSize: 14.5, fontWeight: "800", color: "#111827" }}>
                 Rs. {money(addOnTotal)}
               </Text>
             </View>
             {addedList.map((pack) => (
-              <View key={`summary-${pack.id}`} style={styles.summarySubRow}>
-                <Text style={styles.summarySubLabel} numberOfLines={1}>
+              <View
+                key={`summary-${pack.id}`}
+                style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, backgroundColor: "#F2F2F6" }}
+              >
+                <Text style={{ flex: 1, fontSize: 12, lineHeight: 18, fontWeight: "500", color: "#111827" }} numberOfLines={1}>
                   {pack.name}
                 </Text>
-                <Text style={styles.summarySubValue}>
+                <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: "600", color: "#111827" }}>
                   Rs. {money(pack.price)} x {weeks}
                 </Text>
               </View>
@@ -474,11 +472,11 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
         )}
 
         <TouchableOpacity
-          style={styles.checkoutButton}
+          style={{ width: "100%", height: 50, borderRadius: 25, backgroundColor: "#000000", alignItems: "center", justifyContent: "center", marginTop: 16 }}
           onPress={handleCheckout}
           activeOpacity={0.85}
         >
-          <Text style={styles.checkoutButtonText}>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: "#FFFFFF" }}>
             Go to Checkout (Rs. {money(grandTotal)})
           </Text>
         </TouchableOpacity>
@@ -492,15 +490,28 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
         onRequestClose={() => setOpenDetailId(null)}
       >
         <Pressable
-          style={styles.modalBackdrop}
+          style={{ flex: 1, backgroundColor: "rgba(15, 23, 42, 0.18)", justifyContent: "center", alignItems: "center", paddingHorizontal: 24 }}
           onPress={() => setOpenDetailId(null)}
         >
           <Pressable
-            style={styles.detailPopover}
+            style={{
+              width: "100%",
+              maxWidth: 320,
+              backgroundColor: "#FFFFFF",
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: "#E5E7EB",
+              padding: 16,
+              shadowColor: "#000",
+              shadowOpacity: 0.14,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 8,
+            }}
             onPress={(e) => e.stopPropagation()}
           >
-            <View style={styles.popoverHeader}>
-              <Text style={styles.popoverTitle}>{openPack?.name}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8, gap: 8 }}>
+              <Text style={{ flex: 1, fontSize: 14, fontWeight: "700", color: "#111827" }}>{openPack?.name}</Text>
               <TouchableOpacity
                 onPress={() => setOpenDetailId(null)}
                 accessibilityLabel="Close details"
@@ -509,7 +520,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
                 <Ionicons name="close-circle" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
-            <Text style={styles.popoverBody}>
+            <Text style={{ fontSize: 12.5, lineHeight: 18, color: "#64748B" }}>
               {openPack?.description || "No description available."}
             </Text>
           </Pressable>
@@ -519,365 +530,5 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 24,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  emptyText: {
-    fontSize: 15,
-    color: "#64748B",
-    marginBottom: 16,
-    textAlign: "center",
-  },
-  sectionHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#111827",
-  },
-  changeButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  changeButtonText: {
-    fontSize: 12.5,
-    fontWeight: "600",
-    color: "#FF9114",
-  },
-  mainCard: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#FF9114",
-    borderRadius: 16,
-    padding: 14,
-  },
-  mainCardTop: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  mainImage: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    marginRight: 14,
-  },
-  imagePlaceholder: {
-    backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mainInfo: {
-    flex: 1,
-  },
-  mainName: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: 4,
-  },
-  mainPrice: {
-    fontSize: 13.5,
-    fontWeight: "700",
-    color: "#111827",
-  },
-  mainDivider: {
-    borderTopWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "#E5E7EB",
-    marginTop: 12,
-    marginBottom: 10,
-  },
-  totalItemsText: {
-    fontSize: 12.5,
-    fontWeight: "500",
-    color: "#475569",
-  },
-  loaderWrap: {
-    paddingVertical: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addOnSection: {
-    marginTop: 18,
-  },
-  congratsBanner: {
-    marginTop: 14,
-    backgroundColor: "#ECFDF5",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  congratsTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#10B981",
-    marginBottom: 4,
-  },
-  congratsBody: {
-    fontSize: 11.5,
-    lineHeight: 16,
-    color: "#10B981",
-  },
-  addOnPrompt: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: "#64748B",
-    textAlign: "center",
-    paddingHorizontal: 12,
-    marginBottom: 14,
-  },
-  addOnGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    rowGap: 12,
-  },
-  addOnCard: {
-    width: "48.5%",
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 16,
-    padding: 10,
-    overflow: "hidden",
-  },
-  savesBadge: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    zIndex: 2,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#14805A",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderBottomRightRadius: 12,
-  },
-  savesBadgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  addOnCardHeader: {
-    alignItems: "center",
-    marginTop: 14,
-  },
-  addOnImage: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-  },
-  addOnName: {
-    fontSize: 12.5,
-    fontWeight: "700",
-    color: "#111827",
-    textAlign: "center",
-    marginTop: 8,
-  },
-  detailsLink: {
-    fontSize: 12,
-    color: "#FF9114",
-    textDecorationLine: "underline",
-    marginTop: 3,
-  },
-  addOnPrice: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: "#111827",
-    marginTop: 10,
-    marginBottom: 6,
-  },
-  perPackText: {
-    fontSize: 10,
-    fontWeight: "400",
-    color: "#64748B",
-  },
-  addOnItemRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 3,
-    borderBottomWidth: 1,
-    borderColor: "#F1F5F9",
-  },
-  addOnItemName: {
-    flex: 1,
-    fontSize: 11.5,
-    color: "#64748B",
-    marginRight: 4,
-  },
-  addOnItemCount: {
-    fontSize: 11.5,
-    fontWeight: "600",
-    color: "#111827",
-    marginRight: 4,
-  },
-  cardActionWrap: {
-    marginTop: "auto",
-    paddingTop: 10,
-  },
-  addButton: {
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#000000",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  addButtonText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  addedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  addedPill: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#ECFDF5",
-  },
-  addedPillText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: "#047857",
-  },
-  trashButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  summaryContainer: {
-    backgroundColor: "#FFFFFF",
-    borderTopWidth: 1,
-    borderColor: "#F1F5F9",
-    paddingHorizontal: 16,
-    paddingTop: 14,
-  },
-  summaryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 4,
-  },
-  summaryLabel: {
-    fontSize: 13.5,
-    fontWeight: "500",
-    color: "#64748B",
-  },
-  summaryTotalValue: {
-    fontSize: 14.5,
-    fontWeight: "800",
-    color: "#111827",
-  },
-  summarySubRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 2,
-    gap: 12,
-  },
-  summarySubLabel: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: "500",
-    color: "#111827",
-  },
-  summarySubValue: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#111827",
-  },
-  summaryDivider: {
-    height: 1,
-    backgroundColor: "#F1F5F9",
-    marginVertical: 10,
-  },
-  checkoutButton: {
-    width: "100%",
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: "#000000",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 16,
-  },
-  checkoutButtonText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#FFFFFF",
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(15, 23, 42, 0.18)",
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 24,
-  },
-  detailPopover: {
-    width: "100%",
-    maxWidth: 320,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    padding: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-  },
-  popoverHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-    gap: 8,
-  },
-  popoverTitle: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#111827",
-  },
-  popoverBody: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: "#64748B",
-  },
-});
 
 export default SubuscriptionCart;
