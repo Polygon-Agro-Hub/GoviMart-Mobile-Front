@@ -108,6 +108,23 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     return ids;
   }, [mainPackages]);
 
+  const totalAddOnSavings = React.useMemo(() => {
+    const seenIds = new Set<number>();
+    let total = 0;
+    mainPackages.forEach((mp) => {
+      (mp.addOnPacks || []).forEach((ao) => {
+        const aoId = Number(ao.id);
+        if (!cartPackageIdSet.has(aoId) || seenIds.has(aoId)) return;
+        seenIds.add(aoId);
+        const cartPkg = packages.find((p) => Number(p.id) === aoId);
+        const qty = Number(cartPkg?.quantity) || 1;
+        const sav = Math.max(0, Number((ao as AddOnPack).savings) || 0);
+        total += sav * qty;
+      });
+    });
+    return Math.round(total * 100) / 100;
+  }, [mainPackages, cartPackageIdSet, packages]);
+
   // Render any orphaned Add-on packages (whose main package was removed) as regular cards
   const standaloneAddOnPackages = React.useMemo(
     () =>
@@ -947,7 +964,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
               {savedAmount > 0 && (
                 <View
                   style={{
-                    backgroundColor: "#EDFBF2",
+                    backgroundColor: "#E6FFF9",
                     borderRadius: 20,
                     paddingVertical: 14,
                     paddingHorizontal: 18,
@@ -959,7 +976,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
                     style={{
                       fontSize: 16,
                       fontWeight: "700",
-                      color: "#166534",
+                      color: "#16896C",
                       marginBottom: 4,
                     }}
                   >
@@ -968,12 +985,46 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
                   <Text
                     style={{
                       fontSize: 14,
-                      color: "#334155",
+                      color: "#16896C",
                       lineHeight: 20,
                     }}
                   >
                     You’ll save Rs. {formatPrice(savedAmount)} compared to the
                     market price.
+                  </Text>
+                </View>
+              )}
+
+              {/* Add-On Package Savings Banner */}
+              {totalAddOnSavings > 0 && (
+                <View
+                  style={{
+                    backgroundColor: "#E6FFF9",
+                    borderRadius: 16,
+                    paddingVertical: 14,
+                    paddingHorizontal: 18,
+                    marginTop: savedAmount > 0 ? 0 : 14,
+                    marginBottom: 14,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 15,
+                      fontWeight: "700",
+                      color: "#16896C",
+                      marginBottom: 4,
+                    }}
+                  >
+                    Congratulations!
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      color: "#16896C",
+                      lineHeight: 19,
+                    }}
+                  >
+                    You&apos;ve saved Rs. {formatPrice(totalAddOnSavings)} compared to the average market price by purchasing our Add-on Packages. Enjoy more value for less!
                   </Text>
                 </View>
               )}

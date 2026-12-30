@@ -29,6 +29,7 @@ interface CouponModalProps {
   appliedCouponCodes?: string[];
   hasSellingVoucher?: boolean;
   deliveryMethod?: "home" | "pickup" | string;
+  deliveryCharge?: number;
   cartTotal?: number;
   packageTotal?: number;
   hasPackages?: boolean;
@@ -128,6 +129,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
   appliedCouponCodes = [],
   hasSellingVoucher = false,
   deliveryMethod = "home",
+  deliveryCharge,
   cartTotal = 0,
   packageTotal = 0,
   hasPackages = false,
@@ -326,11 +328,17 @@ const CouponModal: React.FC<CouponModalProps> = ({
       (c) => String(c.code || "").toUpperCase() === trimmed,
     );
 
-    if (isPickup && localMatch && isFreeDeliveryType(localMatch.type)) {
-      setErrorMessage(
-        "Free delivery coupons are not applicable for pickup orders.",
-      );
-      return;
+    if (localMatch && isFreeDeliveryType(localMatch.type)) {
+      if (isPickup) {
+        setErrorMessage(
+          "Free delivery coupons are not applicable for pickup orders.",
+        );
+        return;
+      }
+      if (deliveryCharge !== undefined && Number(deliveryCharge) <= 0) {
+        setErrorMessage("Delivery is already free for this order.");
+        return;
+      }
     }
 
     if (isVoucherExhausted(localMatch)) {
@@ -382,11 +390,17 @@ const CouponModal: React.FC<CouponModalProps> = ({
         const couponType = res.data.type || "";
         const isFreeDelivery = isFreeDeliveryType(couponType);
 
-        if (isPickup && isFreeDelivery) {
-          setErrorMessage(
-            "Free delivery coupons are not applicable for pickup orders.",
-          );
-          return;
+        if (isFreeDelivery) {
+          if (isPickup) {
+            setErrorMessage(
+              "Free delivery coupons are not applicable for pickup orders.",
+            );
+            return;
+          }
+          if (deliveryCharge !== undefined && Number(deliveryCharge) <= 0) {
+            setErrorMessage("Delivery is already free for this order.");
+            return;
+          }
         }
 
         const matchByCode = coupons.find(

@@ -2361,6 +2361,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             });
           }}
           deliveryMethod={orderContext?.deliveryMethod || "home"}
+          deliveryCharge={effectiveDeliveryCharge}
           cartTotal={remainingCouponCartTotal}
           packageTotal={remainingCouponPackageTotal}
           hasPackages={hasPackageInCart}
