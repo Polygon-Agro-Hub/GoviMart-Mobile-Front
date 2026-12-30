@@ -37,6 +37,14 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
   const iconRefs = useRef<Record<string, View | null>>({});
   const { infoPopup, openInfoForElement, closeInfoPopup } = usePackageItemInfo();
 
+  // Show add-on packs in A-Z order
+  const sortedAddOns = [...addOns].sort((a, b) =>
+    (a.name || "").localeCompare(b.name || "", undefined, {
+      sensitivity: "base",
+      numeric: true,
+    }),
+  );
+
   if (addOns.length === 0) return null;
 
   const totalAddOnSavings =
@@ -56,7 +64,7 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
       </Text>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>
-        {addOns.map((pack) => {
+        {sortedAddOns.map((pack) => {
           const added = addedIds.includes(pack.id);
           const savings = Number(pack.savings) || 0;
           return (

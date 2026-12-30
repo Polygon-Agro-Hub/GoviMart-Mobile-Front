@@ -25,6 +25,7 @@ import * as Print from "expo-print";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Asset } from "expo-asset";
+import * as ImageManipulator from "expo-image-manipulator";
 import { buildInvoiceHtml, InvoiceData } from "@/utils/invoiceGenerator";
 import { getMinDeliveryDate } from "@/component/common/CustomCalendarModal";
 
@@ -381,11 +382,31 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         require("@/assets/images/public/polygon-logo.png"),
       );
       await asset.downloadAsync();
-      if (asset.localUri) {
-        const base64 = await FileSystem.readAsStringAsync(asset.localUri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        return `data:image/png;base64,${base64}`;
+      const sourceUri = asset.localUri || asset.uri;
+      if (sourceUri) {
+        try {
+          const resized = await ImageManipulator.manipulateAsync(
+            sourceUri,
+            [{ resize: { width: 420 } }],
+            {
+              compress: 0.85,
+              format: ImageManipulator.SaveFormat.PNG,
+              base64: true,
+            },
+          );
+          if (resized.base64) {
+            return `data:image/png;base64,${resized.base64}`;
+          }
+        } catch (resizeErr) {
+          console.warn("Logo resize failed, falling back to raw asset:", resizeErr);
+        }
+
+        if (asset.localUri) {
+          const base64 = await FileSystem.readAsStringAsync(asset.localUri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+          return `data:image/png;base64,${base64}`;
+        }
       }
     } catch (e) {
       console.warn("convertLogoToBase64 error:", e);
@@ -487,10 +508,10 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
 
     const isSubInvoice = Boolean(
       apiInvoice?.isSubscription ||
-        isSubscription ||
-        ["subscription", "subcription"].includes(
-          String(apiInvoice?.ordType || "").trim().toLowerCase(),
-        ),
+      isSubscription ||
+      ["subscription", "subcription"].includes(
+        String(apiInvoice?.ordType || "").trim().toLowerCase(),
+      ),
     );
 
     const invoiceData: InvoiceData = {
@@ -667,6 +688,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   const renderPdfFile = async (
     htmlContent: string,
     includeBase64: boolean = false,
+    fallbackHtmlContent?: string,
   ) => {
     try {
       return await Print.printToFileAsync({
@@ -680,10 +702,22 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         "printToFileAsync with A4 dimensions failed, retrying default:",
         firstError,
       );
-      return await Print.printToFileAsync({
-        html: htmlContent,
-        base64: includeBase64,
-      });
+      try {
+        return await Print.printToFileAsync({
+          html: htmlContent,
+          base64: includeBase64,
+        });
+      } catch (secondError) {
+        if (!fallbackHtmlContent) throw secondError;
+        console.warn(
+          "printToFileAsync default failed, retrying without embedded logo:",
+          secondError,
+        );
+        return await Print.printToFileAsync({
+          html: fallbackHtmlContent,
+          base64: includeBase64,
+        });
+      }
     }
   };
 
@@ -694,6 +728,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
       setIsDownloading(true);
       const { invoiceData, logoBase64 } = await resolveInvoiceData();
       const htmlContent = buildInvoiceHtml(invoiceData, logoBase64);
+      const fallbackHtmlContent = logoBase64
+        ? buildInvoiceHtml(invoiceData, "")
+        : undefined;
 
       const cleanInvoiceNumber = invoiceData.invoiceNumber.replace(
         /[^a-zA-Z0-9_-]/g,
@@ -702,7 +739,17 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
       const targetFileName = `Invoice_${cleanInvoiceNumber}.pdf`;
 
       if (Platform.OS === "android") {
-        const { base64: pdfBase64 } = await renderPdfFile(htmlContent, true);
+        const printed = await renderPdfFile(
+          htmlContent,
+          true,
+          fallbackHtmlContent,
+        );
+        let pdfBase64 = printed.base64;
+        if (!pdfBase64 && printed.uri) {
+          pdfBase64 = await FileSystem.readAsStringAsync(printed.uri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+        }
         if (!pdfBase64) {
           throw new Error("Failed to generate invoice PDF.");
         }
@@ -741,20 +788,23 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         return;
       }
 
-      const { uri } = await renderPdfFile(htmlContent);
-
-      const namedUri = `${FileSystem.cacheDirectory}${targetFileName}`;
-      await FileSystem.deleteAsync(namedUri, { idempotent: true });
-      await FileSystem.copyAsync({ from: uri, to: namedUri });
+      const namedUri = await createNamedPdf(
+        htmlContent,
+        targetFileName,
+        fallbackHtmlContent,
+      );
 
       await Sharing.shareAsync(namedUri, {
         mimeType: "application/pdf",
         UTI: "com.adobe.pdf",
         dialogTitle: targetFileName,
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Invoice generation error:", error);
-      Alert.alert("Error", "Failed to generate invoice. Please try again.");
+      Alert.alert(
+        "Error",
+        error?.message || "Failed to generate invoice. Please try again.",
+      );
     } finally {
       setIsDownloading(false);
     }
@@ -763,26 +813,39 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
   const createNamedPdf = async (
     htmlContent: string,
     fileName: string,
+    fallbackHtmlContent?: string,
   ): Promise<string> => {
     const namedUri = `${FileSystem.cacheDirectory}${fileName}`;
+    const printed = await renderPdfFile(
+      htmlContent,
+      false,
+      fallbackHtmlContent,
+    );
 
     try {
-      const { uri } = await renderPdfFile(htmlContent);
       await FileSystem.deleteAsync(namedUri, { idempotent: true });
-      await FileSystem.copyAsync({ from: uri, to: namedUri });
+      await FileSystem.copyAsync({ from: printed.uri, to: namedUri });
       return namedUri;
     } catch (copyError) {
       console.warn(
-        "Copy rename failed, falling back to base64 write:",
+        "Copy rename failed, falling back to documentDirectory:",
         copyError,
       );
     }
 
-    const { base64: pdfBase64 } = await Print.printToFileAsync({
-      html: htmlContent,
-      base64: true,
-    });
-    if (!pdfBase64) throw new Error("Failed to generate invoice PDF.");
+    const fallbackPrinted = await renderPdfFile(
+      htmlContent,
+      true,
+      fallbackHtmlContent,
+    );
+    const pdfBase64 =
+      fallbackPrinted.base64 ||
+      (fallbackPrinted.uri
+        ? await FileSystem.readAsStringAsync(fallbackPrinted.uri, {
+          encoding: FileSystem.EncodingType.Base64,
+        })
+        : "");
+    if (!pdfBase64) return printed.uri;
 
     const fallbackUri = `${FileSystem.documentDirectory}${fileName}`;
     await FileSystem.deleteAsync(fallbackUri, { idempotent: true });
@@ -809,13 +872,20 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
 
       const { invoiceData, logoBase64 } = await resolveInvoiceData();
       const htmlContent = buildInvoiceHtml(invoiceData, logoBase64);
+      const fallbackHtmlContent = logoBase64
+        ? buildInvoiceHtml(invoiceData, "")
+        : undefined;
       const cleanInvoiceNumber = invoiceData.invoiceNumber.replace(
         /[^a-zA-Z0-9_-]/g,
         "_",
       );
       const targetFileName = `Invoice_${cleanInvoiceNumber}.pdf`;
 
-      const namedUri = await createNamedPdf(htmlContent, targetFileName);
+      const namedUri = await createNamedPdf(
+        htmlContent,
+        targetFileName,
+        fallbackHtmlContent,
+      );
 
       await Sharing.shareAsync(namedUri, {
         mimeType: "application/pdf",
@@ -1082,7 +1152,7 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
               }}
             >
               <Text style={{ fontSize: 13, color: "#60647A" }}>
-                {subPackageName}
+                For Packages
               </Text>
               <Text
                 style={{ fontSize: 13, fontWeight: "600", color: "#222222" }}

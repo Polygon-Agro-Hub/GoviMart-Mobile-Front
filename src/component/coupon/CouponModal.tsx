@@ -106,9 +106,7 @@ const getFixedAmountError = ({
 
   const limit = Number(priceLimit) || 0;
 
-  if (Number(checkLimit) === 1 && limit > 0) {
-    if (base >= limit) return null;
-
+  if (Number(checkLimit) === 1 && limit > 0 && base < limit) {
     return pkgOnly
       ? `This ${label} is valid only for packages in your order. A minimum package total of Rs. ${formatLimit(limit)} is required.`
       : `A minimum order total of Rs. ${formatLimit(limit)} is required to use this ${label}.`;
@@ -116,7 +114,7 @@ const getFixedAmountError = ({
 
   if (amount >= base) {
     return pkgOnly
-      ? `This ${label} is valid only for packages in your order. Package total must be greater than the ${label} value.`
+      ? `Package total must be greater than the ${label} value.`
       : `Order total must be greater than the ${label} value.`;
   }
 
