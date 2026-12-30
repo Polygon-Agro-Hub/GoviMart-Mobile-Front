@@ -207,7 +207,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     if (isSubscription) {
       const state = navigation.getState?.();
       const routes = state?.routes || [];
-      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("ViewPackage");
+      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("SubuscriptionCart");
       if (viewPkgIdx !== -1) {
         const stepsBack = routes.length - 1 - viewPkgIdx;
         if (stepsBack > 0) {
@@ -223,7 +223,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           routes: [
             { name: "Home" },
             {
-              name: "ViewPackage",
+              name: "SubuscriptionCart",
               params: {
                 packageId: subPkg.id,
                 packageName: subPkg.name || "Package",
@@ -642,6 +642,41 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const totalAmount = Math.max(
     0,
     baseTotal - couponDiscountAmount - deliveryFeeDiscount,
+  );
+
+  const initialCouponCartTotal = Math.max(
+    0,
+    (orderContext?.packageTotal || 0) +
+      (orderContext?.productTotal || 0) -
+      (orderContext?.discount || 0),
+  );
+  const initialCouponPackageTotal = Math.max(
+    0,
+    Number(orderContext?.packageTotal || 0),
+  );
+  const packageOnlyCouponDiscount = Number(
+    (
+      appliedCoupons.reduce((sum, c) => {
+        if (
+          c.isFreeDelivery ||
+          String(c.applicatedTo || "").trim().toLowerCase() !== "package only"
+        ) {
+          return sum;
+        }
+        return sum + Math.round((Number(c.discount) || 0) * 100);
+      }, 0) / 100
+    ).toFixed(2),
+  );
+  const remainingCouponCartTotal = Math.max(
+    0,
+    Number((initialCouponCartTotal - couponDiscountAmount).toFixed(2)),
+  );
+  const remainingCouponPackageTotal = Math.max(
+    0,
+    Math.min(
+      remainingCouponCartTotal,
+      Number((initialCouponPackageTotal - packageOnlyCouponDiscount).toFixed(2)),
+    ),
   );
 
   const initialCreditBalance = Math.max(
@@ -2326,13 +2361,9 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             });
           }}
           deliveryMethod={orderContext?.deliveryMethod || "home"}
-          cartTotal={Math.max(
-            0,
-            (orderContext?.packageTotal || 0) +
-            (orderContext?.productTotal || 0) -
-            (orderContext?.discount || 0),
-          )}
-          packageTotal={orderContext?.packageTotal || 0}
+          deliveryCharge={effectiveDeliveryCharge}
+          cartTotal={remainingCouponCartTotal}
+          packageTotal={remainingCouponPackageTotal}
           hasPackages={hasPackageInCart}
           cartId={isSubscription ? undefined : orderContext?.cartId}
           isSubscription={isSubscription}
