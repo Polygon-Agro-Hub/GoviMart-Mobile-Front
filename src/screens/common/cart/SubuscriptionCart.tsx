@@ -504,6 +504,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
             style={{
               width: "100%",
               maxWidth: 320,
+              maxHeight: "75%",
               backgroundColor: "#FFFFFF",
               borderRadius: 16,
               borderWidth: 1,
@@ -527,9 +528,11 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
                 <Ionicons name="close-circle" size={20} color="#64748B" />
               </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12.5, lineHeight: 18, color: "#64748B" }}>
-              {openPack?.description || "No description available."}
-            </Text>
+            <ScrollView showsVerticalScrollIndicator={true}>
+              <Text style={{ fontSize: 12.5, lineHeight: 18, color: "#64748B" }}>
+                {openPack?.description || "No description available."}
+              </Text>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
