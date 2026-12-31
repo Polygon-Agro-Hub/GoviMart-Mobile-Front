@@ -41,6 +41,12 @@ class OrderService {
         return apiClient.get(url, { headers });
     }
 
+    async checkConfirmedSubscriptionOnDate(sheduleDate: string) {
+        const headers = await getAuthHeader();
+        const url = `${ENDPOINTS.ORDER.CHECK_CONFIRMED_SUBSCRIPTION}?sheduleDate=${encodeURIComponent(String(sheduleDate).slice(0, 10))}`;
+        return apiClient.get(url, { headers });
+    }
+
     async getSubscriptionDeliveryConfirmation(orderId: string | number, sheduleDate: string) {
         const headers = await getAuthHeader();
         const url = ENDPOINTS.ORDER.GET_SUBSCRIPTION_ORDER_CONFIRMATION
@@ -218,6 +224,7 @@ class OrderService {
         processOrderId?: number | string;
         sheduleDate?: string;
         newTotal?: number;
+        deliveryCharge?: number;
         isPaid?: number | boolean;
         amount?: number;
         moneyPaid?: number;

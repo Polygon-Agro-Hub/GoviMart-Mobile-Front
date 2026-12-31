@@ -12,6 +12,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store";
 import {
+  addPackage,
   increasePackageQuantity,
   decreasePackageQuantity,
   removePackage,
@@ -39,6 +40,7 @@ import cartService from "@/services/cart/cart.service";
 import customerService from "@/services/customer/customer.service";
 import socketService from "@/services/socket/socket.service";
 import { RootStackParamList, OrderContext } from "@/types/types";
+import AddOnPacksSection, { AddOnPack } from "@/component/my-cart/AddOnPacksSection";
 
 type NavigationProp = StackNavigationProp<RootStackParamList, "MyCart">;
 
@@ -83,6 +85,102 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
     productsRef.current = products;
     packagesRef.current = packages;
   }, [products, packages]);
+
+  const isWholesale =
+    String(userProfile?.buyerType || "").toLowerCase() === "wholesale";
+
+  const cartPackageIdSet = React.useMemo(
+    () => new Set(packages.map((p) => Number(p.id))),
+    [packages],
+  );
+
+  const mainPackages = React.useMemo(
+    () => packages.filter((p) => String(p.useOfPack || "Main") !== "Add-on"),
+    [packages],
+  );
+
+  // Add-on packages currently attached to any main package in the cart
+  const linkedAddOnIds = React.useMemo(() => {
+    const ids = new Set<number>();
+    mainPackages.forEach((mp) => {
+      (mp.addOnPacks || []).forEach((ao) => ids.add(Number(ao.id)));
+    });
+    return ids;
+  }, [mainPackages]);
+
+  const totalAddOnSavings = React.useMemo(() => {
+    const seenIds = new Set<number>();
+    let total = 0;
+    mainPackages.forEach((mp) => {
+      (mp.addOnPacks || []).forEach((ao) => {
+        const aoId = Number(ao.id);
+        if (!cartPackageIdSet.has(aoId) || seenIds.has(aoId)) return;
+        seenIds.add(aoId);
+        const cartPkg = packages.find((p) => Number(p.id) === aoId);
+        const qty = Number(cartPkg?.quantity) || 1;
+        const sav = Math.max(0, Number((ao as AddOnPack).savings) || 0);
+        total += sav * qty;
+      });
+    });
+    return Math.round(total * 100) / 100;
+  }, [mainPackages, cartPackageIdSet, packages]);
+
+  // Render any orphaned Add-on packages (whose main package was removed) as regular cards
+  const standaloneAddOnPackages = React.useMemo(
+    () =>
+      packages.filter(
+        (p) =>
+          String(p.useOfPack || "Main") === "Add-on" &&
+          !linkedAddOnIds.has(Number(p.id)),
+      ),
+    [packages, linkedAddOnIds],
+  );
+
+  const addAddOn = (addOn: AddOnPack) => {
+    if (cartPackageIdSet.has(Number(addOn.id))) return;
+    isCartSyncingRef.current = true;
+    deletedPackageIdsRef.current.delete(addOn.id);
+    dispatch(clearDeletedPackageId(addOn.id));
+    dispatch(
+      addPackage({
+        id: addOn.id,
+        name: addOn.name,
+        image: addOn.image || "",
+        price: Number(addOn.price) || 0,
+        quantity: 1,
+        totalItems: addOn.totalItems || addOn.items.reduce((s, it) => s + (it.count || 1), 0) || 1,
+        packageType: addOn.packageType || null,
+        useOfPack: "Add-on",
+        endDate: addOn.endDate || null,
+        addOnPacks: [],
+      }),
+    );
+
+    if (token) {
+      const promiseKey = `add-addon-${addOn.id}-${Date.now()}`;
+      const p = cartService
+        .syncCartPackage(addOn.id, 1)
+        .catch((err) => {
+          console.error("Failed DB sync for addAddOn:", err);
+          syncAndCheckCart(true);
+        })
+        .finally(() => {
+          activePromisesRef.current.delete(promiseKey);
+          if (activePromisesRef.current.size === 0) {
+            setTimeout(() => {
+              isCartSyncingRef.current = false;
+            }, 400);
+          }
+        });
+      activePromisesRef.current.set(promiseKey, p);
+    } else {
+      isCartSyncingRef.current = false;
+    }
+  };
+
+  const removeAddOn = (addOnId: number) => {
+    deletePackage(addOnId);
+  };
 
   const sortedProducts = React.useMemo(() => {
     return [...products].sort((a, b) =>
@@ -429,24 +527,50 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
   const deletePackage = (id: number) => {
     isCartSyncingRef.current = true;
     dispatch(setCartSyncing(true));
-    deletedPackageIdsRef.current.add(id);
-    if (packageSyncTimersRef.current[id]) {
-      clearTimeout(packageSyncTimersRef.current[id]);
-      delete packageSyncTimersRef.current[id];
-    }
+
+    const remainingAfterDelete = packagesRef.current.filter((p) => p.id !== id);
+    const remainingValidAddOnIds = new Set<number>();
+    remainingAfterDelete.forEach((p) => {
+      if (String(p.useOfPack || "Main") !== "Add-on" && !p.isUnavailable) {
+        (p.addOnPacks || []).forEach((ao) =>
+          remainingValidAddOnIds.add(Number(ao.id)),
+        );
+      }
+    });
+    const orphanedAddOnIds = remainingAfterDelete
+      .filter(
+        (p) =>
+          String(p.useOfPack || "Main") === "Add-on" &&
+          !remainingValidAddOnIds.has(Number(p.id)),
+      )
+      .map((p) => p.id);
+    const idsToClear = [id, ...orphanedAddOnIds];
+
+    idsToClear.forEach((pkgId) => {
+      deletedPackageIdsRef.current.add(pkgId);
+      if (packageSyncTimersRef.current[pkgId]) {
+        clearTimeout(packageSyncTimersRef.current[pkgId]);
+        delete packageSyncTimersRef.current[pkgId];
+      }
+    });
+
     dispatch(removePackage(id));
     if (token) {
       const promiseKey = `del-pkg-${id}-${Date.now()}`;
       const p = cartService
         .removeCartPackage(id)
         .then(() => {
-          deletedPackageIdsRef.current.delete(id);
-          dispatch(clearDeletedPackageId(id));
+          idsToClear.forEach((pkgId) => {
+            deletedPackageIdsRef.current.delete(pkgId);
+            dispatch(clearDeletedPackageId(pkgId));
+          });
         })
         .catch((err) => {
           console.error("Failed DB sync for deletePackage:", err);
-          deletedPackageIdsRef.current.delete(id);
-          dispatch(clearDeletedPackageId(id));
+          idsToClear.forEach((pkgId) => {
+            deletedPackageIdsRef.current.delete(pkgId);
+            dispatch(clearDeletedPackageId(pkgId));
+          });
           syncAndCheckCart(true);
         })
         .finally(() => {
@@ -753,7 +877,56 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
                     6,
                   )}
 
-                  {packages.map((item) => (
+                  {mainPackages.map((item) => {
+                    const addOns = !isWholesale ? item.addOnPacks || [] : [];
+                    const hasAddOns = addOns.length > 0;
+                    const addedIdsForMain = addOns
+                      .filter((ao) => cartPackageIdSet.has(Number(ao.id)))
+                      .map((ao) => ao.id);
+
+                    if (!hasAddOns) {
+                      return (
+                        <PackageCartCard
+                          key={item.id}
+                          item={item}
+                          onIncrease={increasePackage}
+                          onDecrease={decreasePackage}
+                          onDelete={deletePackage}
+                        />
+                      );
+                    }
+
+                    return (
+                      <View
+                        key={item.id}
+                        style={{
+                          borderWidth: 1,
+                          borderColor: "#FF9114",
+                          borderRadius: 20,
+                          padding: 6,
+                          marginBottom: 12,
+                        }}
+                      >
+                        <PackageCartCard
+                          item={item}
+                          onIncrease={increasePackage}
+                          onDecrease={decreasePackage}
+                          onDelete={deletePackage}
+                        />
+                        <AddOnPacksSection
+                          addOns={addOns}
+                          addedIds={addedIdsForMain}
+                          onAdd={(addOnId) => {
+                            const found = addOns.find((ao) => ao.id === addOnId);
+                            if (found) addAddOn(found);
+                          }}
+                          onRemove={removeAddOn}
+                        />
+                      </View>
+                    );
+                  })}
+
+                  {standaloneAddOnPackages.map((item) => (
                     <PackageCartCard
                       key={item.id}
                       item={item}
@@ -791,7 +964,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
               {savedAmount > 0 && (
                 <View
                   style={{
-                    backgroundColor: "#EDFBF2",
+                    backgroundColor: "#E6FFF9",
                     borderRadius: 20,
                     paddingVertical: 14,
                     paddingHorizontal: 18,
@@ -803,7 +976,7 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
                     style={{
                       fontSize: 16,
                       fontWeight: "700",
-                      color: "#166534",
+                      color: "#16896C",
                       marginBottom: 4,
                     }}
                   >
@@ -812,12 +985,46 @@ const MyCart: React.FC<Props> = ({ navigation }) => {
                   <Text
                     style={{
                       fontSize: 14,
-                      color: "#334155",
+                      color: "#16896C",
                       lineHeight: 20,
                     }}
                   >
                     You’ll save Rs. {formatPrice(savedAmount)} compared to the
                     market price.
+                  </Text>
+                </View>
+              )}
+
+              {/* Add-On Package Savings Banner */}
+              {totalAddOnSavings > 0 && (
+                <View
+                  style={{
+                    backgroundColor: "#E6FFF9",
+                    borderRadius: 16,
+                    paddingVertical: 14,
+                    paddingHorizontal: 18,
+                    marginTop: savedAmount > 0 ? 0 : 14,
+                    marginBottom: 14,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 15,
+                      fontWeight: "700",
+                      color: "#16896C",
+                      marginBottom: 4,
+                    }}
+                  >
+                    Congratulations!
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      color: "#16896C",
+                      lineHeight: 19,
+                    }}
+                  >
+                    You&apos;ve saved Rs. {formatPrice(totalAddOnSavings)} compared to the average market price by purchasing our Add-on Packages. Enjoy more value for less!
                   </Text>
                 </View>
               )}

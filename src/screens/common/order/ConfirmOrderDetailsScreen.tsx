@@ -70,7 +70,14 @@ interface CartItem {
 
 const formatScheduleDate = (raw: any): string | null => {
   if (!raw) return null;
-  const str = raw instanceof Date ? raw.toISOString() : String(raw);
+  if (raw instanceof Date || (typeof raw === "string" && /[TZ]/.test(raw))) {
+    const parsed = raw instanceof Date ? raw : new Date(raw);
+    if (!isNaN(parsed.getTime())) {
+      const sl = new Date(parsed.getTime() + 5.5 * 60 * 60 * 1000);
+      return `${MONTH_NAMES_SHORT[sl.getUTCMonth()]} ${sl.getUTCDate()}, ${sl.getUTCFullYear()}`;
+    }
+  }
+  const str = String(raw);
   const m = str.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
   if (!m) return null;
   return `${MONTH_NAMES_SHORT[parseInt(m[2], 10) - 1]} ${parseInt(m[3], 10)}, ${m[1]}`;
@@ -163,15 +170,19 @@ const ConfirmOrderDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
         ? parseFloat(order?.couponValue || 0) || 0
         : 0;
 
+    const hasSameDaySubFreeDelivery = Boolean(
+      order?.hasSameDaySubscriptionFreeDelivery,
+    );
+
+    const effectiveRawDeliveryCharge =
+      order?.curDlvrCharge != null && order?.curDlvrCharge !== ""
+        ? order.curDlvrCharge
+        : order?.delivaryCharge ?? order?.deliveryCharge ?? 0;
+
     const deliveryFee =
-      isPickup || isFreeDeliveryCoupon
+      isPickup || isFreeDeliveryCoupon || hasSameDaySubFreeDelivery
         ? 0
-        : parseFloat(
-          order?.curDlvrCharge ||
-          order?.delivaryCharge ||
-          order?.deliveryCharge ||
-          0,
-        ) || 0;
+        : parseFloat(String(effectiveRawDeliveryCharge)) || 0;
 
     const isPackageValue = order?.isPackage;
     const isZeroPackage =

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import { StackScreenProps } from "@react-navigation/stack";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/store";
@@ -164,8 +165,16 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
   );
   const iconRefs = useRef<Record<number, View | null>>({});
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const [viewCartVisible, setViewCartVisible] = useState(
     !!existingPackage || totalCartCount > 0,
+  );
+
+  // Scroll to the top every time this screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, []),
   );
 
   useEffect(() => {
@@ -348,7 +357,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
     const weeks = selectedPlan.weeks || 52;
     const subscriptionTotal = selectedPlan.price * weeks;
 
-    navigation.navigate("CheckoutScreen", {
+    navigation.navigate("SubuscriptionCart", {
       orderContext: {
         packageTotal: subscriptionTotal,
         productTotal: 0,
@@ -494,6 +503,7 @@ const ViewPackage: React.FC<Props> = ({ navigation, route }) => {
 
       {/* Product Image */}
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           flexGrow: 1,

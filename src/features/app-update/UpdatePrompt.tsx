@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Modal, Platform, Pressable, Text, View, useColorScheme, Dimensions } from "react-native";
 import LottieView from "lottie-react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -39,6 +40,16 @@ export function UpdatePrompt({
   const isDark = useColorScheme() === "dark";
   const text = { ...DEFAULT_TEXT, ...messages };
   const isForce = mode === "force";
+  const [allowBypass, setAllowBypass] = useState(false);
+
+  useEffect(() => {
+    if (!isForce || !visible) {
+      setAllowBypass(false);
+      return;
+    }
+    const timer = setTimeout(() => setAllowBypass(true), 10000);
+    return () => clearTimeout(timer);
+  }, [isForce, visible]);
 
   const cardBg = isDark ? "#1F242C" : "#FFFFFF";
   const primaryTextColor = isDark ? "#F9FAFB" : "#181A20";
@@ -53,7 +64,7 @@ export function UpdatePrompt({
       animationType="fade"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={isForce ? () => {} : onLater}
+      onRequestClose={isForce && !allowBypass ? () => {} : onLater}
     >
       <View
         style={{
@@ -318,8 +329,8 @@ export function UpdatePrompt({
               </LinearGradient>
             </Pressable>
 
-            {/* Clickable Underlined Update Later Text (Only shown when not mandatory) */}
-            {!isForce && (
+            {/* Clickable Underlined Update Later Text (Shown when not mandatory, or after 10s fallback) */}
+            {(!isForce || allowBypass) && (
               <Pressable
                 accessibilityRole="button"
                 onPress={onLater}

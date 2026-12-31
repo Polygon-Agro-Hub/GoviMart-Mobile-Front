@@ -40,6 +40,7 @@ import SavedCards from "@/screens/common/account/SavedCardsScreen";
 import SaveCardInfo from "@/screens/common/account/SaveCardInfoScreen";
 import ViewProduct from "@/screens/common/products/ViewProductScreen";
 import MyCart from "@/screens/common/cart/MyCartScreen";
+import SubuscriptionCart from "@/screens/common/cart/SubuscriptionCart";
 import CheckoutScreen from "@/screens/common/checkout/CheckoutScreen";
 import ScheduleOrder from "@/screens/common/checkout/ScheduleOrderScreen";
 import PaymentMethod from "@/screens/common/payment/PaymentMethodScreen";
@@ -246,6 +247,7 @@ export const CUSTOMER_STACK_SCREENS: StackRouteConfig[] = [
 // ============================================================================
 export const RETAIL_STACK_SCREENS: StackRouteConfig[] = [
   { name: "ViewPackage", component: ViewPackage, allowedRoles: "PUBLIC" },
+  { name: "SubuscriptionCart", component: SubuscriptionCart, allowedRoles: [ROLES.RETAIL] },
   { name: "ReviewPackage", component: ReviewPackage, allowedRoles: [ROLES.RETAIL] },
   { name: "SetQauntity", component: ChangeProductQuantity, allowedRoles: [ROLES.RETAIL] },
   { name: "ReplaceProduct", component: ReplaceProduct, allowedRoles: [ROLES.RETAIL] },
