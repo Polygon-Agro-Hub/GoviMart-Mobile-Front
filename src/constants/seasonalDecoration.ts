@@ -27,5 +27,5 @@ export const isNewYearDecorationActive = (now: Date = new Date()): boolean => {
   }
   const month = now.getMonth();
   const day = now.getDate();
-  return (month === 11 && day === 30) || (month === 0 && day >= 1 && day <= 10);
+  return (month === 11 && day === 31) || (month === 0 && day >= 1 && day <= 10);
 };
