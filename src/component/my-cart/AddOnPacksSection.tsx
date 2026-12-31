@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { View, Text, Image, TouchableOpacity } from "react-native";
+import { View, Text, Image, TouchableOpacity, Modal, Pressable, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   PackageItemInfoModal,
@@ -185,26 +185,69 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
         })}
       </View>
 
-      {/* Details popover, drawn last so it sits above the cards */}
-      {openPack && (
-        <View
+      {/* Details Modal (matches SubuscriptionCart) */}
+      <Modal
+        visible={Boolean(openPack)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpenId(null)}
+      >
+        <Pressable
           style={{
-            position: "absolute", top: 135, left: 0, right: 16, zIndex: 10, elevation: 6,
-            backgroundColor: "#FFF", borderRadius: 14, borderWidth: 1, borderColor: "#E5E7EB", padding: 12,
-            shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
+            flex: 1,
+            backgroundColor: "rgba(15, 23, 42, 0.18)",
+            justifyContent: "center",
+            alignItems: "center",
+            paddingHorizontal: 24,
           }}
+          onPress={() => setOpenId(null)}
         >
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-            <Text style={{ fontSize: 13, fontWeight: "700", flex: 1 }}>{openPack.name}</Text>
-            <TouchableOpacity onPress={() => setOpenId(null)} accessibilityLabel="Close details" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close-circle" size={18} color="#64748B" />
-            </TouchableOpacity>
-          </View>
-          <Text style={{ fontSize: 12, lineHeight: 17, color: "#64748B" }}>
-            {openPack.description || "No description available."}
-          </Text>
-        </View>
-      )}
+          <Pressable
+            style={{
+              width: "100%",
+              maxWidth: 320,
+              maxHeight: "75%",
+              backgroundColor: "#FFFFFF",
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor: "#E5E7EB",
+              padding: 16,
+              shadowColor: "#000",
+              shadowOpacity: 0.14,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 6 },
+              elevation: 8,
+            }}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 8,
+                gap: 8,
+              }}
+            >
+              <Text style={{ flex: 1, fontSize: 14, fontWeight: "700", color: "#111827" }}>
+                {openPack?.name}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setOpenId(null)}
+                accessibilityLabel="Close details"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="close-circle" size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={true}>
+              <Text style={{ fontSize: 12.5, lineHeight: 18, color: "#64748B" }}>
+                {openPack?.description || "No description available."}
+              </Text>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
       <PackageItemInfoModal infoPopup={infoPopup} onClose={closeInfoPopup} />
     </View>
   );
