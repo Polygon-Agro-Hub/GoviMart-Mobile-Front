@@ -47,10 +47,20 @@ const AddOnPacksSection: React.FC<Props> = ({ addOns, addedIds, onAdd, onRemove 
 
   if (addOns.length === 0) return null;
 
+  const totalAddOnSavings =
+    Math.round(
+      addOns
+        .filter((pack) => addedIds.includes(pack.id))
+        .reduce(
+          (sum, pack) => sum + Math.max(0, Number(pack.savings) || 0),
+          0,
+        ) * 100,
+    ) / 100;
+
   return (
     <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: "#FF9114", marginTop: 8, paddingTop: 10 }}>
       <Text style={{ fontSize: 15, fontWeight: "700", marginBottom: 10 }}>
-        Add-On Packs ({String(addOns.length).padStart(2, "0")})
+        Add-on Packages ({String(addOns.length).padStart(2, "0")})
       </Text>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 }}>

@@ -11,6 +11,7 @@ import { navigationRef } from "../navigationRef";
 import RootStackNavigator from "@/routes/Routes";
 import { GlobalAlert } from "@/component/common/AlertModal";
 import GlobalSnowOverlay from "@/component/common/GlobalSnowOverlay";
+import GlobalNewYearOverlay from "@/component/common/GlobalNewYearOverlay";
 import pushNotificationService from "@/services/notification/pushNotification.service";
 import socketService from "@/services/socket/socket.service";
 import { updateGlobalUnreadCount } from "@/store/notificationStore";
@@ -95,7 +96,8 @@ function AppContent() {
           <RootStackNavigator />
         </NavigationContainer>
         <GlobalAlert />
-        <GlobalSnowOverlay />
+        {/* <GlobalSnowOverlay /> */}
+        <GlobalNewYearOverlay />
       </SafeAreaView>
     </GestureHandlerRootView>
   );

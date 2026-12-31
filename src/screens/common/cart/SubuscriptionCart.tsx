@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   Pressable,
 } from "react-native";
 import { StackNavigationProp } from "@react-navigation/stack";
-import { RouteProp } from "@react-navigation/native";
+import { RouteProp, useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import CustomHeader from "@/component/common/CustomHeader";
 import { AddOnPack } from "@/component/my-cart/AddOnPacksSection";
@@ -61,6 +61,14 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
   const [openDetailId, setOpenDetailId] = useState<number | null>(null);
   const iconRefs = useRef<Record<string, View | null>>({});
   const { infoPopup, openInfoForElement, closeInfoPopup } = usePackageItemInfo();
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Scroll to the top every time this screen gets focus
+  useFocusEffect(
+    useCallback(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, []),
+  );
 
   useEffect(() => {
     let active = true;
@@ -115,7 +123,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
     () =>
       Math.round(
         addedList.reduce((sum, pack) => sum + (Number(pack.price) || 0), 0) *
-          100,
+        100,
       ) / 100,
     [addedList],
   );
@@ -164,9 +172,9 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
         addOnPackageIds: addedList.map((pack) => Number(pack.id)),
         subscriptionPlan: plan
           ? {
-              ...plan,
-              pricePerWeek: combinedWeeklyPrice,
-            }
+            ...plan,
+            pricePerWeek: combinedWeeklyPrice,
+          }
           : undefined,
         packages: [
           mainPackage,
@@ -190,8 +198,6 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
     });
   };
 
-  const headerTitle =
-    addedList.length > 0 ? "Add-On Packages" : "My Packages";
 
   if (!mainPackage) {
     return (
@@ -222,7 +228,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <CustomHeader
-        title={headerTitle}
+        title={"My Packages"}
         titleColor="#000000"
         backgroundColor="#FFFFFF"
         showBackButton={true}
@@ -230,6 +236,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
       />
 
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
@@ -434,7 +441,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
         }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-          <Text style={{ fontSize: 13.5, fontWeight: "500", color: "#475469" }}>Main Packages</Text>
+          <Text style={{ fontSize: 13.5, fontWeight: "500", color: "#475469" }}>Main Package</Text>
           <Text style={{ fontSize: 14.5, fontWeight: "800", color: "#111827" }}>Rs. {money(mainTotal)}</Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 4, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 6, backgroundColor: "#F2F2F6" }}>
@@ -450,7 +457,7 @@ const SubuscriptionCart: React.FC<Props> = ({ navigation, route }) => {
           <>
             <View style={{ height: 1, backgroundColor: "#F1F5F9", marginVertical: 10 }} />
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-              <Text style={{ fontSize: 13.5, fontWeight: "500", color: "#475469" }}>Add-On Packages</Text>
+              <Text style={{ fontSize: 13.5, fontWeight: "500", color: "#475469" }}>Add-on Packages</Text>
               <Text style={{ fontSize: 14.5, fontWeight: "800", color: "#111827" }}>
                 Rs. {money(addOnTotal)}
               </Text>
