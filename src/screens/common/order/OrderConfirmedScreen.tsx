@@ -816,6 +816,27 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     fallbackHtmlContent?: string,
   ): Promise<string> => {
     const namedUri = `${FileSystem.cacheDirectory}${fileName}`;
+
+    if (Platform.OS === "android") {
+      const printed = await renderPdfFile(
+        htmlContent,
+        true,
+        fallbackHtmlContent,
+      );
+      if (printed.base64) {
+        const targetUri = FileSystem.cacheDirectory
+          ? namedUri
+          : `${FileSystem.documentDirectory}${fileName}`;
+        await FileSystem.deleteAsync(targetUri, { idempotent: true });
+        await FileSystem.writeAsStringAsync(targetUri, printed.base64, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        return targetUri;
+      }
+      if (printed.uri) return printed.uri;
+      throw new Error("Failed to generate invoice PDF.");
+    }
+
     const printed = await renderPdfFile(
       htmlContent,
       false,
