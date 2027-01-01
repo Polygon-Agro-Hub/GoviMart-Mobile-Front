@@ -1,8 +1,8 @@
 diff --git a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
-index d1e413e..0f2b8b4 100644
+index d1e413e..898e3c6 100644
 --- a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
 +++ b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
-@@ -8,6 +8,7 @@ import android.print.PrintAttributes
+@@ -8,11 +8,13 @@ import android.print.PrintAttributes
  import android.print.PrintDocumentAdapter
  import android.print.PrintDocumentAdapterLayoutCallback
  import android.print.PrintDocumentAdapterWriteCallback
@@ -10,10 +10,38 @@ index d1e413e..0f2b8b4 100644
  import android.webkit.WebView
  import android.webkit.WebViewClient
  import androidx.annotation.UiThread
-@@ -88,18 +89,37 @@ internal class PrintPDFRenderTask(private val context: Context, private val opti
+ import expo.modules.kotlin.exception.CodedException
+ import java.io.File
++import java.util.concurrent.atomic.AtomicBoolean
+ 
+ import kotlin.math.roundToInt
+ 
+@@ -28,6 +30,20 @@ internal class PrintPDFRenderTask(private val context: Context, private val opti
+   private var fileDescriptor: ParcelFileDescriptor? = null
+   private lateinit var document: PrintDocumentAdapter
+   private var numberOfPages = 0
++  private val hasStartedLayout = AtomicBoolean(false)
++  private val hasCompleted = AtomicBoolean(false)
++
++  private fun finishWithSuccess(doc: PrintDocumentAdapter, file: File?, pages: Int) {
++    if (hasCompleted.compareAndSet(false, true)) {
++      callbacks.onRenderFinished(doc, file, pages)
++    }
++  }
++
++  private fun finishWithError(exception: CodedException) {
++    if (hasCompleted.compareAndSet(false, true)) {
++      callbacks.onRenderError(exception)
++    }
++  }
+ 
+   @UiThread
+   fun render(outputFile: File?, fileDescriptor: ParcelFileDescriptor?, callbacks: Callbacks) {
+@@ -87,29 +103,51 @@ internal class PrintPDFRenderTask(private val context: Context, private val opti
+     }
  
      override fun onPageFinished(view: WebView, url: String) {
-       document = view.createPrintDocumentAdapter("Document")
+-      document = view.createPrintDocumentAdapter("Document")
 -      // layout the document with appropriate print attributes
 -      document.onLayout(null, printAttributes, null, object : PrintDocumentAdapterLayoutCallback() {}, null)
 -      @SuppressLint("Range")
@@ -25,7 +53,10 @@ index d1e413e..0f2b8b4 100644
 -        document.onWrite(arrayOf(PageRange.ALL_PAGES), fileDescriptor, null, printDocumentWriteCallback)
 -      } else {
 -        callbacks.onRenderFinished(document, null, numberOfPages)
--      }
++      if (!hasStartedLayout.compareAndSet(false, true)) {
++        return
+       }
++      document = view.createPrintDocumentAdapter("Document")
 +      val attrs = printAttributes
 +      // Wait for Android WebView layout to finish before invoking onWrite
 +      document.onLayout(
@@ -60,3 +91,15 @@ index d1e413e..0f2b8b4 100644
      }
    }
    private val printDocumentWriteCallback: PrintDocumentAdapterWriteCallback = object : PrintDocumentAdapterWriteCallback() {
+     override fun onWriteFinished(pages: Array<PageRange>) {
+       // document and output file are now ready to finish
+-      callbacks.onRenderFinished(document, outputFile, numberOfPages)
++      finishWithSuccess(document, outputFile, numberOfPages)
+     }
+ 
+     override fun onWriteFailed(error: CharSequence?) {
+-      callbacks.onRenderError(PdfWriteException())
++      finishWithError(PdfWriteException())
+     }
+   }
+ 
