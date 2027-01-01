@@ -376,48 +376,23 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     }, [navigation]),
   );
 
-  const withTimeout = <T,>(
-    promise: Promise<T>,
-    ms: number,
-    label: string,
-  ): Promise<T> =>
-    new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        reject(new Error(`${label} timed out. Please try again.`));
-      }, ms);
-      promise.then(
-        (val) => {
-          clearTimeout(timer);
-          resolve(val);
-        },
-        (err) => {
-          clearTimeout(timer);
-          reject(err);
-        },
-      );
-    });
-
   const convertLogoToBase64 = async (): Promise<string> => {
     try {
       const asset = Asset.fromModule(
         require("@/assets/images/public/polygon-logo.png"),
       );
-      await withTimeout(asset.downloadAsync(), 5000, "Logo load");
+      await asset.downloadAsync();
       const sourceUri = asset.localUri || asset.uri;
       if (sourceUri) {
         try {
-          const resized = await withTimeout(
-            ImageManipulator.manipulateAsync(
-              sourceUri,
-              [{ resize: { width: 420 } }],
-              {
-                compress: 0.85,
-                format: ImageManipulator.SaveFormat.PNG,
-                base64: true,
-              },
-            ),
-            5000,
-            "Logo resize",
+          const resized = await ImageManipulator.manipulateAsync(
+            sourceUri,
+            [{ resize: { width: 420 } }],
+            {
+              compress: 0.85,
+              format: ImageManipulator.SaveFormat.PNG,
+              base64: true,
+            },
           );
           if (resized.base64) {
             return `data:image/png;base64,${resized.base64}`;
@@ -427,13 +402,9 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
         }
 
         if (asset.localUri) {
-          const base64 = await withTimeout(
-            FileSystem.readAsStringAsync(asset.localUri, {
-              encoding: FileSystem.EncodingType.Base64,
-            }),
-            5000,
-            "Logo read",
-          );
+          const base64 = await FileSystem.readAsStringAsync(asset.localUri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
           return `data:image/png;base64,${base64}`;
         }
       }
@@ -495,14 +466,10 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
 
     if (targetQueryId) {
       try {
-        const res = await withTimeout(
-          orderService.getInvoice(targetQueryId, {
-            processOrderId: processOrderId ? String(processOrderId) : undefined,
-            invNo: targetInvoiceNo && targetInvoiceNo !== "INV-PENDING" ? targetInvoiceNo : undefined,
-          }),
-          8000,
-          "Fetch invoice",
-        );
+        const res = await orderService.getInvoice(targetQueryId, {
+          processOrderId: processOrderId ? String(processOrderId) : undefined,
+          invNo: targetInvoiceNo && targetInvoiceNo !== "INV-PENDING" ? targetInvoiceNo : undefined,
+        });
         if (res.data?.status && res.data?.invoice) {
           apiInvoice = res.data.invoice.invoice || res.data.invoice;
         }
@@ -724,44 +691,32 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
     fallbackHtmlContent?: string,
   ) => {
     try {
-      return await withTimeout(
-        Print.printToFileAsync({
-          html: htmlContent,
-          width: 595,
-          height: 842,
-          base64: includeBase64,
-        }),
-        15000,
-        "PDF generation",
-      );
+      return await Print.printToFileAsync({
+        html: htmlContent,
+        width: 595,
+        height: 842,
+        base64: includeBase64,
+      });
     } catch (firstError) {
       console.warn(
         "printToFileAsync with A4 dimensions failed, retrying default:",
         firstError,
       );
       try {
-        return await withTimeout(
-          Print.printToFileAsync({
-            html: htmlContent,
-            base64: includeBase64,
-          }),
-          15000,
-          "PDF generation",
-        );
+        return await Print.printToFileAsync({
+          html: htmlContent,
+          base64: includeBase64,
+        });
       } catch (secondError) {
         if (!fallbackHtmlContent) throw secondError;
         console.warn(
           "printToFileAsync default failed, retrying without embedded logo:",
           secondError,
         );
-        return await withTimeout(
-          Print.printToFileAsync({
-            html: fallbackHtmlContent,
-            base64: includeBase64,
-          }),
-          15000,
-          "PDF generation",
-        );
+        return await Print.printToFileAsync({
+          html: fallbackHtmlContent,
+          base64: includeBase64,
+        });
       }
     }
   };
@@ -799,46 +754,29 @@ const OrderConfirmed: React.FC<Props> = ({ navigation, route }) => {
           throw new Error("Failed to generate invoice PDF.");
         }
 
-        try {
-          const permissions =
-            await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+        const permissions =
+          await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
 
-          if (!permissions.granted) {
-            Alert.alert(
-              "Permission denied",
-              "Please allow access to save the PDF.",
-            );
-            return;
-          }
-
-          const fileUri = await FileSystem.StorageAccessFramework.createFileAsync(
-            permissions.directoryUri,
-            targetFileName,
-            "application/pdf",
+        if (!permissions.granted) {
+          Alert.alert(
+            "Permission denied",
+            "Please allow access to save the PDF.",
           );
-
-          await FileSystem.writeAsStringAsync(fileUri, pdfBase64, {
-            encoding: FileSystem.EncodingType.Base64,
-          });
-
-          Alert.alert("Success", "Invoice downloaded successfully.");
-          return;
-        } catch (safErr) {
-          console.warn("SAF save failed, falling back to share sheet:", safErr);
-          const isAvailable = await Sharing.isAvailableAsync();
-          if (!isAvailable) throw safErr;
-          const fallbackUri = `${FileSystem.cacheDirectory || FileSystem.documentDirectory}${targetFileName}`;
-          await FileSystem.deleteAsync(fallbackUri, { idempotent: true });
-          await FileSystem.writeAsStringAsync(fallbackUri, pdfBase64, {
-            encoding: FileSystem.EncodingType.Base64,
-          });
-          await Sharing.shareAsync(fallbackUri, {
-            mimeType: "application/pdf",
-            UTI: "com.adobe.pdf",
-            dialogTitle: targetFileName,
-          });
           return;
         }
+
+        const fileUri = await FileSystem.StorageAccessFramework.createFileAsync(
+          permissions.directoryUri,
+          targetFileName,
+          "application/pdf",
+        );
+
+        await FileSystem.writeAsStringAsync(fileUri, pdfBase64, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+
+        Alert.alert("Success", "Invoice downloaded successfully.");
+        return;
       }
 
       const isAvailable = await Sharing.isAvailableAsync();
