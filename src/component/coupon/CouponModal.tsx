@@ -26,7 +26,10 @@ interface CouponModalProps {
     discount: number;
     isFreeDelivery: boolean;
   }) => void;
+  appliedCouponCodes?: string[];
+  hasSellingVoucher?: boolean;
   deliveryMethod?: "home" | "pickup" | string;
+  deliveryCharge?: number;
   cartTotal?: number;
   packageTotal?: number;
   hasPackages?: boolean;
@@ -49,8 +52,13 @@ const isPromoCategory = (category?: string | null) => {
   return c === "promos" || c === "promo";
 };
 
-const isVoucherCategory = (category?: string | null) =>
-  String(category || "").trim().toLowerCase() === "vouchers";
+const isSellingCategory = (category?: string | null) =>
+  String(category || "").trim().toLowerCase() === "selling";
+
+const isVoucherCategory = (category?: string | null) => {
+  const c = String(category || "").trim().toLowerCase();
+  return c === "vouchers" || c === "giveaway" || c === "selling";
+};
 
 const isFixedAmountType = (type?: string | null) =>
   String(type || "").trim().toLowerCase() === "fixed amount";
@@ -99,9 +107,7 @@ const getFixedAmountError = ({
 
   const limit = Number(priceLimit) || 0;
 
-  if (Number(checkLimit) === 1 && limit > 0) {
-    if (base >= limit) return null;
-
+  if (Number(checkLimit) === 1 && limit > 0 && base < limit) {
     return pkgOnly
       ? `This ${label} is valid only for packages in your order. A minimum package total of Rs. ${formatLimit(limit)} is required.`
       : `A minimum order total of Rs. ${formatLimit(limit)} is required to use this ${label}.`;
@@ -109,7 +115,7 @@ const getFixedAmountError = ({
 
   if (amount >= base) {
     return pkgOnly
-      ? `This ${label} is valid only for packages in your order. Package total must be greater than the ${label} value.`
+      ? `Package total must be greater than the ${label} value.`
       : `Order total must be greater than the ${label} value.`;
   }
 
@@ -120,7 +126,10 @@ const CouponModal: React.FC<CouponModalProps> = ({
   visible,
   onClose,
   onApplyCoupon,
+  appliedCouponCodes = [],
+  hasSellingVoucher = false,
   deliveryMethod = "home",
+  deliveryCharge,
   cartTotal = 0,
   packageTotal = 0,
   hasPackages = false,
@@ -158,10 +167,16 @@ const CouponModal: React.FC<CouponModalProps> = ({
 
   const isVoucherExhausted = (item?: CouponItem | null) => {
     if (!item) return false;
-    if (!isVoucherCategory(item.category)) return false;
+    const catLower = String(item.category || "").trim().toLowerCase();
     const allowCount = Number(item.allowCount) || 0;
     const usedCount = Number(item.usedCount) || 0;
-    return allowCount > 0 && usedCount >= allowCount;
+    if (catLower === "vouchers" || catLower === "giveaway") {
+      return allowCount > 0 && usedCount >= allowCount;
+    }
+    if (catLower === "selling") {
+      return allowCount > 0 && usedCount >= allowCount;
+    }
+    return false;
   };
 
   const fetchCoupons = async () => {
@@ -199,10 +214,15 @@ const CouponModal: React.FC<CouponModalProps> = ({
       if (now > end) return false;
     }
 
-    if (isVoucherCategory(item.category)) {
+    const catLower = String(item.category || "").trim().toLowerCase();
+    if (catLower === "vouchers" || catLower === "giveaway") {
       const allowCount = Number(item.allowCount) || 0;
       const usedCount = Number(item.usedCount) || 0;
       if (allowCount <= 0 || usedCount >= allowCount) return false;
+    } else if (catLower === "selling") {
+      const allowCount = Number(item.allowCount) || 0;
+      const usedCount = Number(item.usedCount) || 0;
+      if (allowCount > 0 && usedCount >= allowCount) return false;
     }
 
     return true;
@@ -211,11 +231,19 @@ const CouponModal: React.FC<CouponModalProps> = ({
   const isPickup = deliveryMethod?.toLowerCase() === "pickup";
   const hasAnyPackage = Boolean(hasPackages || Number(packageTotal) > 0);
 
+  const appliedCodesSet = React.useMemo(
+    () => new Set(appliedCouponCodes.map((c) => String(c || "").trim().toUpperCase())),
+    [appliedCouponCodes],
+  );
+
   const displayedCoupons = React.useMemo(() => {
     return coupons
       .filter((item) => {
         if (!isPromoCategory(item.category)) return false;
         if (!isValidCoupon(item)) return false;
+        if (appliedCodesSet.has(String(item.code || "").trim().toUpperCase())) {
+          return false;
+        }
         if (isPickup && isFreeDeliveryType(item.type)) {
           return false;
         }
@@ -246,7 +274,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
           numeric: true,
         }),
       );
-  }, [coupons, deliveryMethod, hasAnyPackage, cartTotal, packageTotal]);
+  }, [coupons, appliedCodesSet, deliveryMethod, hasAnyPackage, cartTotal, packageTotal]);
 
   const getCouponDescription = (item: CouponItem) => {
     const isFreeDel = isFreeDeliveryType(item.type);
@@ -284,15 +312,33 @@ const CouponModal: React.FC<CouponModalProps> = ({
       return;
     }
 
+    if (appliedCodesSet.has(trimmed)) {
+      setErrorMessage("This coupon or voucher is already applied.");
+      return;
+    }
+
+    if (appliedCodesSet.size > 0 && !hasSellingVoucher) {
+      setErrorMessage(
+        "Additional vouchers or coupons can only be added after applying a Selling voucher first.",
+      );
+      return;
+    }
+
     const localMatch = coupons.find(
       (c) => String(c.code || "").toUpperCase() === trimmed,
     );
 
-    if (isPickup && localMatch && isFreeDeliveryType(localMatch.type)) {
-      setErrorMessage(
-        "Free delivery coupons are not applicable for pickup orders.",
-      );
-      return;
+    if (localMatch && isFreeDeliveryType(localMatch.type)) {
+      if (isPickup) {
+        setErrorMessage(
+          "Free delivery coupons are not applicable for pickup orders.",
+        );
+        return;
+      }
+      if (deliveryCharge !== undefined && Number(deliveryCharge) <= 0) {
+        setErrorMessage("Delivery is already free for this order.");
+        return;
+      }
     }
 
     if (isVoucherExhausted(localMatch)) {
@@ -344,11 +390,17 @@ const CouponModal: React.FC<CouponModalProps> = ({
         const couponType = res.data.type || "";
         const isFreeDelivery = isFreeDeliveryType(couponType);
 
-        if (isPickup && isFreeDelivery) {
-          setErrorMessage(
-            "Free delivery coupons are not applicable for pickup orders.",
-          );
-          return;
+        if (isFreeDelivery) {
+          if (isPickup) {
+            setErrorMessage(
+              "Free delivery coupons are not applicable for pickup orders.",
+            );
+            return;
+          }
+          if (deliveryCharge !== undefined && Number(deliveryCharge) <= 0) {
+            setErrorMessage("Delivery is already free for this order.");
+            return;
+          }
         }
 
         const matchByCode = coupons.find(
@@ -935,26 +987,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
               </ScrollView>
 
               {/* Bottom Footnote Badge */}
-              <View
-                style={{
-                  backgroundColor: "#F3F4F6",
-                  borderRadius: 12,
-                  paddingVertical: 6,
-                  paddingHorizontal: 12,
-                  alignSelf: "center",
-                  marginTop: 10,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: "#4B5563",
-                    fontWeight: "500",
-                  }}
-                >
-                  Only one coupon can be applied for a order.
-                </Text>
-              </View>
+              
             </>
           )}
         </View>

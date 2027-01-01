@@ -14,6 +14,7 @@ import { RouteProp } from "@react-navigation/native";
 import { RootStackParamList } from "@/types/types";
 import CustomHeader from "@/component/common/CustomHeader";
 import { SummaryRow } from "@/component/order/SummaryRow";
+import { SameDayFreeDeliveryBanner } from "@/component/order/SameDayFreeDeliveryBanner";
 import LoadingPage from "@/component/common/LoadingPage";
 import { AlertModal } from "@/component/common/AlertModal";
 import orderService from "@/services/order/order.service";
@@ -51,7 +52,15 @@ interface Props {
 
 const formatLongDate = (raw: any): string => {
   if (!raw) return "N/A";
-  const str = raw instanceof Date ? raw.toISOString() : String(raw);
+  if (raw instanceof Date || (typeof raw === "string" && /[TZ]/.test(raw))) {
+    const parsed = raw instanceof Date ? raw : new Date(raw);
+    if (!isNaN(parsed.getTime())) {
+      const sl = new Date(parsed.getTime() + 5.5 * 60 * 60 * 1000);
+      const day = String(sl.getUTCDate()).padStart(2, "0");
+      return `${MONTH_NAMES[sl.getUTCMonth()]} ${day}, ${sl.getUTCFullYear()}`;
+    }
+  }
+  const str = String(raw);
   const m = str.match(/(\d{4})[-/](\d{2})[-/](\d{2})/);
   if (!m) return "N/A";
   return `${MONTH_NAMES[parseInt(m[2], 10) - 1]} ${m[3]}, ${m[1]}`;
@@ -272,7 +281,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   const [pendingConfirmPayload, setPendingConfirmPayload] = useState<{
     orderId: string | number;
     processOrderId?: string | number;
+    sheduleDate?: string;
     newTotal?: number;
+    deliveryCharge?: number;
     isPaid?: number;
     syncMoneyPaid?: boolean;
   } | null>(null);
@@ -520,8 +531,19 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     ? Math.max(0, fullTotalVal - deliveryChargeForCalc - additionalItemsTotal)
     : 0;
 
+  const isSubscriptionOrder = ["subscription", "subcription"].includes(
+    String(order?.ordType || "").trim().toLowerCase(),
+  );
+  const hasSameDaySubFreeDelivery = Boolean(
+    !isSubscriptionOrder &&
+    !isPickup &&
+    order?.hasSameDaySubscriptionFreeDelivery,
+  );
+  const isFreeDeliveryApplied =
+    isFreeDeliveryCoupon || hasSameDaySubFreeDelivery;
+
   const deliveryFeeCharged =
-    !isPickup && !isFreeDeliveryCoupon ? deliveryFee : 0;
+    !isPickup && !isFreeDeliveryApplied ? deliveryFee : 0;
 
 
   const hasLiveData = packagesTotal > 0 || itemsTotal > 0;
@@ -536,12 +558,26 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
   );
   const orderFullTotal = hasLiveData
     ? calculatedTotal
+    : hasSameDaySubFreeDelivery && deliveryFee > 0
+      ? Math.max(0, num(order?.fullTotal ?? order?.total) - deliveryFee)
+      : num(order?.fullTotal ?? order?.total);
+
+  const preConfirmDeliveryFeeCharged =
+    !isPickup && !isFreeDeliveryCoupon ? deliveryFee : 0;
+  const preConfirmCalculatedTotal = Math.max(
+    0,
+    packagesTotal +
+    itemsTotal -
+    productDiscount -
+    couponDiscount +
+    preConfirmDeliveryFeeCharged +
+    serviceFee,
+  );
+  const preConfirmOrderFullTotal = hasLiveData
+    ? preConfirmCalculatedTotal
     : num(order?.fullTotal ?? order?.total);
 
   const pay = detectPayment(order);
-  const isSubscriptionOrder = ["subscription", "subcription"].includes(
-    String(order?.ordType || "").trim().toLowerCase(),
-  );
   const creditPaid = num(order?.creditPaid);
   const isCardOrder = pay.isCard;
   const isCashOrder = pay.isCash;
@@ -644,6 +680,9 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
             ...(apiPayload.newTotal != null
               ? { newTotal: apiPayload.newTotal }
               : {}),
+            ...(apiPayload.deliveryCharge != null
+              ? { deliveryCharge: apiPayload.deliveryCharge }
+              : {}),
             isPaid: 1,
           });
           if (!resolvedConfirmedInv) {
@@ -729,6 +768,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
         processOrderId: processOrderId || undefined,
         ...(resolvedScheduleDate ? { sheduleDate: resolvedScheduleDate } : {}),
         ...(liveTotal != null ? { newTotal: liveTotal } : {}),
+        ...(hasSameDaySubFreeDelivery ? { deliveryCharge: 0 } : {}),
         isPaid: 1,
         ...(hasExtraDue ? { syncMoneyPaid: true } : {}),
       };
@@ -785,6 +825,7 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           processOrderId: processOrderId || undefined,
           ...(resolvedScheduleDate ? { sheduleDate: resolvedScheduleDate } : {}),
           ...(liveTotal != null ? { newTotal: liveTotal } : {}),
+          ...(hasSameDaySubFreeDelivery ? { deliveryCharge: 0 } : {}),
           ...(isUnpaidCardOrder ? { isPaid: 1 } : {}),
         });
         confirmedInvNo = extractConfirmedInvNo(confirmRes);
@@ -853,15 +894,21 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
     const isCashMethod = pay.isCash;
 
     const initialPaidAmount =
-      num(order?.amount) > 0 ? num(order?.amount) : orderFullTotal;
+      num(order?.amount) > 0 ? num(order?.amount) : preConfirmOrderFullTotal;
     const creditPaidVal = num(order?.creditPaid);
 
     const totalPaidCredit = creditPaidVal || 0;
-    const processOrderTotal = orderFullTotal;
+    const processOrderTotal = preConfirmOrderFullTotal;
     const remainingAfterCredit = Math.max(
       0,
       processOrderTotal - totalPaidCredit,
     );
+
+    const cancelExtraDue =
+      pay.paid && !isCashOrder
+        ? Math.round(Math.max(0, preConfirmOrderFullTotal - alreadyPaid) * 100) / 100
+        : 0;
+    const hasCancelExtraDue = cancelExtraDue >= 0.01;
 
     const cardPaidBefore =
       pay.paid && !isCashMethod
@@ -872,13 +919,13 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
       0,
       Math.min(
         cardPaidBefore,
-        remainingAfterCredit - (hasExtraDue ? extraDue : 0),
+        remainingAfterCredit - (hasCancelExtraDue ? cancelExtraDue : 0),
       ),
     );
 
     const totalCardDue =
       (isCardOrOnline && !pay.paid ? remainingAfterCredit : 0) +
-      (hasExtraDue ? extraDue : 0);
+      (hasCancelExtraDue ? cancelExtraDue : 0);
 
     const totalCashDue = isCashMethod && !pay.paid ? remainingAfterCredit : 0;
 
@@ -988,6 +1035,12 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
           value={scheduleTime}
         />
 
+        {hasSameDaySubFreeDelivery && (
+          <SameDayFreeDeliveryBanner
+            scheduledDate={order?.matchedSubscriptionDate || order?.sheduleDate}
+          />
+        )}
+
         {/* UPDATED ORDER SUMMARY */}
         <View
           style={{
@@ -1085,7 +1138,42 @@ const OrderConfirmation: React.FC<Props> = ({ navigation, route }) => {
                   ? "Delivery Fee (Coupon Applied!)"
                   : "Delivery Fee"
               }
-              value={`+ Rs. ${formatAmount(isFreeDeliveryCoupon ? 0 : deliveryFee)}`}
+              value={`+ Rs. ${formatAmount(isFreeDeliveryApplied ? 0 : deliveryFee)}`}
+              rightComponent={
+                hasSameDaySubFreeDelivery ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    {deliveryFee > 0 && (
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          color: "#6B7280",
+                          textDecorationLine: "line-through",
+                        }}
+                      >
+                        + Rs. {formatAmount(deliveryFee)}
+                      </Text>
+                    )}
+                    <View
+                      style={{
+                        backgroundColor: "#D1FAE5",
+                        borderRadius: 10,
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "700",
+                          color: "#0F7A55",
+                        }}
+                      >
+                        FREE
+                      </Text>
+                    </View>
+                  </View>
+                ) : undefined
+              }
             />
           )}
           {isDashServiceFee && (

@@ -1,6 +1,19 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { loginSuccess, logoutSuccess } from "./authSlice";
 
+export interface PackageAddOnItem {
+  id: number;
+  name: string;
+  price: number;
+  savings?: number;
+  description: string;
+  image?: string;
+  packageType?: string | null;
+  endDate?: string | null;
+  totalItems?: number;
+  items: { productTypeId?: number | null; name: string; count: number }[];
+}
+
 export interface PackageCartItem {
   id: number;
   name: string;
@@ -10,7 +23,9 @@ export interface PackageCartItem {
   totalItems: number;
   isUnavailable?: boolean;
   packageType?: string | null;
+  useOfPack?: "Main" | "Add-on" | string | null;
   endDate?: string | null;
+  addOnPacks?: PackageAddOnItem[];
 }
 
 export interface ProductCartItem {
@@ -173,10 +188,32 @@ const cartSlice = createSlice({
       }
     },
     removePackage: (state, action: PayloadAction<number>) => {
-      state.packages = state.packages.filter((p) => p.id !== action.payload);
+      const removedId = action.payload;
+      state.packages = state.packages.filter((p) => p.id !== removedId);
       if (!state.deletedPackageIds) state.deletedPackageIds = [];
-      if (!state.deletedPackageIds.includes(action.payload)) {
-        state.deletedPackageIds.push(action.payload);
+      if (!state.deletedPackageIds.includes(removedId)) {
+        state.deletedPackageIds.push(removedId);
+      }
+
+      const validAddOnIds = new Set<number>();
+      state.packages.forEach((p) => {
+        if (String(p.useOfPack || "Main") !== "Add-on" && !p.isUnavailable) {
+          (p.addOnPacks || []).forEach((ao) => validAddOnIds.add(Number(ao.id)));
+        }
+      });
+      const orphanedAddOns = state.packages.filter(
+        (p) =>
+          String(p.useOfPack || "Main") === "Add-on" &&
+          !validAddOnIds.has(Number(p.id))
+      );
+      if (orphanedAddOns.length > 0) {
+        const orphanSet = new Set(orphanedAddOns.map((o) => o.id));
+        state.packages = state.packages.filter((p) => !orphanSet.has(p.id));
+        orphanedAddOns.forEach((o) => {
+          if (!state.deletedPackageIds.includes(o.id)) {
+            state.deletedPackageIds.push(o.id);
+          }
+        });
       }
     },
 
@@ -256,7 +293,9 @@ const cartSlice = createSlice({
             pkg.totalItems !== mergedPackages[i]?.totalItems ||
             pkg.isUnavailable !== mergedPackages[i]?.isUnavailable ||
             pkg.packageType !== mergedPackages[i]?.packageType ||
-            pkg.endDate !== mergedPackages[i]?.endDate
+            pkg.useOfPack !== mergedPackages[i]?.useOfPack ||
+            pkg.endDate !== mergedPackages[i]?.endDate ||
+            JSON.stringify(pkg.addOnPacks || []) !== JSON.stringify(mergedPackages[i]?.addOnPacks || [])
         );
 
       if (productsChanged) {
@@ -292,6 +331,18 @@ const cartSlice = createSlice({
           pkg.isUnavailable = !packages[pkg.id];
         }
       });
+
+      const validAddOnIds = new Set<number>();
+      state.packages.forEach((pkg) => {
+        if (String(pkg.useOfPack || "Main") !== "Add-on" && !pkg.isUnavailable) {
+          (pkg.addOnPacks || []).forEach((ao) => validAddOnIds.add(Number(ao.id)));
+        }
+      });
+      state.packages = state.packages.filter(
+        (pkg) =>
+          String(pkg.useOfPack || "Main") !== "Add-on" ||
+          (validAddOnIds.has(Number(pkg.id)) && !pkg.isUnavailable)
+      );
     },
 
     clearDeletedProductId: (state, action: PayloadAction<number>) => {

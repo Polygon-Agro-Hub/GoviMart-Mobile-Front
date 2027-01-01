@@ -71,6 +71,7 @@ export interface OrderContext {
   appliedCoupon?: any;
   savedCard?: any;
   isSubscription?: boolean;
+  addOnPackageIds?: number[];
   subscriptionPlan?: {
     id: "12m" | "6m" | "3m";
     title: string;
@@ -150,6 +151,7 @@ export type RootStackParamList = {
     annualPrice?: number;
   };
   MyCart: undefined;
+  SubuscriptionCart: { orderContext: OrderContext };
   PackageConfirmation: { orderContext?: OrderContext } | undefined;
   SavedAddresses: undefined;
   EditAddress: { address: SavedAddress };
@@ -198,6 +200,8 @@ export type RootStackParamList = {
     invoiceNo?: string;
   } | undefined;
   OrderDeliveryMethod: { orderContext?: OrderContext } | undefined;
+  RechargeMyWalletScreen: { walletBalance?: number } | undefined;
+  AllocatedSubscriptionOrderScreen: undefined;
   OrderConfirmed: {
     orderId?: string | number;
     processOrderId?: string | number;

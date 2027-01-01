@@ -59,6 +59,7 @@ export interface InvoiceData {
   moneyPaid?: string | number | null;
   amountDue?: string;
   isFreeDeliveryCoupon?: boolean;
+  hasSameDaySubscriptionFreeDelivery?: boolean;
   isSubscription?: boolean;
   ordType?: string;
   qrCode?: string | null;
@@ -208,7 +209,9 @@ export function getPaymentStatusInfo(
   const remainingAfterCredit = grandTotal - creditPaidNum;
   const isPickup = invoice.deliveryMethod?.toLowerCase().includes("pickup");
   const cashLabel = isPickup ? "Cash on Pickup" : "Cash on Delivery";
-  const isFreeDelivery = !!invoice.isFreeDeliveryCoupon;
+  const isFreeDelivery = Boolean(
+    invoice.isFreeDeliveryCoupon || invoice.hasSameDaySubscriptionFreeDelivery
+  );
   const isSubscriptionOrder = Boolean(
     invoice.isSubscription ||
       ["subscription", "subcription"].includes(
@@ -273,14 +276,6 @@ export const buildInvoiceHtml = (
   const isPickup = (invoice.deliveryMethod || "").toLowerCase().includes("pickup");
   const deliveryMethodLabel = isPickup ? "Instore Pickup" : "Delivery";
 
-  const paymentTypeLabel =
-    detectPaymentType(
-      invoice.paymentMethod || "Cash",
-      invoice.deliveryMethod || "",
-      creditPaidAmount,
-      grandTotalAmount
-    ) || "N/A";
-
   const billing: BillingInfo = invoice.billingInfo || {
     title: "",
     fullName: invoice.customerName || "Valued Customer",
@@ -319,7 +314,10 @@ export const buildInvoiceHtml = (
       ),
   );
   const deliveryFeeNum =
-    isPickup || invoice.isFreeDeliveryCoupon || isSubscriptionOrder
+    isPickup ||
+    invoice.isFreeDeliveryCoupon ||
+    invoice.hasSameDaySubscriptionFreeDelivery ||
+    isSubscriptionOrder
       ? 0
       : parseAmount(invoice.deliveryFee);
   const discountNum = parseAmount(invoice.discount);
@@ -336,6 +334,14 @@ export const buildInvoiceHtml = (
   if (finalGrandTotal === 0 && grandTotalAmount > 0) {
     finalGrandTotal = grandTotalAmount;
   }
+
+  const paymentTypeLabel =
+    detectPaymentType(
+      invoice.paymentMethod || "Cash",
+      invoice.deliveryMethod || "",
+      creditPaidAmount,
+      finalGrandTotal
+    ) || "N/A";
 
   const { rows: paymentStatusRows, showDeliveryNote } = getPaymentStatusInfo(
     invoice,
@@ -380,7 +386,6 @@ export const buildInvoiceHtml = (
   <title>Invoice - ${invoice.invoiceNumber}</title>
   <style>
     @page {
-      size: A4;
       margin: 0;
     }
     * {
@@ -406,12 +411,21 @@ export const buildInvoiceHtml = (
       color: #3E206D;
       margin-bottom: 12px;
     }
-    .company-header {
-      display: grid;
-      grid-template-columns: 3fr 2fr;
-      column-gap: 0;
+    .layout-table {
+      width: 100%;
+      border-collapse: collapse;
       margin-bottom: 12px;
-      align-items: flex-start;
+    }
+    .layout-table > tbody > tr > td {
+      vertical-align: top;
+      padding: 0;
+    }
+    .layout-col-left {
+      width: 60%;
+      padding-right: 10px;
+    }
+    .layout-col-right {
+      width: 40%;
     }
     .company-details {
       font-size: 11px;
@@ -443,14 +457,6 @@ export const buildInvoiceHtml = (
     }
     .brand-fallback span {
       color: #16A34A;
-    }
-    .info-grid {
-      display: grid;
-      grid-template-columns: 3fr 2fr;
-      column-gap: 0;
-      row-gap: 8px;
-      font-size: 11px;
-      margin-bottom: 12px;
     }
     .info-block {
       line-height: 1.5;
@@ -623,25 +629,35 @@ export const buildInvoiceHtml = (
 <body>
   <div class="invoice-title">INVOICE</div>
 
-  <div class="company-header">
-    <div class="company-details">
-      <div class="name">Polygon Holdings (Private) Ltd</div>
-      <p>No. 42/46, Nawam Mawatha, Colombo 02.</p>
-      <p>Contact No: +94 71 2 795 795 </p>
-      <p>Email Address: info@polygon.lk</p>
-    </div>
-    <div class="logo-container">
-      ${
-        logoBase64
-          ? `<img src="${logoBase64}" alt="Polygon Logo" />`
-          : `<div class="brand-fallback">Govi<span>Mart</span></div>`
-      }
-    </div>
-  </div>
+  <table class="layout-table">
+    <tbody>
+      <tr>
+        <td class="layout-col-left">
+          <div class="company-details">
+            <div class="name">Polygon Holdings (Private) Ltd</div>
+            <p>No. 42/46, Nawam Mawatha, Colombo 02.</p>
+            <p>Contact No: +94 71 2 795 795 </p>
+            <p>Email Address: info@polygon.lk</p>
+          </div>
+        </td>
+        <td class="layout-col-right">
+          <div class="logo-container">
+            ${
+              logoBase64
+                ? `<img src="${logoBase64}" alt="Polygon Logo" />`
+                : `<div class="brand-fallback">Govi<span>Mart</span></div>`
+            }
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 
-  <div class="info-grid">
-    <!-- Left Column: Bill To, Address, Invoice No, Delivery Method, Pickup Centre -->
-    <div>
+  <table class="layout-table">
+    <tbody>
+      <tr>
+        <!-- Left Column: Bill To, Address, Invoice No, Delivery Method, Pickup Centre -->
+        <td class="layout-col-left">
       <div class="info-block">
         <p class="bold-label">Bill To:</p>
         <p>${cleanTitle ? `${cleanTitle}. ` : ""}${billing.fullName || "Valued Customer"}</p>
@@ -700,31 +716,33 @@ export const buildInvoiceHtml = (
       `
           : ""
       }
-    </div>
+        </td>
 
-    <!-- Right Column: Grand Total, Payment Method, Ordered Date, Scheduled Date -->
-    <div>
-      <div class="info-block">
-        <p class="bold-label">Grand Total:</p>
-        <p class="grand-total-display">${formatCurrencyWithCommas(finalGrandTotal)}</p>
-      </div>
+        <!-- Right Column: Grand Total, Payment Method, Ordered Date, Scheduled Date -->
+        <td class="layout-col-right">
+          <div class="info-block">
+            <p class="bold-label">Grand Total:</p>
+            <p class="grand-total-display">${formatCurrencyWithCommas(finalGrandTotal)}</p>
+          </div>
 
-      <div class="info-block" style="margin-top: 12px;">
-        <p class="bold-label">Payment Method:</p>
-        <p>${paymentTypeLabel}</p>
-      </div>
+          <div class="info-block" style="margin-top: 12px;">
+            <p class="bold-label">Payment Method:</p>
+            <p>${paymentTypeLabel}</p>
+          </div>
 
-      <div class="info-block" style="margin-top: 12px;">
-        <p class="bold-label">Ordered Date:</p>
-        <p>${formatDateStr(invoice.invoiceDate)}</p>
-      </div>
+          <div class="info-block" style="margin-top: 12px;">
+            <p class="bold-label">Ordered Date:</p>
+            <p>${formatDateStr(invoice.invoiceDate)}</p>
+          </div>
 
-      <div class="info-block" style="margin-top: 12px;">
-        <p class="bold-label">Scheduled Date:</p>
-        <p>${formatDateStr(invoice.scheduledDate)}</p>
-      </div>
-    </div>
-  </div>
+          <div class="info-block" style="margin-top: 12px;">
+            <p class="bold-label">Scheduled Date:</p>
+            <p>${formatDateStr(invoice.scheduledDate)}</p>
+          </div>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 
   <!-- Family Pack Sections -->
   ${familyPacks
@@ -846,8 +864,8 @@ export const buildInvoiceHtml = (
           : ""
       }
 
-      ${
-        !isPickup && !isSubscriptionOrder && deliveryFeeNum > 0
+           ${
+        !isPickup && (isSubscriptionOrder || deliveryFeeNum > 0)
           ? `
       <tr>
         <td>Delivery Charges</td>

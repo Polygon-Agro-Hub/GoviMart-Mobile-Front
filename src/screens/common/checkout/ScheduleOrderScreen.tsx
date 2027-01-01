@@ -26,6 +26,7 @@ import CustomHeader from "@/component/common/CustomHeader";
 import OrderSummary from "@/component/common/OrderSummary";
 import { AlertModal } from "@/component/common/AlertModal";
 import productService from "@/services/product/product.service";
+import orderService from "@/services/order/order.service";
 import {
   SCHEDULE_TYPE_OPTIONS,
   TIME_SLOT_OPTIONS,
@@ -128,14 +129,14 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
   const [zeroOrdersAlertVisible, setZeroOrdersAlertVisible] = useState(false);
 
   const isDelivery = orderContext?.deliveryMethod === "home";
-  const deliveryFee = isDelivery
+  const rawDeliveryFee = isDelivery
     ? Number(orderContext?.deliveryCharge) || 0
     : 0;
   const baseTotal =
     (orderContext?.packageTotal || 0) +
     (orderContext?.productTotal || 0) -
     (orderContext?.discount || 0);
-  const finalTotal = Math.max(0, baseTotal + deliveryFee);
+  const [matchedSubDate, setMatchedSubDate] = useState<string | null>(null);
 
   const handleDayToggle = (dayId: string) => {
     if (scheduleType === "Once a Week") {
@@ -460,6 +461,61 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
     buyerType,
     isAlaCarteOnly,
   ]);
+
+  const targetScheduleDate = useMemo(() => {
+    if (isSubscription || !isDelivery) return null;
+    if (scheduleType === "One Time") {
+      return selectedDate ? selectedDate.replace(/\//g, "-") : null;
+    }
+    return calculatedOrders[0]?.isoDate || null;
+  }, [isSubscription, isDelivery, scheduleType, selectedDate, calculatedOrders]);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!targetScheduleDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetScheduleDate)) {
+      setMatchedSubDate(null);
+      return;
+    }
+
+    const checkConfirmedSub = async () => {
+      try {
+        const res = await orderService.checkConfirmedSubscriptionOnDate(
+          targetScheduleDate,
+        );
+        if (!active) return;
+        if (res?.data?.status && res?.data?.hasConfirmedSubscription) {
+          setMatchedSubDate(res.data.sheduleDate || targetScheduleDate);
+        } else {
+          setMatchedSubDate(null);
+        }
+      } catch (err) {
+        console.error("Error checking confirmed subscription on date:", err);
+        if (active) setMatchedSubDate(null);
+      }
+    };
+
+    checkConfirmedSub();
+    return () => {
+      active = false;
+    };
+  }, [targetScheduleDate]);
+
+  const isFreeDeliveryBySub = Boolean(
+    !isSubscription && isDelivery && matchedSubDate && matchedSubDate === targetScheduleDate,
+  );
+  const deliveryFee = isFreeDeliveryBySub ? 0 : rawDeliveryFee;
+  const finalTotal = Math.max(0, baseTotal + deliveryFee);
+
+  const formattedSubDate = useMemo(() => {
+    if (!matchedSubDate) return "";
+    const parts = matchedSubDate.split("-").map(Number);
+    if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
+      return matchedSubDate;
+    }
+    const [year, month, day] = parts;
+    return `${getOrdinal(day)} ${MONTH_LONG[month - 1]} ${year}`;
+  }, [matchedSubDate]);
 
   const handleOpenViewOrders = () => {
     if (calculatedOrders.length === 0) {
@@ -1133,6 +1189,42 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
           )}
         </View>
 
+        {/* ─── FREE DELIVERY UNLOCKED BANNER (SAME-DAY SUBSCRIPTION) ────── */}
+        {isFreeDeliveryBySub && (
+          <View
+            style={{
+              marginHorizontal: 16,
+              marginBottom: 12,
+              backgroundColor: "#E6FFF9",
+              borderRadius: 16,
+              paddingHorizontal: 16,
+              paddingVertical: 14,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: "700",
+                color: "#16896C",
+                marginBottom: 4,
+              }}
+            >
+              Free Delivery Unlocked!
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: "#16896C",
+                lineHeight: 19,
+              }}
+            >
+              {scheduleType === "One Time"
+                ? `Your order's delivery is free because it's scheduled for ${formattedSubDate}, the same day as your subscription order. Enjoy free delivery with no additional charges!`
+                : `Your first order's delivery is free because it's scheduled for ${formattedSubDate}, the same day as your subscription order. Enjoy free delivery with no additional charges!`}
+            </Text>
+          </View>
+        )}
+
         {/* ─── BOTTOM SUMMARY & BUTTON ─────────────────────────────────── */}
         <OrderSummary
           packageTotal={orderContext?.packageTotal || 0}
@@ -1151,7 +1243,8 @@ const ScheduleOrderScreen: React.FC<Props> = ({ navigation, route }) => {
           discount={orderContext?.discount || 0}
           discountLabel="Received Discount"
           deliveryFee={isSubscription || isDelivery ? deliveryFee : undefined}
-          isFreeDelivery={Boolean(orderContext?.isSubscription)}
+          originalDeliveryFee={isFreeDeliveryBySub ? rawDeliveryFee : undefined}
+          isFreeDelivery={Boolean(orderContext?.isSubscription) || isFreeDeliveryBySub}
           grandTotal={finalTotal}
           buttonText="Proceed to Payment"
           disabled={!isReady}

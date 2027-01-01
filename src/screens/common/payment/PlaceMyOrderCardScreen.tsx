@@ -81,13 +81,20 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
   const adapter = PaymentGatewayFactory.getGateway("payments_lk") as PaymentsLkAdapter;
 
   const verifyCheckoutCouponBeforePayment = async (): Promise<boolean> => {
-    if (
-      flowType !== "checkout" ||
-      !payload?.checkoutDetails?.isCoupon ||
-      !payload?.checkoutDetails?.couponCode
-    ) {
+    if (flowType !== "checkout" || !payload?.checkoutDetails?.isCoupon) {
       return true;
     }
+
+    const couponCodes: string[] = Array.isArray(payload.checkoutDetails.coupons) &&
+      payload.checkoutDetails.coupons.length > 0
+      ? payload.checkoutDetails.coupons
+        .map((c: any) => c?.code)
+        .filter((code: any): code is string => Boolean(code))
+      : payload.checkoutDetails.couponCode
+        ? [String(payload.checkoutDetails.couponCode)]
+        : [];
+
+    if (couponCodes.length === 0) return true;
 
     try {
       const couponCartTotal = Math.max(
@@ -96,31 +103,33 @@ export const PlaceMyOrderCardScreen: React.FC<Props> = ({ navigation, route }) =
         (orderContext?.productTotal || 0) -
         (orderContext?.discount || 0)
       );
-      const res = await orderService.checkCoupon({
-        coupon: payload.checkoutDetails.couponCode,
-        deliveryMethod:
-          payload.checkoutDetails.deliveryMethod ||
-          orderContext?.deliveryMethod ||
-          "home",
-        cartTotal: couponCartTotal,
-        packageTotal: orderContext?.packageTotal || 0,
-        hasPackages:
-          isSubscription ||
-          (orderContext?.packages?.length || 0) > 0 ||
-          (orderContext?.packageTotal || 0) > 0,
-        cartId: isSubscription
-          ? undefined
-          : payload?.cartId || orderContext?.cartId,
-        isSubscription,
-      });
-      if (!res.data || !res.data.status) {
-        Alert.alert(
-          "Coupon Unavailable",
-          res.data?.message ||
-          "The coupon has already reached its maximum number of uses.",
-          [{ text: "OK", onPress: () => navigation.goBack() }]
-        );
-        return false;
+      for (const code of couponCodes) {
+        const res = await orderService.checkCoupon({
+          coupon: code,
+          deliveryMethod:
+            payload.checkoutDetails.deliveryMethod ||
+            orderContext?.deliveryMethod ||
+            "home",
+          cartTotal: couponCartTotal,
+          packageTotal: orderContext?.packageTotal || 0,
+          hasPackages:
+            isSubscription ||
+            (orderContext?.packages?.length || 0) > 0 ||
+            (orderContext?.packageTotal || 0) > 0,
+          cartId: isSubscription
+            ? undefined
+            : payload?.cartId || orderContext?.cartId,
+          isSubscription,
+        });
+        if (!res.data || !res.data.status) {
+          Alert.alert(
+            "Coupon Unavailable",
+            res.data?.message ||
+            "The coupon has already reached its maximum number of uses.",
+            [{ text: "OK", onPress: () => navigation.goBack() }]
+          );
+          return false;
+        }
       }
       return true;
     } catch (couponErr: any) {

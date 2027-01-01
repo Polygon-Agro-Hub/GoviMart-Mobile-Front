@@ -273,11 +273,33 @@ const SectionHeader: React.FC<{ number: string; title: string }> = ({
   number,
   title,
 }) => (
-  <View className="flex-row items-center mb-2">
-    <View className="bg-[#DCFCE7] rounded-full w-6 h-6 items-center justify-center mr-2.5">
-      <Text className="text-[#15803D] text-[10px] font-bold">{number}</Text>
+  <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 7 }}>
+    <View
+      style={{
+        backgroundColor: "#DCFCE7",
+        borderRadius: 9999,
+        width: 21,
+        height: 21,
+        alignItems: "center",
+        justifyContent: "center",
+        marginRight: 8.75,
+      }}
+    >
+      <Text style={{ color: "#15803D", fontSize: 10, fontWeight: "700" }}>
+        {number}
+      </Text>
     </View>
-    <Text className="flex-1 text-base font-bold text-[#111C2D]">{title}</Text>
+    <Text
+      style={{
+        flex: 1,
+        fontSize: 14,
+        lineHeight: 21,
+        fontWeight: "700",
+        color: "#111C2D",
+      }}
+    >
+      {title}
+    </Text>
   </View>
 );
 
@@ -286,8 +308,8 @@ const CardContainer: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => (
   <View
-    className="rounded-2xl"
     style={{
+      borderRadius: 14,
       backgroundColor: "rgba(238, 243, 255, 0.8)",
       padding: 14,
       gap: 10,
@@ -301,21 +323,46 @@ const CardContainer: React.FC<{ children: React.ReactNode }> = ({
 const BlockCard: React.FC<{ block: Block }> = ({ block }) => {
   if (block.note) {
     return (
-      <View className="bg-[#E9F9EF] border border-[#BBF0CF] rounded-xl p-3.5 flex-row items-start">
+      <View
+        style={{
+          backgroundColor: "#E9F9EF",
+          borderWidth: 1,
+          borderColor: "#BBF0CF",
+          borderRadius: 10.5,
+          padding: 12.25,
+          flexDirection: "row",
+          alignItems: "flex-start",
+        }}
+      >
         <Ionicons
           name="information-circle"
           size={16}
           color="#166534"
           style={{ marginTop: 1 }}
         />
-        <View className="flex-1 ml-2">
-          <Text className="text-xs font-bold text-[#10B981] mb-1.5">
+        <View style={{ flex: 1, marginLeft: 7 }}>
+          <Text
+            style={{
+              fontSize: 10.5,
+              lineHeight: 14,
+              fontWeight: "700",
+              color: "#10B981",
+              marginBottom: 5.25,
+            }}
+          >
             {block.note.title}
           </Text>
-          <Text className="text-xs font-semibold text-[#166534] leading-5">
+          <Text
+            style={{
+              fontSize: 10.5,
+              lineHeight: 17.5,
+              fontWeight: "600",
+              color: "#166534",
+            }}
+          >
             {block.note.body}
             {block.note.highlight ? (
-              <Text className="font-bold underline">
+              <Text style={{ fontWeight: "700", textDecorationLine: "underline" }}>
                 {block.note.highlight}
               </Text>
             ) : null}
@@ -327,8 +374,10 @@ const BlockCard: React.FC<{ block: Block }> = ({ block }) => {
 
   return (
     <View
-      className="bg-white rounded-xl p-3.5"
       style={{
+        backgroundColor: "#ffffff",
+        borderRadius: 10.5,
+        padding: 12.25,
         shadowColor: "#1E3A8A",
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.06,
@@ -337,22 +386,56 @@ const BlockCard: React.FC<{ block: Block }> = ({ block }) => {
       }}
     >
       {block.title ? (
-        <Text className="text-[13px] font-bold text-[#111C2D] mb-1">
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "700",
+            color: "#111C2D",
+            marginBottom: 3.5,
+          }}
+        >
           {block.title}
         </Text>
       ) : null}
 
       {block.body ? (
-        <Text className="text-xs text-[#494A65] font-medium leading-[18px]">
+        <Text
+          style={{
+            fontSize: 10.5,
+            lineHeight: 18,
+            color: "#494A65",
+            fontWeight: "500",
+          }}
+        >
           {block.body}
         </Text>
       ) : null}
 
       {block.bullets?.map((b, i) => (
-        <View key={i} className="flex-row items-start mt-1">
-          <Text className="text-xs text-[#494A65] leading-[18px] mr-2">•</Text>
-          <Text className="flex-1 text-xs text-[#494A65] font-medium leading-[18px]">
-            <Text className="text-[#111C2D] font-bold">{b.bold}</Text>
+        <View
+          key={i}
+          style={{ flexDirection: "row", alignItems: "flex-start", marginTop: 3.5 }}
+        >
+          <Text
+            style={{
+              fontSize: 10.5,
+              lineHeight: 18,
+              color: "#494A65",
+              marginRight: 7,
+            }}
+          >
+            •
+          </Text>
+          <Text
+            style={{
+              flex: 1,
+              fontSize: 10.5,
+              lineHeight: 18,
+              color: "#494A65",
+              fontWeight: "500",
+            }}
+          >
+            <Text style={{ color: "#111C2D", fontWeight: "700" }}>{b.bold}</Text>
             {b.text}
           </Text>
         </View>
@@ -373,12 +456,12 @@ const TermsConditionsScreen: React.FC<TermsConditionsProps> = ({
   };
 
   return (
-    <View className="flex-1 bg-white">
+    <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        className="flex-1 bg-white"
+        style={{ flex: 1, backgroundColor: "#ffffff" }}
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingBottom: 40,
@@ -386,27 +469,83 @@ const TermsConditionsScreen: React.FC<TermsConditionsProps> = ({
         }}
       >
         {/* Intro Card */}
-        <View className="bg-[#EEF3FF] border border-[#E4EBF2] rounded-2xl p-4 mb-5">
-          <Text className="text-3xl font-bold text-[#111C2D] mb-3">
+        <View
+          style={{
+            backgroundColor: "#EEF3FF",
+            borderWidth: 1,
+            borderColor: "#E4EBF2",
+            borderRadius: 14,
+            padding: 14,
+            marginBottom: 17.5,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 26.25,
+              lineHeight: 31.5,
+              fontWeight: "700",
+              color: "#111C2D",
+              marginBottom: 10.5,
+            }}
+          >
             Terms & Conditions for Polygon
           </Text>
 
           {/* Date Pills */}
-          <View className="flex-row flex-wrap mb-3">
-            <View className="flex-row items-center bg-white rounded-full px-3 py-1.5 mr-2 mb-2">
+          <View
+            style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 10.5 }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: "#ffffff",
+                borderRadius: 9999,
+                paddingHorizontal: 10.5,
+                paddingVertical: 5.25,
+                marginRight: 7,
+                marginBottom: 7,
+              }}
+            >
               <Ionicons name="calendar-outline" size={14} color="#1E3A8A" />
-              <Text className="text-xs text-[#494A65] font-medium ml-1.5">
-                <Text className="font-bold text-[#494A65]">
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  lineHeight: 14,
+                  color: "#494A65",
+                  fontWeight: "500",
+                  marginLeft: 5.25,
+                }}
+              >
+                <Text style={{ fontWeight: "700", color: "#494A65" }}>
                   Effective Date :{" "}
                 </Text>
                 September 22, 2026
               </Text>
             </View>
 
-            <View className="flex-row items-center bg-white rounded-full px-3 py-1.5 mb-2">
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: "#ffffff",
+                borderRadius: 9999,
+                paddingHorizontal: 10.5,
+                paddingVertical: 5.25,
+                marginBottom: 7,
+              }}
+            >
               <Ionicons name="calendar-outline" size={14} color="#1E3A8A" />
-              <Text className="text-xs text-[#494A65] font-medium ml-1.5">
-                <Text className="font-bold text-[#494A65]">
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  lineHeight: 14,
+                  color: "#494A65",
+                  fontWeight: "500",
+                  marginLeft: 5.25,
+                }}
+              >
+                <Text style={{ fontWeight: "700", color: "#494A65" }}>
                   Last Updated :{" "}
                 </Text>
                 September 22, 2026
@@ -414,17 +553,40 @@ const TermsConditionsScreen: React.FC<TermsConditionsProps> = ({
             </View>
           </View>
 
-          <Text className="text-[11px] text-black font-medium leading-5 mb-2.5">
+          <Text
+            style={{
+              fontSize: 11,
+              lineHeight: 17.5,
+              color: "#000000",
+              fontWeight: "500",
+              marginBottom: 8.75,
+            }}
+          >
             Welcome to Polygon. These Terms and Conditions ("Terms") govern your
             access to and use of the Polygon mobile application (the "App") and
             the services provided through it (collectively, the "Services").
           </Text>
-          <Text className="text-[11px] text-black font-medium leading-5 mb-2.5">
+          <Text
+            style={{
+              fontSize: 11,
+              lineHeight: 17.5,
+              color: "#000000",
+              fontWeight: "500",
+              marginBottom: 8.75,
+            }}
+          >
             The App and Services are operated by Polygon Holdings (Pvt) Ltd
             ("Polygon," "we," "us," or "our"), located at No. 46/42, Nawam
             Mawatha, Colombo 02, Sri Lanka.
           </Text>
-          <Text className="text-[11px] text-black font-medium leading-5">
+          <Text
+            style={{
+              fontSize: 11,
+              lineHeight: 17.5,
+              color: "#000000",
+              fontWeight: "500",
+            }}
+          >
             By registering for an account, accessing, or using the App, you
             agree to be bound by these Terms. If you do not agree to these
             Terms, you must not use the App. Your use of the App is also
@@ -435,10 +597,18 @@ const TermsConditionsScreen: React.FC<TermsConditionsProps> = ({
 
         {/* Sections 01 - 11 */}
         {SECTIONS.map((section) => (
-          <View key={section.number} className="mb-6">
+          <View key={section.number} style={{ marginBottom: 21 }}>
             <SectionHeader number={section.number} title={section.title} />
             {section.intro ? (
-              <Text className="text-[13px] text-[#494A65] font-medium leading-5 mb-3">
+              <Text
+                style={{
+                  fontSize: 13,
+                  lineHeight: 17.5,
+                  color: "#494A65",
+                  fontWeight: "500",
+                  marginBottom: 10.5,
+                }}
+              >
                 {section.intro}
               </Text>
             ) : null}
@@ -452,68 +622,129 @@ const TermsConditionsScreen: React.FC<TermsConditionsProps> = ({
         ))}
 
         {/* 12 Contact Us */}
-        <View className="mb-6">
+        <View style={{ marginBottom: 21 }}>
           <SectionHeader number="12" title="Contact Us" />
-          <Text className="text-[13px] text-[#494A65] font-medium leading-5 mb-3">
+          <Text
+            style={{
+              fontSize: 13,
+              lineHeight: 17.5,
+              color: "#494A65",
+              fontWeight: "500",
+              marginBottom: 10.5,
+            }}
+          >
             If you have questions, feedback, or legal inquiries regarding these
             Terms and Conditions, please contact us at:
           </Text>
 
-        
-            <View className="flex-row">
-              {/* Email Button */}
-              <TouchableOpacity
-                onPress={handleEmailPress}
-                activeOpacity={0.8}
-                className="bg-black rounded-xl flex-1 py-3.5 px-3 flex-row items-center justify-center mr-2"
-              >
-                <Ionicons name="mail-outline" size={16} color="white" />
-                <Text className="text-white font-semibold text-xs ml-2">
-                  info@polygon.lk
-                </Text>
-              </TouchableOpacity>
-
-              {/* Phone Button */}
-              <TouchableOpacity
-                onPress={handlePhonePress}
-                activeOpacity={0.8}
-                className="bg-white border border-[#E4EBF2] rounded-xl flex-1 py-3.5 px-3 flex-row items-center justify-center shadow-sm"
+          <View style={{ flexDirection: "row" }}>
+            {/* Email Button */}
+            <TouchableOpacity
+              onPress={handleEmailPress}
+              activeOpacity={0.8}
+              style={{
+                backgroundColor: "#000000",
+                borderRadius: 10.5,
+                flex: 1,
+                paddingVertical: 12.25,
+                paddingHorizontal: 10.5,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                marginRight: 7,
+              }}
+            >
+              <Ionicons name="mail-outline" size={16} color="white" />
+              <Text
                 style={{
-                  backgroundColor: "#FFFFFF",
-                  borderColor: "#E4EBF2",
-                  borderWidth: 1,
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: 1 },
-                  shadowOpacity: 0.08,
-                  shadowRadius: 2,
-                  elevation: 2,
+                  color: "#ffffff",
+                  fontWeight: "600",
+                  fontSize: 10.5,
+                  lineHeight: 14,
+                  marginLeft: 7,
                 }}
               >
-                <Ionicons name="call-outline" size={16} color="black" />
-                <Text className="text-black font-semibold text-xs ml-2">
-                  011 431 3433
-                </Text>
-              </TouchableOpacity>
-            </View>
+                info@polygon.lk
+              </Text>
+            </TouchableOpacity>
 
-            {/* Physical Office Card */}
-            <View className="bg-white rounded-xl p-3.5 flex-row mt-3 items-start">
-              <FontAwesome
-                name="building"
-                size={20}
-                color="black"
-                style={{ marginTop: 2 }}
-              />
-              <View className="ml-3 flex-1">
-                <Text className="text-xs text-[#64748B] font-medium">
-                  Physical Office
-                </Text>
-                <Text className="text-xs text-[#111C2D]  mt-0.5 leading-5">
-                  No. 46/42, Nawam Mawatha, Colombo 02, Sri Lanka
-                </Text>
-              </View>
+            {/* Phone Button */}
+            <TouchableOpacity
+              onPress={handlePhonePress}
+              activeOpacity={0.8}
+              style={{
+                backgroundColor: "#FFFFFF",
+                borderColor: "#E4EBF2",
+                borderWidth: 1,
+                borderRadius: 10.5,
+                flex: 1,
+                paddingVertical: 12.25,
+                paddingHorizontal: 10.5,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 1 },
+                shadowOpacity: 0.08,
+                shadowRadius: 2,
+                elevation: 2,
+              }}
+            >
+              <Ionicons name="call-outline" size={16} color="black" />
+              <Text
+                style={{
+                  color: "#000000",
+                  fontWeight: "600",
+                  fontSize: 10.5,
+                  lineHeight: 14,
+                  marginLeft: 7,
+                }}
+              >
+                011 431 3433
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Physical Office Card */}
+          <View
+            style={{
+              backgroundColor: "#ffffff",
+              borderRadius: 10.5,
+              padding: 12.25,
+              flexDirection: "row",
+              marginTop: 10.5,
+              alignItems: "flex-start",
+            }}
+          >
+            <FontAwesome
+              name="building"
+              size={20}
+              color="black"
+              style={{ marginTop: 2 }}
+            />
+            <View style={{ marginLeft: 10.5, flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  lineHeight: 14,
+                  color: "#64748B",
+                  fontWeight: "500",
+                }}
+              >
+                Physical Office
+              </Text>
+              <Text
+                style={{
+                  fontSize: 10.5,
+                  lineHeight: 17.5,
+                  color: "#111C2D",
+                  marginTop: 1.75,
+                }}
+              >
+                No. 46/42, Nawam Mawatha, Colombo 02, Sri Lanka
+              </Text>
             </View>
-          
+          </View>
         </View>
       </ScrollView>
     </View>

@@ -45,6 +45,7 @@ import {
 } from "@/component/common/OrderProcessingModal";
 import { orderRecoveryService } from "@/services/order/orderRecovery.service";
 import { MONTH_NAMES } from "@/constants/days_month";
+import OrderItemsAccordion from "@/component/order/OrderItemsAccordion";
 
 type PaymentMethodNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -158,11 +159,14 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       : 0;
   const subscriptionOrderFields = isSubscription
     ? {
-        cartId: 0,
-        isSubscription: true,
-        subscriptionPackageId: orderContext?.packages?.[0]?.id,
-        subscriptionPlan: orderContext?.subscriptionPlan,
-      }
+      cartId: 0,
+      isSubscription: true,
+      subscriptionPackageId: orderContext?.packages?.[0]?.id,
+      subscriptionPlan: orderContext?.subscriptionPlan,
+      ...(orderContext?.addOnPackageIds?.length
+        ? { addOnPackageIds: orderContext.addOnPackageIds }
+        : {}),
+    }
     : {};
   const isNavigatingAwayRef = useRef(false);
   const isOrderFinalizedRef = useRef(false);
@@ -203,7 +207,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     if (isSubscription) {
       const state = navigation.getState?.();
       const routes = state?.routes || [];
-      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("ViewPackage");
+      const viewPkgIdx = routes.map((r) => r.name).lastIndexOf("SubuscriptionCart");
       if (viewPkgIdx !== -1) {
         const stepsBack = routes.length - 1 - viewPkgIdx;
         if (stepsBack > 0) {
@@ -219,7 +223,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           routes: [
             { name: "Home" },
             {
-              name: "ViewPackage",
+              name: "SubuscriptionCart",
               params: {
                 packageId: subPkg.id,
                 packageName: subPkg.name || "Package",
@@ -313,7 +317,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               processOrderId: check.orderData.processOrderId,
               invoiceNumber: check.orderData.invoiceNumber,
               total: check.orderData.total || pending.amount,
-              couponValue: appliedCoupon?.discount || 0,
+              couponValue: 0,
               orderContext: {
                 ...orderContext,
                 paymentMethod: "card",
@@ -396,7 +400,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     const hasPkg = isSubscription
       ? true
       : (cartPackages?.length || 0) > 0 ||
-        (orderContext?.packageTotal || 0) > 0;
+      (orderContext?.packageTotal || 0) > 0;
     const alaCarteOnly = !hasPkg;
 
     const buyerType = userProfile?.buyerType || orderContext?.buyerType;
@@ -413,7 +417,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     const hasPkg = isSubscription
       ? true
       : (cartPackages?.length || 0) > 0 ||
-        (orderContext?.packageTotal || 0) > 0;
+      (orderContext?.packageTotal || 0) > 0;
     const isPackageFlow = resolvedIsFinalizeImdt !== 1 && hasPkg;
     const alaCarteOnly = !hasPkg;
 
@@ -561,8 +565,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   }, [navigation]);
 
   // ─── COUPON STATE ─────────────────────────────────────────────────────────
-  const [couponModalVisible, setCouponModalVisible] = useState(false);
-  const [appliedCoupon, setAppliedCoupon] = useState<{
+  interface AppliedCouponItem {
     couponId: number;
     code: string;
     type: string;
@@ -570,7 +573,32 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
     applicatedTo?: string | null;
     discount: number;
     isFreeDelivery: boolean;
-  } | null>(null);
+  }
+  const isSellingCategory = (category?: string | null) =>
+    String(category || "").trim().toLowerCase() === "selling";
+
+  const [couponModalVisible, setCouponModalVisible] = useState(false);
+  const [appliedCoupons, setAppliedCoupons] = useState<AppliedCouponItem[]>([]);
+  const appliedCoupon = appliedCoupons[0] || null;
+  const hasSellingVoucher =
+    appliedCoupons.length > 0 && isSellingCategory(appliedCoupons[0].category);
+
+  const removeCouponKeepingSellingRule = (
+    prev: AppliedCouponItem[],
+    removeIndex: number,
+  ): AppliedCouponItem[] => {
+    if (removeIndex < 0) return prev;
+    const next = prev.filter((_, i) => i !== removeIndex);
+    if (next.length > 0 && !isSellingCategory(next[0]?.category) && isSellingCategory(prev[0]?.category)) {
+      // Stacked free vouchers / promo coupons require a Selling voucher at index 0
+      return [];
+    }
+    return next;
+  };
+
+  const handleRemoveAppliedCoupon = (index: number) => {
+    setAppliedCoupons((prev) => removeCouponKeepingSellingRule(prev, index));
+  };
 
   const cartProducts = useSelector(
     (state: RootState) =>
@@ -594,28 +622,69 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   );
   const initialDeliveryCharge = orderContext?.deliveryCharge || 0;
 
-  // Adjustments based on coupon
-  const effectiveDeliveryCharge = appliedCoupon?.isFreeDelivery
+  // Adjustments based on all applied coupon(s) / voucher(s)
+  const hasAnyFreeDelivery = appliedCoupons.some((c) => c.isFreeDelivery);
+  const effectiveDeliveryCharge = hasAnyFreeDelivery
     ? 0
     : initialDeliveryCharge;
-  const deliveryFeeDiscount = appliedCoupon?.isFreeDelivery
+  const deliveryFeeDiscount = hasAnyFreeDelivery
     ? initialDeliveryCharge
     : 0;
-  const couponDiscountAmount = appliedCoupon?.isFreeDelivery
-    ? 0
-    : appliedCoupon?.discount || 0;
+  const couponDiscountAmount = Number(
+    (
+      appliedCoupons.reduce((sum, c) => {
+        if (c.isFreeDelivery) return sum;
+        return sum + Math.round((Number(c.discount) || 0) * 100);
+      }, 0) / 100
+    ).toFixed(2),
+  );
 
   const totalAmount = Math.max(
     0,
     baseTotal - couponDiscountAmount - deliveryFeeDiscount,
   );
 
+  const initialCouponCartTotal = Math.max(
+    0,
+    (orderContext?.packageTotal || 0) +
+      (orderContext?.productTotal || 0) -
+      (orderContext?.discount || 0),
+  );
+  const initialCouponPackageTotal = Math.max(
+    0,
+    Number(orderContext?.packageTotal || 0),
+  );
+  const packageOnlyCouponDiscount = Number(
+    (
+      appliedCoupons.reduce((sum, c) => {
+        if (
+          c.isFreeDelivery ||
+          String(c.applicatedTo || "").trim().toLowerCase() !== "package only"
+        ) {
+          return sum;
+        }
+        return sum + Math.round((Number(c.discount) || 0) * 100);
+      }, 0) / 100
+    ).toFixed(2),
+  );
+  const remainingCouponCartTotal = Math.max(
+    0,
+    Number((initialCouponCartTotal - couponDiscountAmount).toFixed(2)),
+  );
+  const remainingCouponPackageTotal = Math.max(
+    0,
+    Math.min(
+      remainingCouponCartTotal,
+      Number((initialCouponPackageTotal - packageOnlyCouponDiscount).toFixed(2)),
+    ),
+  );
+
   const initialCreditBalance = Math.max(
     0,
     Number(
       (orderContext as any)?.creditBalance ??
-        (userProfile as any)?.creditBalance ??
-        0,
+      (userProfile as any)?.creditBalance ??
+      0,
     ) || 0,
   );
   const [creditBalance, setCreditBalance] = useState<number>(initialCreditBalance);
@@ -634,8 +703,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
   const hasPackageInCart = isSubscription
     ? true
     : (cartPackages?.length || 0) > 0 ||
-      (orderContext?.packages?.length || 0) > 0 ||
-      (orderContext?.packageTotal || 0) > 0;
+    (orderContext?.packages?.length || 0) > 0 ||
+    (orderContext?.packageTotal || 0) > 0;
 
   useEffect(() => {
     let isMounted = true;
@@ -645,12 +714,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         const accountPromise = customerService.getAccountDetails();
         const limitPromise = knownUserId
           ? orderService.getDeliveredOrdersTotal(knownUserId).catch((limitErr) => {
-              console.log(
-                "Error loading delivered total / cash limit:",
-                limitErr,
-              );
-              return null;
-            })
+            console.log(
+              "Error loading delivered total / cash limit:",
+              limitErr,
+            );
+            return null;
+          })
           : Promise.resolve(null);
 
         const [response, deliveredResEarly] = await Promise.all([
@@ -692,8 +761,8 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             deliveredRes.data.data.creditBalance;
           const parsedLimit =
             rawLimit !== undefined &&
-            rawLimit !== null &&
-            rawLimit !== ""
+              rawLimit !== null &&
+              rawLimit !== ""
               ? Number(rawLimit)
               : NaN;
           setCashLimit(Number.isFinite(parsedLimit) ? parsedLimit : 0);
@@ -798,7 +867,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         processOrderId: orderData.processOrderId,
         invoiceNumber: orderData.invoiceNumber,
         total: orderData.total || paymentAmount,
-        couponValue: appliedCoupon?.discount || 0,
+        couponValue: couponDiscountAmount,
         orderContext: {
           ...orderContext,
           paymentMethod: "card",
@@ -842,7 +911,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             processOrderId: check.orderData.processOrderId,
             invoiceNumber: check.orderData.invoiceNumber,
             total: check.orderData.total || paymentAmount,
-            couponValue: appliedCoupon?.discount || 0,
+            couponValue: couponDiscountAmount,
             orderContext: {
               ...orderContext,
               paymentMethod: "card",
@@ -876,7 +945,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
                 processOrderId: statusCheck.orderData.processOrderId,
                 invoiceNumber: statusCheck.orderData.invoiceNumber,
                 total: statusCheck.orderData.total || paymentAmount,
-                couponValue: appliedCoupon?.discount || 0,
+                couponValue: couponDiscountAmount,
                 orderContext: {
                   ...orderContext,
                   paymentMethod: "card",
@@ -905,7 +974,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       setSubmitting(false);
       const cardErrData = err?.response?.data;
       if (cardErrData?.code === "COUPON_INVALID") {
-        setAppliedCoupon(null);
+        setAppliedCoupons([]);
         await orderRecoveryService.clearPendingOrder().catch(() => null);
         Alert.alert(
           "Coupon Unavailable",
@@ -1044,53 +1113,69 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       return;
     }
 
-    // Re-validate applied coupon/voucher before charging card or creating order
-    if (!isSubscription && appliedCoupon) {
-      try {
-        const couponCartTotal = Math.max(
-          0,
-          (orderContext?.packageTotal || 0) +
-          (orderContext?.productTotal || 0) -
-          (orderContext?.discount || 0),
-        );
-        const couponCheckRes = await orderService.checkCoupon({
-          coupon: appliedCoupon.code,
-          deliveryMethod: orderContext?.deliveryMethod || "home",
-          cartTotal: couponCartTotal,
-          packageTotal: orderContext?.packageTotal || 0,
-          hasPackages: hasPackageInCart,
-          cartId: isSubscription ? undefined : orderContext?.cartId,
-          isSubscription,
-        });
-        if (!couponCheckRes.data || !couponCheckRes.data.status) {
+    // Re-validate all applied coupons/vouchers before charging card or creating order
+    if (!isSubscription && appliedCoupons.length > 0) {
+      const couponCartTotal = Math.max(
+        0,
+        (orderContext?.packageTotal || 0) +
+        (orderContext?.productTotal || 0) -
+        (orderContext?.discount || 0),
+      );
+      for (const couponItem of appliedCoupons) {
+        try {
+          const couponCheckRes = await orderService.checkCoupon({
+            coupon: couponItem.code,
+            deliveryMethod: orderContext?.deliveryMethod || "home",
+            cartTotal: couponCartTotal,
+            packageTotal: orderContext?.packageTotal || 0,
+            hasPackages: hasPackageInCart,
+            cartId: isSubscription ? undefined : orderContext?.cartId,
+            isSubscription,
+          });
+          if (!couponCheckRes.data || !couponCheckRes.data.status) {
+            setIsConfirming(false);
+            setAppliedCoupons((prev) =>
+              removeCouponKeepingSellingRule(
+                prev,
+                prev.findIndex((c) => c.code === couponItem.code),
+              ),
+            );
+            Alert.alert(
+              "Coupon Unavailable",
+              couponCheckRes.data?.message ||
+              `Coupon ${couponItem.code} is no longer valid or has reached its usage limit.`,
+            );
+            return;
+          }
+        } catch (couponErr: any) {
           setIsConfirming(false);
-          setAppliedCoupon(null);
+          setAppliedCoupons((prev) =>
+            removeCouponKeepingSellingRule(
+              prev,
+              prev.findIndex((c) => c.code === couponItem.code),
+            ),
+          );
           Alert.alert(
             "Coupon Unavailable",
-            couponCheckRes.data?.message ||
-            "This coupon is no longer valid or has reached its usage limit.",
+            couponErr?.response?.data?.message ||
+            `Coupon ${couponItem.code} is no longer valid or has reached its usage limit.`,
           );
           return;
         }
-      } catch (couponErr: any) {
-        setIsConfirming(false);
-        setAppliedCoupon(null);
-        Alert.alert(
-          "Coupon Unavailable",
-          couponErr?.response?.data?.message ||
-          "This coupon is no longer valid or has reached its usage limit.",
-        );
-        return;
       }
     }
 
     const itemDiscount = orderContext?.discount || 0;
-    const isFreeDelivery = Boolean(appliedCoupon?.isFreeDelivery);
-    const couponVal = appliedCoupon
-      ? appliedCoupon.isFreeDelivery
-        ? 0
-        : appliedCoupon.discount
-      : 0;
+    const isFreeDelivery = hasAnyFreeDelivery;
+    const couponVal = couponDiscountAmount;
+    const couponsPayload = appliedCoupons.map((c) => ({
+      couponId: c.couponId,
+      code: c.code,
+      type: c.type,
+      category: c.category || null,
+      couponValue: c.isFreeDelivery ? 0 : c.discount,
+      isFreeDelivery: c.isFreeDelivery,
+    }));
     const deliveryChargeToSave = isFreeDelivery ? 0 : effectiveDeliveryCharge;
 
     if (paymentMethod === "card" && paymentAmount > 0) {
@@ -1125,11 +1210,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               ...(orderContext?.checkoutDetails || {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
-              isCoupon: Boolean(appliedCoupon),
+              isCoupon: appliedCoupons.length > 0,
               couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
+              coupons: couponsPayload,
               normalDeliveryCharge: initialDeliveryCharge,
             },
           };
@@ -1230,11 +1316,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
               ...(orderContext?.checkoutDetails || {
                 deliveryMethod: orderContext?.deliveryMethod || "home",
               }),
-              isCoupon: Boolean(appliedCoupon),
+              isCoupon: appliedCoupons.length > 0,
               couponId: appliedCoupon?.couponId ?? null,
               couponValue: couponVal,
               couponType: appliedCoupon?.type || null,
               couponCode: appliedCoupon?.code || null,
+              coupons: couponsPayload,
               normalDeliveryCharge: initialDeliveryCharge,
             },
           };
@@ -1293,7 +1380,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           console.error("[PaymentMethod] Future card order error:", err);
           const futureErrData = err?.response?.data;
           if (futureErrData?.code === "COUPON_INVALID") {
-            setAppliedCoupon(null);
+            setAppliedCoupons([]);
             Alert.alert(
               "Coupon Unavailable",
               futureErrData?.message ||
@@ -1367,11 +1454,12 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
           ...(orderContext?.checkoutDetails || {
             deliveryMethod: orderContext?.deliveryMethod || "home",
           }),
-          isCoupon: Boolean(appliedCoupon),
+          isCoupon: appliedCoupons.length > 0,
           couponId: appliedCoupon?.couponId ?? null,
           couponValue: couponVal,
           couponType: appliedCoupon?.type || null,
           couponCode: appliedCoupon?.code || null,
+          coupons: couponsPayload,
           normalDeliveryCharge: initialDeliveryCharge,
         },
       };
@@ -1537,7 +1625,7 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
       if (errorData?.code === "ITEMS_UNAVAILABLE") {
         setUnavailableModalVisible(true);
       } else if (errorData?.code === "COUPON_INVALID") {
-        setAppliedCoupon(null);
+        setAppliedCoupons([]);
         await orderRecoveryService.clearPendingOrder().catch(() => null);
         Alert.alert("Coupon Unavailable", errorMsg);
       } else {
@@ -1660,77 +1748,100 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
             </View>
           </View>
 
-          {/* ─── APPLY COUPON CARD (hidden for subscription packages) ──────── */}
-          {!isSubscription && (appliedCoupon ? (
-            <AppliedCouponCard
-              code={appliedCoupon.code}
-              type={appliedCoupon.type}
-              category={appliedCoupon.category}
-              discount={appliedCoupon.discount}
-              isFreeDelivery={appliedCoupon.isFreeDelivery}
-              deliveryCharge={initialDeliveryCharge}
-              onRemove={() => setAppliedCoupon(null)}
+          {/* ─── APPLY COUPON / VOUCHER SECTION (hidden for subscription packages) ─── */}
+          {!isSubscription && (
+            <View style={{ marginTop: 14, marginBottom: 6 }}>
+              {/* Show Apply Coupon card when no coupon is applied OR when a Selling voucher is applied first */}
+              {(appliedCoupons.length === 0 || hasSellingVoucher) && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setCouponModalVisible(true)}
+                  style={{
+                    marginHorizontal: 15,
+                    marginBottom: appliedCoupons.length > 0 ? 10 : 0,
+                    borderRadius: 20,
+                    borderWidth: hasSellingVoucher ? 1.5 : 1,
+                    borderStyle: hasSellingVoucher ? "dashed" : "solid",
+                    borderColor: hasSellingVoucher ? "#7C3AED" : "#BAC2C7",
+                    backgroundColor: "#FFFFFF",
+                    paddingHorizontal: 16,
+                    paddingVertical: 14,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    shadowColor: "#000",
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 3,
+                    elevation: 1,
+                  }}
+                >
+                  {/* Left Coupon Image */}
+                  <Image
+                    source={require("@/assets/images/order/coupon.webp")}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      resizeMode: "contain",
+                      marginRight: 14,
+                    }}
+                  />
+
+                  {/* Text Details */}
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: "700",
+                        color: "#111111",
+                      }}
+                    >
+                      {hasSellingVoucher
+                        ? "Apply Coupon"
+                        : "Apply Promo Coupon or Voucher"}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        color: "#6B7280",
+                        marginTop: 2,
+                        fontWeight: "400",
+                      }}
+                    >
+                      Get discount on your order.
+                    </Text>
+                  </View>
+
+                  <Ionicons name="chevron-forward" size={20} color="#111111" />
+                </TouchableOpacity>
+              )}
+
+              {/* All applied voucher / coupon cards */}
+              {appliedCoupons.map((couponItem, index) => (
+                <AppliedCouponCard
+                  key={`${couponItem.couponId}-${couponItem.code}`}
+                  code={couponItem.code}
+                  type={couponItem.type}
+                  category={couponItem.category}
+                  discount={couponItem.discount}
+                  isFreeDelivery={couponItem.isFreeDelivery}
+                  deliveryCharge={initialDeliveryCharge}
+                  onRemove={() => handleRemoveAppliedCoupon(index)}
+                  style={{
+                    marginHorizontal: 15,
+                    marginBottom: index === appliedCoupons.length - 1 ? 0 : 10,
+                  }}
+                />
+              ))}
+            </View>
+          )}
+
+          {/* ORDER ITEMS */}
+          {!isSubscription && (
+            <OrderItemsAccordion
+              packages={cartPackages}
+              products={cartProducts}
             />
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setCouponModalVisible(true)}
-              style={{
-                marginHorizontal: 15,
-                marginTop: 14,
-                marginBottom: 6,
-                borderRadius: 20,
-                borderWidth: 1,
-                borderColor: "#BAC2C7",
-                backgroundColor: "#FFFFFF",
-                paddingHorizontal: 16,
-                paddingVertical: 14,
-                flexDirection: "row",
-                alignItems: "center",
-                shadowColor: "#000",
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.04,
-                shadowRadius: 3,
-                elevation: 1,
-              }}
-            >
-              {/* Left Coupon Image */}
-              <Image
-                source={require("@/assets/images/order/coupon.webp")}
-                style={{
-                  width: 44,
-                  height: 44,
-                  resizeMode: "contain",
-                  marginRight: 14,
-                }}
-              />
-
-              {/* Text Details */}
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    fontSize: 14,
-                    fontWeight: "700",
-                    color: "#111111",
-                  }}
-                >
-                  Apply Promo Coupon or Voucher
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 13,
-                    color: "#6B7280",
-                    marginTop: 2,
-                    fontWeight: "400",
-                  }}
-                >
-                  Get discount on your order.
-                </Text>
-              </View>
-
-              <Ionicons name="chevron-forward" size={20} color="#111111" />
-            </TouchableOpacity>
-          ))}
+          )}
 
           {/* DESCRIPTION */}
           <Text
@@ -2232,17 +2343,27 @@ const PaymentMethod: React.FC<Props> = ({ navigation, route }) => {
         <CouponModal
           visible={couponModalVisible}
           onClose={() => setCouponModalVisible(false)}
+          appliedCouponCodes={appliedCoupons.map((c) => c.code)}
+          hasSellingVoucher={hasSellingVoucher}
           onApplyCoupon={(couponResult) => {
-            setAppliedCoupon(couponResult);
+            setAppliedCoupons((prev) => {
+              const incomingCode = String(couponResult.code || "").trim().toUpperCase();
+              if (prev.some((c) => c.code.toUpperCase() === incomingCode)) {
+                return prev;
+              }
+              if (prev.length === 0) {
+                return [couponResult];
+              }
+              if (isSellingCategory(prev[0].category)) {
+                return [...prev, couponResult];
+              }
+              return [couponResult];
+            });
           }}
           deliveryMethod={orderContext?.deliveryMethod || "home"}
-          cartTotal={Math.max(
-            0,
-            (orderContext?.packageTotal || 0) +
-            (orderContext?.productTotal || 0) -
-            (orderContext?.discount || 0),
-          )}
-          packageTotal={orderContext?.packageTotal || 0}
+          deliveryCharge={effectiveDeliveryCharge}
+          cartTotal={remainingCouponCartTotal}
+          packageTotal={remainingCouponPackageTotal}
           hasPackages={hasPackageInCart}
           cartId={isSubscription ? undefined : orderContext?.cartId}
           isSubscription={isSubscription}
